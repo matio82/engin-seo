@@ -168,6 +168,7 @@
         { id: 'rule-gsc', label: 'قوانین همبستگی GSC (۵ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/gsc-rules.ts', summary: 'ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.', symbols: ['GSC_HIGH_IMPRESSION_LOW_CTR', 'GSC_CANONICAL_DIVERGENCE', 'GSC_KEYWORD_CANNIBALIZATION'], note: 'روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند.' },
         { id: 'rule-cwv', label: 'قوانین Core Web Vitals و رندر JS (۵ قانون)', cluster: 'rules', weight: 1.2, path: 'packages/core/src/rules/cwv-rules.ts', summary: 'بررسی آستانه‌های LCP، CLS، INP/TBT، TTFB و اختلاف ایندکس‌پذیری/کنونیکال در رندر JS.', symbols: ['evaluateCwvDiagnosticRules', 'CWV_POOR_LCP', 'CWV_HIGH_CLS', 'CWV_SLOW_INP_OR_TBT', 'CWV_RENDERED_SEO_DIVERGENCE'], note: 'به دسته سرعت در Health Score و تطبیق چندلایه وصل است.' },
         { id: 'rule-ast', label: 'NextJsCodeAnalyzerAdapter (۱۵ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/nextjs-adapter.ts', summary: 'تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.', symbols: ['NextJsCodeAnalyzerAdapter', 'NEXTJS_PAGE_MISSING_METADATA', 'NEXTJS_LAYOUT_HARDCODED_CANONICAL'], note: 'بررسی robots.ts، sitemap.ts، next.config و html lang.' },
+        { id: 'rule-wp', label: 'WordPress & WooCommerce (۱۲ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/wordpress-adapter.ts', summary: 'تحلیل ایستا و ایمن قالب‌ها و افزونه‌های وردپرس و ووکامرس (noindex ثابت، wp_head، title-tag، canonical، H1 حلقه محصول و لینک‌های سبد/فیلتر).', symbols: ['WordPressCodeAnalyzerAdapter', 'WP_HEADER_HARDCODED_NOINDEX', 'WOO_LOOP_MULTIPLE_H1', 'WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS'], note: 'فایل‌های آپلود، کش و هسته wp-admin/wp-includes را به‌صورت ایمن نادیده می‌گیرد.' },
         { id: 'rule-health', label: 'Health Score, Correlation & Reports', cluster: 'rules', weight: 1.3, path: 'packages/core/src/rules/health-and-report.ts', summary: 'امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.', symbols: ['computeAuditHealthScore', 'prioritizeFindingsWithTrafficCorrelation', 'formatSiteReportMarkdown', 'formatSiteReportCsv'], note: 'مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند.' },
 
         // DB
@@ -184,7 +185,7 @@
         { id: 'infra-worker', label: 'apps/worker (runWorker)', cluster: 'infra', weight: 1.15, path: 'apps/worker/src/index.ts', summary: 'پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.', symbols: ['runWorker', 'createDefaultJobHandlers'], note: 'برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود.' },
         { id: 'infra-vercel', label: 'Vercel Production & Tracing', cluster: 'infra', weight: 1.4, path: 'apps/web/next.config.ts', summary: 'پروژه seo-engine روی Vercel (seo-engine-gamma.vercel.app) با Fluid Compute 300s و trace شدن drizzle/.', symbols: ['outputFileTracingIncludes', 'apps/web/vercel.json', '.vercelignore'], note: 'ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است.' },
         { id: 'infra-supa', label: 'Supabase Postgres (seo-engine-db)', cluster: 'infra', weight: 1.2, path: 'packages/core/drizzle/meta/_journal.json', summary: 'دیتابیس رایگان PostgreSQL متصل روی Vercel با ۲۰ جدول مایگریت‌شده (0000 تا 0008).', symbols: ['POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'store_GVFvEigfwFpYGETW'], note: 'پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند.' },
-        { id: 'infra-docs', label: 'KNOWLEDGE_GRAPH & AGENTS.md', cluster: 'infra', weight: 1.0, path: 'KNOWLEDGE_GRAPH.md', summary: 'نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها، قوانین ایمنی و مجموعه تست‌های ۱۸گانه.', symbols: ['KNOWLEDGE_GRAPH.md', 'AGENTS.md', 'docs/CODEBASE_MAP.md'], note: 'تست‌ها: ۱۸ فایل و ۵۵ تست در vitest.' },
+        { id: 'infra-docs', label: 'KNOWLEDGE_GRAPH & AGENTS.md', cluster: 'infra', weight: 1.0, path: 'KNOWLEDGE_GRAPH.md', summary: 'نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها، قوانین ایمنی و مجموعه تست‌های ۱۹گانه.', symbols: ['KNOWLEDGE_GRAPH.md', 'AGENTS.md', 'docs/CODEBASE_MAP.md'], note: 'تست‌ها: ۱۹ فایل و ۵۷ تست در vitest.' },
       ];
 
       const EDGES = [
@@ -240,10 +241,12 @@
         ['core-crawl', 'db-audit-tbl'],
         ['core-crawl', 'db-ops-tbl'],
         ['core-zip', 'rule-ast'],
+        ['core-zip', 'rule-wp'],
         ['core-zip', 'rule-engine'],
         ['core-zip', 'core-fix'],
         ['core-zip', 'db-audit-tbl'],
         ['core-fix', 'rule-ast'],
+        ['core-fix', 'rule-wp'],
         ['core-fix', 'db-fix-tbl'],
         ['core-fix', 'db-ops-tbl'],
         ['core-gh', 'db-fix-tbl'],
@@ -268,6 +271,8 @@
         ['rule-engine', 'rule-onpage'],
         ['rule-engine', 'db-audit-tbl'],
         ['rule-ast', 'rule-engine'],
+        ['rule-wp', 'rule-engine'],
+        ['rule-wp', 'rule-health'],
         ['rule-gsc', 'rule-engine'],
         ['rule-health', 'rule-engine'],
         ['rule-health', 'db-audit-tbl'],

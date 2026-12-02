@@ -239,7 +239,7 @@ export function GitHubConnectionPanel({
                     ? new Date(conn.lastAnalyzedAt).toLocaleString("fa-IR")
                     : "هنوز انجام نشده"
                 }`
-              : "به جای ساخت و آپلود دستی فایل ZIP، فقط‌خواندنی به مخزن Next.js خود وصل شوید تا تحلیل AST با یک کلیک انجام شود."}
+              : "به جای ساخت و آپلود دستی فایل ZIP، به مخزن Next.js یا WordPress/WooCommerce خود متصل شوید تا تحلیل ایستا و ساخت اختیاری Draft PR با یک کلیک انجام شود."}
           </p>
         </div>
 

@@ -287,7 +287,7 @@ export function CodeFixProposalsPanel({
             )}
           </div>
           <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "var(--text-muted)" }}>
-            اصلاح‌های قطعیتی و بررسی‌شده از نظر نحو (AST) برای خطاهای Next.js؛ هیچ تغییری بدون تأیید دستی شما اعمال یا Push نمی‌شود.
+            اصلاح‌های قطعیتی و بررسی‌شده از نظر نحو برای پروژه‌های Next.js و WordPress/WooCommerce؛ هیچ تغییری بدون تأیید دستی شما اعمال یا Push نمی‌شود.
           </p>
         </div>
 

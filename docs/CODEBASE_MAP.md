@@ -61,13 +61,14 @@
   * [gsc/onboarding-service.ts](file:///d:/SEO/packages/core/src/gsc/onboarding-service.ts) — `SiteOnboardingService` (ساخت و تایید لینک ارسال برای صاحب سایت `/connect/[token]`)
   * [gsc/sync-service.ts](file:///d:/SEO/packages/core/src/gsc/sync-service.ts) — `GscSyncService` (تمدید خودکار توکن، همگام‌سازی آمار/ایندکس و اجرای قوانین `GSC_*`)
 * **اتصال یک‌کلیکی GitHub (تحلیل کد + Draft PR با تأیید انسانی):**
-  * [github/github-service.ts](file:///d:/SEO/packages/core/src/github/github-service.ts) — `GitHubAppService` (OAuth + Install یک‌کلیکی GitHub App، تمدید توکن، لیست/انتخاب مخزن مجاز، دانلود امن zipball، اجرای تحلیل AST روی `AnalyzeZipService` و ساخت اختیاری Draft PR کنترل‌شده با `createDraftPullRequestForFixes`)
+  * [github/github-service.ts](file:///d:/SEO/packages/core/src/github/github-service.ts) — `GitHubAppService` (OAuth + Install یک‌کلیکی GitHub App، تمدید توکن، لیست/انتخاب مخزن مجاز، دانلود امن zipball، تشخیص خودکار فریمورک Next.js/WordPress روی `AnalyzeZipService` و ساخت اختیاری Draft PR کنترل‌شده با `createDraftPullRequestForFixes`)
 * **سنجش سرعت واقعی و رندر JS (`PageSpeed Insights / CrUX`):**
   * [pagespeed/pagespeed-service.ts](file:///d:/SEO/packages/core/src/pagespeed/pagespeed-service.ts) — `PageSpeedService`, `parsePageSpeedInsightsPayload` (دریافت LCP/CLS/INP/TBT/TTFB موبایل و دسکتاپ، داده‌های CrUX و بررسی ایندکس‌پذیری رندر JS در Lighthouse)
 * **تحلیل کد، پیشنهاد اصلاح AST و ارزیابی میدانی:**
-  * [code-analysis/registry.ts](file:///d:/SEO/packages/core/src/code-analysis/registry.ts) — `CodeAnalyzerRegistry` (محل افزودن آداپتور فریمورک‌های جدید)
+  * [code-analysis/registry.ts](file:///d:/SEO/packages/core/src/code-analysis/registry.ts) — `CodeAnalyzerRegistry` (ثبت آداپتورهای Next.js و WordPress/WooCommerce و محل افزودن فریمورک‌های جدید)
   * [code-analysis/nextjs-adapter.ts](file:///d:/SEO/packages/core/src/code-analysis/nextjs-adapter.ts) — `NextJsCodeAnalyzerAdapter` و `resolveNextJsProjectRoot` (AST خالص بدون اجرای کد)
-  * [code-analysis/fix-generator.ts](file:///d:/SEO/packages/core/src/code-analysis/fix-generator.ts) — `generateNextJsFixProposals`, `matchPersistedFindingsToProposals`, `buildUnifiedDiff`, `isSafeRelativeRepoPath` (تولید اصلاح‌های بررسی‌شده از نظر نحو AST و Unified Diff)
+  * [code-analysis/wordpress-adapter.ts](file:///d:/SEO/packages/core/src/code-analysis/wordpress-adapter.ts) — `WordPressCodeAnalyzerAdapter` و `resolveWordPressProjectRoot` (تحلیل ایستا قالب‌ها/افزونه‌های وردپرس و ووکامرس با ۱۲ قانون سئو)
+  * [code-analysis/fix-generator.ts](file:///d:/SEO/packages/core/src/code-analysis/fix-generator.ts) — `generateNextJsFixProposals`, `generateWordPressFixProposals`, `matchPersistedFindingsToProposals`, `buildUnifiedDiff`, `isSafeRelativeRepoPath` (تولید اصلاح‌های بررسی‌شده از نظر نحو و Unified Diff)
   * [code-analysis/fix-service.ts](file:///d:/SEO/packages/core/src/code-analysis/fix-service.ts) — `CodeFixService` (لیست و ثبت تأیید/رد انسانی پیش از اعمال یا Draft PR)
   * [code-analysis/analyze-zip-service.ts](file:///d:/SEO/packages/core/src/code-analysis/analyze-zip-service.ts) — `AnalyzeZipService`
   * [audit-cli/field-eval.ts](file:///d:/SEO/packages/core/src/audit-cli/field-eval.ts) — `runFieldEvaluation`, `compareWithReferenceCsv` (`npm run eval:field`)
@@ -99,7 +100,7 @@
 ---
 
 ## ۵. نقشه افزودن قابلیت در نسخه‌های بعدی (بدون بازنویسی هسته)
-1. **افزودن فریمورک جدید برای تحلیل ZIP (مثل Laravel یا WordPress):** یک کلاس پیاده‌سازی `CodeAnalyzerAdapter` بسازید و به `createDefaultCodeAnalyzerRegistry()` در [analyze-zip-service.ts](file:///d:/SEO/packages/core/src/code-analysis/analyze-zip-service.ts) اضافه کنید.
+1. **افزودن فریمورک جدید برای تحلیل ZIP (مثل Laravel یا Nuxt):** یک کلاس پیاده‌سازی `CodeAnalyzerAdapter` (مانند `WordPressCodeAnalyzerAdapter`) بسازید و به `createDefaultCodeAnalyzerRegistry()` در [analyze-zip-service.ts](file:///d:/SEO/packages/core/src/code-analysis/analyze-zip-service.ts) اضافه کنید.
 2. **افزودن قانون سئوی جدید:** یک `SeoRule` جدید بسازید و در `BUILTIN_SEO_RULES` در [engine.ts](file:///d:/SEO/packages/core/src/rules/engine.ts) ثبت کنید.
 3. **گسترش ارائه‌دهنده Search Console یا مدل AI جدید:** پیاده‌سازی اینترفیس `SearchConsoleProvider` کنار [gsc/provider.ts](file:///d:/SEO/packages/core/src/gsc/provider.ts) یا افزودن مدل/آداپتور جدید کنار `GeminiAIProvider` در [ai/gemini-provider.ts](file:///d:/SEO/packages/core/src/ai/gemini-provider.ts).
 4. **زبان جدید در UI:** افزودن دیکشنری مشابه [fa.ts](file:///d:/SEO/apps/web/src/i18n/fa.ts).

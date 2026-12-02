@@ -37,7 +37,7 @@ flowchart LR
     AuthSvc["AuthService & TenantRepository"]
     VerifySvc["DomainVerificationService"]
     CrawlSvc["SeoCrawlerService + RuleEngine + AuditAnalysisService + rules/health-and-report.ts"]
-    ZipSvc["AnalyzeZipService + NextJsCodeAnalyzerAdapter + fix-generator.ts + CodeFixService"]
+    ZipSvc["AnalyzeZipService + NextJsCodeAnalyzerAdapter + WordPressCodeAnalyzerAdapter + fix-generator.ts + CodeFixService"]
     GhSvc["GitHubAppService (Repo AST + Draft PR) + security/oauth-state.ts"]
     GscSvc["GscOAuthService + SiteOnboardingService + GscSyncService"]
     CwvSvc["PageSpeedService + rules/cwv-rules.ts"]
@@ -90,8 +90,8 @@ flowchart LR
 | **SEO Rules, Diff Engine & Findings Workflow** | `AuditFindingsList.tsx` | `/api/audits/[auditId]/reanalyze`, `/api/findings/[findingId]/status` | `rules/engine.ts` (`RuleEngine`, `BUILTIN_SEO_RULES`), `rules/audit-diff.ts`, `rules/technical-rules.ts`, `rules/indexation-rules.ts`, `rules/content-and-onpage-rules.ts` | `findings`, `audits` | `rule-engine-and-diff.test.ts`, `stage5-workflow.test.ts` |
 | **SEO Health Score, Traffic Priority & Report Export** | `SiteHealthScorePanel.tsx`, `AuditFindingsList.tsx` | `/api/sites/[siteId]/report` (`markdown`, `csv`, `json`) | `rules/health-and-report.ts` (`computeAuditHealthScore`, `prioritizeFindingsWithTrafficCorrelation`, `formatSiteReportMarkdown`, `formatSiteReportCsv`), `tenants/repository.ts` (`getSiteUnifiedReport`) | `audits`, `findings`, `gsc_search_metrics` | `stage11-health-score-and-reports.test.ts` |
 | **Notifications & Alerts** | `NotificationCenter.tsx` | `/api/notifications`, `/api/notifications/read-all`, `/api/notifications/[notificationId]/read` | `tenants/repository.ts`, `crawler/crawl-service.ts`, `code-analysis/analyze-zip-service.ts` | `notifications` | `stage5-workflow.test.ts` |
-| **ZIP Upload & Next.js Static AST** | `SiteDetailClient.tsx` (`handleZipUpload`) | `/api/sites/[siteId]/code-snapshots` | `code-analysis/analyze-zip-service.ts` (`AnalyzeZipService`), `code-analysis/nextjs-adapter.ts` (`NextJsCodeAnalyzerAdapter`, `resolveNextJsProjectRoot`), `code-analysis/registry.ts`, `security/safe-zip.ts` | `code_snapshots`, `code_fix_proposals`, `audits`, `findings` | `stage6-zip-and-ast.test.ts`, `stage7-security-hardening.test.ts` |
-| **Controlled Code Fix Proposals & Draft PRs** | `CodeFixProposalsPanel.tsx` | `/api/sites/[siteId]/code-fixes`, `/api/sites/[siteId]/code-fixes/[fixId]`, `/api/sites/[siteId]/code-fixes/draft-pr` | `code-analysis/fix-generator.ts` (`generateNextJsFixProposals`, `buildUnifiedDiff`, `isSafeRelativeRepoPath`), `code-analysis/fix-service.ts` (`CodeFixService`), `github/github-service.ts` (`createDraftPullRequestForFixes`) | `code_fix_proposals`, `findings`, `notifications`, `security_audit_logs` | `stage13-code-fixes-and-draft-pr.test.ts` |
+| **ZIP Upload, Next.js & WordPress/WooCommerce AST** | `SiteDetailClient.tsx` (`handleZipUpload`, `preferredFramework: "auto"`) | `/api/sites/[siteId]/code-snapshots` | `code-analysis/analyze-zip-service.ts` (`AnalyzeZipService`), `code-analysis/nextjs-adapter.ts` (`NextJsCodeAnalyzerAdapter`, `resolveNextJsProjectRoot`), `code-analysis/wordpress-adapter.ts` (`WordPressCodeAnalyzerAdapter`, `resolveWordPressProjectRoot`), `code-analysis/registry.ts`, `security/safe-zip.ts` | `code_snapshots`, `code_fix_proposals`, `audits`, `findings` | `stage6-zip-and-ast.test.ts`, `stage7-security-hardening.test.ts`, `stage14-wordpress-woocommerce.test.ts` |
+| **Controlled Code Fix Proposals & Draft PRs** | `CodeFixProposalsPanel.tsx` | `/api/sites/[siteId]/code-fixes`, `/api/sites/[siteId]/code-fixes/[fixId]`, `/api/sites/[siteId]/code-fixes/draft-pr` | `code-analysis/fix-generator.ts` (`generateNextJsFixProposals`, `generateWordPressFixProposals`, `buildUnifiedDiff`, `isSafeRelativeRepoPath`), `code-analysis/fix-service.ts` (`CodeFixService`), `github/github-service.ts` (`createDraftPullRequestForFixes`) | `code_fix_proposals`, `findings`, `notifications`, `security_audit_logs` | `stage13-code-fixes-and-draft-pr.test.ts`, `stage14-wordpress-woocommerce.test.ts` |
 | **GitHub App Repo Analysis & Draft PRs** | `GitHubConnectionPanel.tsx`, `CodeFixProposalsPanel.tsx`, `SiteDetailClient.tsx` | `/api/sites/[siteId]/github`, `/api/sites/[siteId]/github/analyze`, `/api/sites/[siteId]/code-fixes/draft-pr`, `/api/integrations/github/callback` | `github/github-service.ts` (`GitHubAppService`), `security/oauth-state.ts`, `security/token-crypto.ts`, `code-analysis/analyze-zip-service.ts` | `github_connections`, `code_snapshots`, `code_fix_proposals`, `audits`, `findings`, `security_audit_logs` | `stage10-github-readonly.test.ts`, `stage13-code-fixes-and-draft-pr.test.ts` |
 | **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts`, `security/oauth-state.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts` |
 | **PageSpeed Insights, Core Web Vitals & JS Render** | `PageSpeedPanel.tsx`, `SiteHealthScorePanel.tsx` | `/api/sites/[siteId]/pagespeed` | `pagespeed/pagespeed-service.ts` (`PageSpeedService`, `parsePageSpeedInsightsPayload`), `rules/cwv-rules.ts` (`evaluateCwvDiagnosticRules`) | `page_speed_metrics`, `audits`, `findings`, `notifications`, `security_audit_logs` | `stage12-pagespeed-cwv.test.ts` |
@@ -153,6 +153,9 @@ erDiagram
 ### Next.js Static AST Rules (`packages/core/src/code-analysis/nextjs-adapter.ts`)
 - `NEXTJS_USE_CLIENT_PAGE_NO_METADATA` · `NEXTJS_DYNAMIC_ROUTE_STATIC_METADATA` · `NEXTJS_PAGE_MISSING_METADATA` · `NEXTJS_PAGE_NOINDEX_IN_CODE` · `NEXTJS_LAYOUT_SHARED_NOINDEX` · `NEXTJS_LAYOUT_HARDCODED_CANONICAL` · `NEXTJS_ROOT_LAYOUT_MISSING_HTML_LANG` · `NEXTJS_DOCUMENT_MISSING_HTML_LANG` · `NEXTJS_PAGES_HEAD_NOINDEX` · `NEXTJS_CODE_ROBOTS_DISALLOW_ALL` · `NEXTJS_CODE_MISSING_ROBOTS` · `NEXTJS_CODE_MISSING_SITEMAP` · `NEXTJS_CONFIG_X_ROBOTS_NOINDEX` · `NEXTJS_CONFIG_TEMPORARY_REDIRECT` · `NEXTJS_MISSING_CUSTOM_NOT_FOUND`
 
+### WordPress & WooCommerce Static Rules (`packages/core/src/code-analysis/wordpress-adapter.ts`)
+- `WP_HEADER_HARDCODED_NOINDEX` · `WP_ROBOTS_DISALLOW_ALL` · `WP_HARDCODED_CANONICAL_IN_TEMPLATE` · `WP_MISSING_WP_HEAD_OR_FOOTER` · `WP_THEME_MISSING_TITLE_TAG_SUPPORT` · `WP_THEME_MISSING_HTML_LANG` · `WP_HEADER_LOGO_USES_H1` · `WP_HTACCESS_TEMPORARY_REDIRECT` · `WP_CONFIG_LOCALHOST_URL` · `WOO_LOOP_MULTIPLE_H1` · `WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS` · `WOO_REMOVED_STRUCTURED_DATA_HOOK`
+
 ---
 
 ## 5. Security & Runtime Invariants (Do Not Break)
@@ -181,7 +184,7 @@ erDiagram
 
 ## 7. Quick Commands & Related Docs
 
-- **Build & Verify:** `npm run build:core` · `npm test` (18 files, 55 tests) · `npm run type-check` · `npm run lint` · `npm run build`
+- **Build & Verify:** `npm run build:core` · `npm test` (19 files, 57 tests) · `npm run type-check` · `npm run lint` · `npm run build`
 - **DB:** `npm run db:generate` · `npm run db:migrate`
 - **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `apps/web` on Vercel)
 - **Logs / Health:** `vercel logs --deployment https://seo-engine-gamma.vercel.app --since 30m` · `GET /api/health`

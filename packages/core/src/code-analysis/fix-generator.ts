@@ -5,6 +5,7 @@ import ts from "typescript";
 import type { CodeFixChangeType, FindingRow } from "../db/schema.js";
 import type { FindingDraft } from "../domain/types.js";
 import { resolveNextJsProjectRoot } from "./nextjs-adapter.js";
+import { resolveWordPressProjectRoot } from "./wordpress-adapter.js";
 
 const MAX_FIX_FILE_BYTES = 256 * 1024;
 const MAX_GENERATED_FIXES_PER_SNAPSHOT = 15;
@@ -615,6 +616,170 @@ export async function generateNextJsFixProposals(params: {
             baseContentSha256: null,
           });
         }
+      }
+    }
+  }
+
+  return proposals;
+}
+
+/**
+ * Generates deterministic, human-reviewable code fix proposals and unified diffs
+ * for WordPress themes, `.htaccess`, `robots.txt`, and WooCommerce templates.
+ */
+export async function generateWordPressFixProposals(params: {
+  extractedDir: string;
+  findings: ReadonlyArray<
+    Pick<FindingDraft, "ruleId" | "affectedFiles" | "affectedUrls"> & {
+      id?: string;
+    }
+  >;
+  siteBaseUrl: string;
+}): Promise<CodeFixProposalDraft[]> {
+  const projectRoot = await resolveWordPressProjectRoot(params.extractedDir);
+  const proposals: CodeFixProposalDraft[] = [];
+  const seenTargets = new Set<string>();
+
+  const makeModifyProposal = (
+    finding: { id?: string; ruleId: string },
+    title: string,
+    rationale: string,
+    filePath: string,
+    original: string,
+    updated: string,
+  ): CodeFixProposalDraft => ({
+    findingId: finding.id ?? null,
+    ruleId: finding.ruleId,
+    title,
+    rationale,
+    filePath,
+    changeType: "modify",
+    originalContent: original,
+    proposedContent: updated,
+    unifiedDiff: buildUnifiedDiff(filePath, original, updated),
+    baseContentSha256: sha256Text(original),
+  });
+
+  for (const finding of params.findings) {
+    if (proposals.length >= MAX_GENERATED_FIXES_PER_SNAPSHOT) break;
+    const primaryFile = finding.affectedFiles[0]?.filePath;
+    if (!primaryFile || seenTargets.has(`${finding.ruleId}:${primaryFile}`)) {
+      continue;
+    }
+
+    const original = await readSafeRepoFile(projectRoot, primaryFile);
+    if (original === null) continue;
+
+    if (finding.ruleId === "WP_THEME_MISSING_HTML_LANG") {
+      const replacementAttr = primaryFile.toLowerCase().endsWith(".php")
+        ? "<html <?php language_attributes(); ?>"
+        : '<html lang="fa" dir="rtl"';
+      const updated = original.replace(
+        /<html(?=\s|>)(?![^>]*(?:\blang\s*=|\blanguage_attributes\s*\())/i,
+        replacementAttr,
+      );
+      if (updated !== original) {
+        seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+        proposals.push(
+          makeModifyProposal(
+            finding,
+            `افزودن ویژگی زبان استاندارد به تگ <html> در ${primaryFile}`,
+            "تنظیم language_attributes() / lang باعث شناسایی دقیق زبان فارسی و جهت RTL در موتورهای جستجو می‌شود.",
+            primaryFile,
+            original,
+            updated,
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (finding.ruleId === "WP_ROBOTS_DISALLOW_ALL") {
+      const hasSitemap = /^\s*Sitemap:/im.test(original);
+      const origin = params.siteBaseUrl.replace(/\/+$/, "");
+      const updated = original.replace(
+        /^(User-agent:\s*\*[\s\S]{0,200}?)^[ \t]*Disallow:\s*\/\s*$/im,
+        (_m, prefix: string) =>
+          `${prefix}Allow: /\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php${hasSitemap ? "" : `\nSitemap: ${origin}/sitemap_index.xml`}`,
+      );
+      if (updated !== original) {
+        seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+        proposals.push(
+          makeModifyProposal(
+            finding,
+            `رفع مسدودسازی خزنده و تنظیم استاندارد ${primaryFile}`,
+            "حذف قانون Disallow: / تا خزنده‌های گوگل بتوانند برگه‌ها و محصولات فروشگاه را خزش و ایندکس کنند.",
+            primaryFile,
+            original,
+            updated,
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (finding.ruleId === "WP_HTACCESS_TEMPORARY_REDIRECT") {
+      const updated = original
+        .replace(/(\[[^\]]*\b)R=302(\b[^\]]*\])/gi, "$1R=301$2")
+        .replace(/^([ \t]*Redirect)Temp\b/gim, "$1Permanent")
+        .replace(/^([ \t]*Redirect\s+)302\b/gim, "$1 301");
+      if (updated !== original) {
+        seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+        proposals.push(
+          makeModifyProposal(
+            finding,
+            `تبدیل ریدایرکت ۳۰۲ به ۳۰۱ دائمی در ${primaryFile}`,
+            "انتقال اعتبار سئو در ریدایرکت‌های همیشگی مستلزم وضعیت 301 در .htaccess است.",
+            primaryFile,
+            original,
+            updated,
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (finding.ruleId === "WP_HEADER_HARDCODED_NOINDEX") {
+      const updated = original.replace(
+        /^[ \t]*<meta\b[^>\n]*(?:name\s*=\s*["']robots["'][^>\n]*content\s*=\s*["'][^"'\n]*\bnoindex\b|content\s*=\s*["'][^"'\n]*\bnoindex\b[^>\n]*name\s*=\s*["']robots["'])[^>\n]*>[ \t]*(?:\r?\n)?/im,
+        "",
+      );
+      if (updated !== original && updated.trim().length > 0) {
+        seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+        proposals.push(
+          makeModifyProposal(
+            finding,
+            `حذف متا تگ ثابت noindex از ${primaryFile}`,
+            "برداشتن تگ noindex اجباری از قالب مشترک تا صفحات اصلی و محصولات امکان ایندکس شدن داشته باشند.",
+            primaryFile,
+            original,
+            updated,
+          ),
+        );
+      }
+      continue;
+    }
+
+    if (finding.ruleId === "WP_MISSING_WP_HEAD_OR_FOOTER") {
+      const lowerBase = path.posix.basename(primaryFile.toLowerCase());
+      let updated = original;
+      if (lowerBase === "header.php" && !/\bwp_head\s*\(/.test(original)) {
+        updated = original.replace(/([ \t]*)<\/head>/i, "$1<?php wp_head(); ?>\n$1</head>");
+      } else if (lowerBase === "footer.php" && !/\bwp_footer\s*\(/.test(original)) {
+        updated = original.replace(/([ \t]*)<\/body>/i, "$1<?php wp_footer(); ?>\n$1</body>");
+      }
+      if (updated !== original) {
+        seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+        proposals.push(
+          makeModifyProposal(
+            finding,
+            `افزودن هوک ضروری ${lowerBase === "header.php" ? "wp_head()" : "wp_footer()"} در ${primaryFile}`,
+            "هوک‌های استاندارد وردپرس برای تزریق خودکار عنوان، متا، canonical و داده‌های ساختاریافته الزامی هستند.",
+            primaryFile,
+            original,
+            updated,
+          ),
+        );
       }
     }
   }

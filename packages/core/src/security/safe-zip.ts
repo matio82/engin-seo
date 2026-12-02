@@ -57,6 +57,11 @@ const SKIPPED_PATH_PREFIXES = [
   "build/",
   "coverage/",
   "__MACOSX/",
+  "wp-admin/",
+  "wp-includes/",
+  "wp-content/uploads/",
+  "wp-content/cache/",
+  "wp-content/upgrade/",
 ];
 
 const SOURCE_RELEVANT_EXTENSIONS = new Set([
@@ -66,10 +71,13 @@ const SOURCE_RELEVANT_EXTENSIONS = new Set([
   ".jsx",
   ".mjs",
   ".cjs",
+  ".php",
+  ".css",
   ".json",
   ".txt",
   ".xml",
   ".html",
+  ".htm",
   ".md",
   ".mdx",
 ]);

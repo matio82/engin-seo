@@ -1254,9 +1254,11 @@ export class GitHubAppService {
 
       const analyzeOpts: { preferredFramework?: string; ipAddress?: string | null } =
         {
-          preferredFramework: options?.preferredFramework ?? "nextjs",
           ipAddress: options?.ipAddress ?? null,
         };
+      if (options?.preferredFramework && options.preferredFramework !== "auto") {
+        analyzeOpts.preferredFramework = options.preferredFramework;
+      }
 
       const analysis = await this.analyzeZipService.analyzeArchiveBuffer(
         scope,

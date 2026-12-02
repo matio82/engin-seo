@@ -20,13 +20,18 @@ import { safeExtractZipBuffer } from "../security/safe-zip.js";
 import { TenantError, TenantRepository } from "../tenants/repository.js";
 import {
   generateNextJsFixProposals,
+  generateWordPressFixProposals,
   matchPersistedFindingsToProposals,
 } from "./fix-generator.js";
 import { NextJsCodeAnalyzerAdapter } from "./nextjs-adapter.js";
 import { CodeAnalyzerRegistry } from "./registry.js";
+import { WordPressCodeAnalyzerAdapter } from "./wordpress-adapter.js";
 
 export function createDefaultCodeAnalyzerRegistry(): CodeAnalyzerRegistry {
-  return new CodeAnalyzerRegistry([new NextJsCodeAnalyzerAdapter()]);
+  return new CodeAnalyzerRegistry([
+    new NextJsCodeAnalyzerAdapter(),
+    new WordPressCodeAnalyzerAdapter(),
+  ]);
 }
 
 export interface AnalyzeZipArchiveResult {
@@ -283,13 +288,26 @@ export class AnalyzeZipService {
       }
 
       let fixProposalsCount = 0;
-      if (analysis.detectedFramework === "nextjs" && persistedFindings.length > 0) {
-        const rawFixes = await generateNextJsFixProposals({
-          extractedDir: tempDir,
-          findings: drafts,
-          siteBaseUrl: site.baseUrl,
-          discoveredRoutes: analysis.result?.routes.map((r) => r.routePattern),
-        });
+      if (
+        (analysis.detectedFramework === "nextjs" ||
+          analysis.detectedFramework === "wordpress") &&
+        persistedFindings.length > 0
+      ) {
+        const rawFixes =
+          analysis.detectedFramework === "nextjs"
+            ? await generateNextJsFixProposals({
+                extractedDir: tempDir,
+                findings: drafts,
+                siteBaseUrl: site.baseUrl,
+                discoveredRoutes: analysis.result?.routes.map(
+                  (r) => r.routePattern,
+                ),
+              })
+            : await generateWordPressFixProposals({
+                extractedDir: tempDir,
+                findings: drafts,
+                siteBaseUrl: site.baseUrl,
+              });
         const linkedFixes = matchPersistedFindingsToProposals(
           rawFixes,
           persistedFindings,

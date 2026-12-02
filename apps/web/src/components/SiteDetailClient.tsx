@@ -28,6 +28,9 @@ export function SiteDetailClient({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [zipFile, setZipFile] = useState<File | null>(null);
+  const [preferredFramework, setPreferredFramework] = useState<
+    "auto" | "nextjs" | "wordpress"
+  >("auto");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pollUntilMs, setPollUntilMs] = useState<number>(0);
@@ -163,7 +166,7 @@ export function SiteDetailClient({
     try {
       const formData = new FormData();
       formData.append("file", zipFile);
-      formData.append("framework", "nextjs");
+      formData.append("framework", preferredFramework);
 
       const res = await fetch(`/api/sites/${siteId}/code-snapshots`, {
         method: "POST",
@@ -294,12 +297,28 @@ export function SiteDetailClient({
           disabled={busy}
           onChange={(e) => setZipFile(e.target.files?.[0] ?? null)}
         />
+        <select
+          className="select"
+          style={{ width: "auto" }}
+          aria-label="فریمورک پروژه ZIP"
+          disabled={busy}
+          value={preferredFramework}
+          onChange={(e) =>
+            setPreferredFramework(
+              e.target.value as "auto" | "nextjs" | "wordpress",
+            )
+          }
+        >
+          <option value="auto">تشخیص خودکار (Next.js / WordPress)</option>
+          <option value="nextjs">Next.js</option>
+          <option value="wordpress">WordPress / WooCommerce</option>
+        </select>
         <button
           type="submit"
           className="btn btn-secondary"
           disabled={busy || !zipFile}
         >
-          تحلیل ایستا کد ZIP (Next.js — حداکثر {maxZipSizeMb}MB)
+          تحلیل ایستا کد ZIP (حداکثر {maxZipSizeMb}MB)
         </button>
         <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
           کد شما هرگز اجرا یا تغییر داده نمی‌شود.

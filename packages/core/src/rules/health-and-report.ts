@@ -131,7 +131,13 @@ const PRIORITY_SCOPE_BOOST: Record<FindingImpactScope, number> = {
 
 export function classifyDiagnosticLayer(ruleId: string): SeoDiagnosticLayer {
   if (ruleId.startsWith("GSC_")) return "gsc";
-  if (ruleId.startsWith("NEXTJS_")) return "code_ast";
+  if (
+    ruleId.startsWith("NEXTJS_") ||
+    ruleId.startsWith("WP_") ||
+    ruleId.startsWith("WOO_")
+  ) {
+    return "code_ast";
+  }
   if (ruleId.startsWith("CWV_")) return "cwv";
   return "crawl";
 }
@@ -143,7 +149,13 @@ export function classifyHealthCategory(ruleId: string): SeoHealthCategoryKey {
   }
   if (ruleId.startsWith("CWV_")) return "performance";
   if (ruleId.startsWith("GSC_")) return "gsc";
-  if (ruleId.startsWith("NEXTJS_")) return "code_ast";
+  if (
+    ruleId.startsWith("NEXTJS_") ||
+    ruleId.startsWith("WP_") ||
+    ruleId.startsWith("WOO_")
+  ) {
+    return "code_ast";
+  }
   return "content";
 }
 
@@ -365,6 +377,19 @@ export function extractRoutePatternFromSourceFile(filePath: string): string | nu
     }
     const stripped = rawRoute.replace(/\/index$/, "");
     return stripped || "/";
+  }
+
+  // WordPress / WooCommerce template mappings
+  const lower = norm.toLowerCase();
+  if (lower.endsWith("/front-page.php") || lower === "front-page.php") {
+    return "/";
+  }
+  if (lower.endsWith("woocommerce/archive-product.php")) {
+    return "/shop";
+  }
+  const wpPageMatch = lower.match(/(?:^|\/)page-([a-z0-9_-]+)\.php$/);
+  if (wpPageMatch?.[1]) {
+    return `/${wpPageMatch[1]}`;
   }
 
   return null;
