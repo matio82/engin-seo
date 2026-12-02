@@ -39,7 +39,7 @@ function buildPgPoolConfig(rawUrl: string) {
         connectionString: parsed.toString(),
         max: 10,
         idleTimeoutMillis: 30_000,
-        connectionTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 20_000,
         ssl: { rejectUnauthorized: false },
       };
     }
@@ -50,7 +50,7 @@ function buildPgPoolConfig(rawUrl: string) {
     connectionString: trimmedUrl,
     max: 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 20_000,
   };
 }
 

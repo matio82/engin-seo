@@ -9,12 +9,13 @@ import type {
 import type { GscSearchMetricRow } from "../db/schema.js";
 import { normalizeUrlForComparison } from "../persian/normalize.js";
 
-export type SeoDiagnosticLayer = "crawl" | "code_ast" | "gsc";
+export type SeoDiagnosticLayer = "crawl" | "code_ast" | "gsc" | "cwv";
 
 export type SeoHealthCategoryKey =
   | "technical"
   | "indexation"
   | "content"
+  | "performance"
   | "gsc"
   | "code_ast";
 
@@ -44,6 +45,7 @@ export interface CompletedAuditLayers {
   crawl: boolean;
   codeAst: boolean;
   gsc: boolean;
+  cwv?: boolean | undefined;
 }
 
 export interface AuditHealthCategoryScore {
@@ -90,6 +92,7 @@ const CATEGORY_LABELS_FA: Record<SeoHealthCategoryKey, string> = {
   technical: "فنی و پایداری (HTTP / Redirects)",
   indexation: "ایندکس‌پذیری و Canonical",
   content: "محتوا، متا و ساختار فارسی",
+  performance: "سرعت و Core Web Vitals",
   gsc: "عملکرد سرچ کنسول (GSC)",
   code_ast: "سلامت کد منبع (AST)",
 };
@@ -129,6 +132,7 @@ const PRIORITY_SCOPE_BOOST: Record<FindingImpactScope, number> = {
 export function classifyDiagnosticLayer(ruleId: string): SeoDiagnosticLayer {
   if (ruleId.startsWith("GSC_")) return "gsc";
   if (ruleId.startsWith("NEXTJS_")) return "code_ast";
+  if (ruleId.startsWith("CWV_")) return "cwv";
   return "crawl";
 }
 
@@ -137,6 +141,7 @@ export function classifyHealthCategory(ruleId: string): SeoHealthCategoryKey {
   if (ruleId.startsWith("INDEX_") || ruleId.startsWith("CANONICAL_")) {
     return "indexation";
   }
+  if (ruleId.startsWith("CWV_")) return "performance";
   if (ruleId.startsWith("GSC_")) return "gsc";
   if (ruleId.startsWith("NEXTJS_")) return "code_ast";
   return "content";
@@ -179,14 +184,21 @@ export function computeAuditHealthScore(
     previousComparisonLayerOnly?: SeoDiagnosticLayer | undefined;
   } = {},
 ): AuditHealthSummary {
-  const inferredLayers: CompletedAuditLayers = options.completedLayers ?? {
-    crawl: findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "crawl"),
-    codeAst: findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "code_ast"),
-    gsc: findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "gsc"),
-  };
+  const crawlEnabled = options.completedLayers
+    ? options.completedLayers.crawl
+    : findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "crawl");
+  const codeAstEnabled = options.completedLayers
+    ? options.completedLayers.codeAst
+    : findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "code_ast");
+  const gscEnabled = options.completedLayers
+    ? options.completedLayers.gsc
+    : findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "gsc");
+  const cwvEnabled =
+    options.completedLayers?.cwv ??
+    findings.some((f) => classifyDiagnosticLayer(f.ruleId) === "cwv");
 
   const hasAnyCompletedLayer =
-    inferredLayers.crawl || inferredLayers.codeAst || inferredLayers.gsc;
+    crawlEnabled || codeAstEnabled || gscEnabled || cwvEnabled;
 
   let totalPenalty = 0;
   let activeOpenCount = 0;
@@ -200,6 +212,7 @@ export function computeAuditHealthScore(
     technical: { penalty: 0, activeIssuesCount: 0, criticalOrHighCount: 0 },
     indexation: { penalty: 0, activeIssuesCount: 0, criticalOrHighCount: 0 },
     content: { penalty: 0, activeIssuesCount: 0, criticalOrHighCount: 0 },
+    performance: { penalty: 0, activeIssuesCount: 0, criticalOrHighCount: 0 },
     gsc: { penalty: 0, activeIssuesCount: 0, criticalOrHighCount: 0 },
     code_ast: { penalty: 0, activeIssuesCount: 0, criticalOrHighCount: 0 },
   };
@@ -231,15 +244,16 @@ export function computeAuditHealthScore(
   const grade = score !== null ? computeHealthGrade(score) : null;
 
   const layerActiveByCategory: Record<SeoHealthCategoryKey, boolean> = {
-    technical: inferredLayers.crawl,
-    indexation: inferredLayers.crawl,
-    content: inferredLayers.crawl,
-    gsc: inferredLayers.gsc,
-    code_ast: inferredLayers.codeAst,
+    technical: crawlEnabled,
+    indexation: crawlEnabled,
+    content: crawlEnabled,
+    performance: cwvEnabled,
+    gsc: gscEnabled,
+    code_ast: codeAstEnabled,
   };
 
   const categories: AuditHealthCategoryScore[] = (
-    ["technical", "indexation", "content", "gsc", "code_ast"] as const
+    ["technical", "indexation", "content", "performance", "gsc", "code_ast"] as const
   ).map((category) => {
     const bucket = categoryState[category];
     const enabled = layerActiveByCategory[category] || bucket.activeIssuesCount > 0;
@@ -593,12 +607,22 @@ export interface SiteReportExportInput<T extends HealthScoreFindingInput> {
         avgPosition: number;
       }
     | undefined;
+  cwvSummary?:
+    | {
+        mobilePerformanceScore: number | null;
+        worstLcpMs: number | null;
+        worstCls: number | null;
+        worstInpOrTbtMs: number | null;
+        worstTtfbMs: number | null;
+      }
+    | undefined;
 }
 
 const LAYER_LABEL_FA: Record<SeoDiagnosticLayer, string> = {
   crawl: "خزش زنده",
   code_ast: "کد منبع AST",
   gsc: "سرچ کنسول",
+  cwv: "PageSpeed / CWV",
 };
 
 const SEVERITY_LABEL_FA: Record<SeverityLevel, string> = {
@@ -640,6 +664,24 @@ export function formatSiteReportMarkdown<T extends HealthScoreFindingInput>(
     lines.push(
       `- **Google Search Console (${input.gscSummary.propertyUrl ?? "-"}):** ${input.gscSummary.totalClicks} کلیک · ${input.gscSummary.totalImpressions} ایمپرشن · CTR ${(input.gscSummary.avgCtr * 100).toFixed(1)}% · رتبه میانگین ${input.gscSummary.avgPosition.toFixed(1)}`,
     );
+  }
+  if (input.cwvSummary) {
+    const parts: string[] = [];
+    if (input.cwvSummary.mobilePerformanceScore !== null) {
+      parts.push(`عملکرد موبایل ${input.cwvSummary.mobilePerformanceScore}/100`);
+    }
+    if (input.cwvSummary.worstLcpMs !== null) {
+      parts.push(`LCP ${(input.cwvSummary.worstLcpMs / 1000).toFixed(2)}s`);
+    }
+    if (input.cwvSummary.worstCls !== null) {
+      parts.push(`CLS ${input.cwvSummary.worstCls.toFixed(3)}`);
+    }
+    if (input.cwvSummary.worstInpOrTbtMs !== null) {
+      parts.push(`INP/TBT ${Math.round(input.cwvSummary.worstInpOrTbtMs)}ms`);
+    }
+    if (parts.length > 0) {
+      lines.push(`- **Core Web Vitals / PageSpeed:** ${parts.join(" · ")}`);
+    }
   }
 
   lines.push("");

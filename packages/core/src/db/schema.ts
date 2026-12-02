@@ -803,3 +803,67 @@ export type SiteOnboardingInviteRow = typeof siteOnboardingInvites.$inferSelect;
 export type GscSearchMetricRow = typeof gscSearchMetrics.$inferSelect;
 export type GscUrlInspectionRow = typeof gscUrlInspections.$inferSelect;
 export type GitHubConnectionRow = typeof githubConnections.$inferSelect;
+
+export type CwvStrategy = "mobile" | "desktop";
+export type CwvMetricSource = "crux_field" | "lighthouse_lab";
+
+export interface CwvOptimizationOpportunity {
+  id: string;
+  title: string;
+  savingsMs?: number;
+  savingsBytes?: number;
+  displayValue?: string;
+}
+
+export const pageSpeedMetrics = pgTable(
+  "page_speed_metrics",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    auditId: uuid("audit_id")
+      .notNull()
+      .references(() => audits.id, { onDelete: "cascade" }),
+    pageUrl: text("page_url").notNull(),
+    normalizedUrl: text("normalized_url").notNull(),
+    strategy: text("strategy").$type<CwvStrategy>().notNull(),
+    metricSource: text("metric_source").$type<CwvMetricSource>().notNull(),
+    performanceScore: integer("performance_score"),
+    seoScore: integer("seo_score"),
+    accessibilityScore: integer("accessibility_score"),
+    lcpMs: doublePrecision("lcp_ms"),
+    cls: doublePrecision("cls"),
+    inpMs: doublePrecision("inp_ms"),
+    tbtMs: doublePrecision("tbt_ms"),
+    fcpMs: doublePrecision("fcp_ms"),
+    ttfbMs: doublePrecision("ttfb_ms"),
+    isCrawlable: boolean("is_crawlable"),
+    renderedCanonical: text("rendered_canonical"),
+    lcpElement: text("lcp_element"),
+    opportunities: jsonb("opportunities")
+      .$type<CwvOptimizationOpportunity[]>()
+      .notNull()
+      .default([]),
+    measuredAt: timestamp("measured_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("page_speed_metrics_site_measured_idx").on(
+      table.workspaceId,
+      table.siteId,
+      table.measuredAt,
+    ),
+    index("page_speed_metrics_url_strategy_idx").on(
+      table.siteId,
+      table.normalizedUrl,
+      table.strategy,
+    ),
+  ],
+);
+
+export type PageSpeedMetricRow = typeof pageSpeedMetrics.$inferSelect;

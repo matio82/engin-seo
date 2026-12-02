@@ -36,13 +36,15 @@ export async function GET(
       request.nextUrl.searchParams.get("format") ?? "json"
     ).toLowerCase();
 
-    const { tenantRepo, gscSyncService } = await getServices();
-    const [report, gscOverview] = await Promise.all([
+    const { tenantRepo, gscSyncService, pageSpeedService } = await getServices();
+    const [report, gscOverview, pageSpeedOverview] = await Promise.all([
       tenantRepo.getSiteUnifiedReport(session.scope, siteId),
       gscSyncService.getSiteGscOverview(session.scope, siteId),
+      pageSpeedService.getSiteOverview(session.scope, siteId),
     ]);
 
     const generatedAt = new Date();
+    const mobileCwv = pageSpeedOverview.mobileSummary;
     const exportInput = {
       domain: report.site.domain,
       baseUrl: report.site.baseUrl,
@@ -59,6 +61,15 @@ export async function GET(
             totalImpressions: gscOverview.totals.impressions,
             avgCtr: gscOverview.totals.avgCtr,
             avgPosition: gscOverview.totals.avgPosition,
+          }
+        : undefined,
+      cwvSummary: mobileCwv
+        ? {
+            mobilePerformanceScore: mobileCwv.avgPerformanceScore,
+            worstLcpMs: mobileCwv.worstLcpMs,
+            worstCls: mobileCwv.worstCls,
+            worstInpOrTbtMs: mobileCwv.worstInpOrTbtMs,
+            worstTtfbMs: mobileCwv.worstTtfbMs,
           }
         : undefined,
     };

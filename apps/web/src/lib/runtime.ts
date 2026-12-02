@@ -10,6 +10,7 @@ import {
   GuardedAiService,
   JobQueueService,
   loadWorkspaceEnvOnce,
+  PageSpeedService,
   runMigrations,
   SiteOnboardingService,
   TenantRepository,
@@ -70,5 +71,6 @@ export async function getServices() {
     gscSyncService: new GscSyncService(conn.db, gscOAuthService),
     siteOnboardingService: new SiteOnboardingService(conn.db, gscOAuthService),
     githubAppService: new GitHubAppService(conn.db, { analyzeZipService }),
+    pageSpeedService: new PageSpeedService(conn.db),
   };
 }

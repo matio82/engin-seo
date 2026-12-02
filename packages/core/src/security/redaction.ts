@@ -1,5 +1,5 @@
 const SENSITIVE_KEY_PATTERN =
-  /^(password|passwordhash|pass|secret|token|accesstoken|refreshtoken|encryptedrefreshtoken|encryptedaccesstoken|sessiontoken|codeverifier|apikey|geminiapikey|googleclientsecret|githubclientsecret|privatekey|privatekeybase64|authorization|xgoogapikey|cookie|set-cookie|verificationtoken)$/i;
+  /^(password|passwordhash|pass|secret|token|accesstoken|refreshtoken|encryptedrefreshtoken|encryptedaccesstoken|sessiontoken|codeverifier|apikey|geminiapikey|pagespeedapikey|googleclientsecret|githubclientsecret|privatekey|privatekeybase64|authorization|xgoogapikey|cookie|set-cookie|verificationtoken)$/i;
 
 const SECRET_STRING_RULES: Array<{ pattern: RegExp; replacement: string }> = [
   { pattern: /(Bearer\s+)[A-Za-z0-9\-._~+/]+=*/gi, replacement: "$1[REDACTED]" },

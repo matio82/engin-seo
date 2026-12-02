@@ -441,6 +441,7 @@ export class TenantRepository {
     latestCrawlAudit: AuditRow | null;
     latestZipAudit: AuditRow | null;
     latestGscAudit: AuditRow | null;
+    latestCwvAudit: AuditRow | null;
     primarySummaryAudit: AuditRow | null;
     crawledPageRows: Array<typeof crawledPages.$inferSelect>;
     health: AuditHealthSummary;
@@ -462,12 +463,16 @@ export class TenantRepository {
     const completedGscAudits = auditList.filter(
       (a) => a.status === "completed" && a.auditScope === "gsc",
     );
+    const completedCwvAudits = auditList.filter(
+      (a) => a.status === "completed" && a.auditScope === "cwv",
+    );
 
     const latestCrawlAudit = completedCrawlAudits[0] ?? null;
     const latestZipAudit = completedZipAudits[0] ?? null;
     const latestGscAudit = completedGscAudits[0] ?? null;
+    const latestCwvAudit = completedCwvAudits[0] ?? null;
     const primarySummaryAudit =
-      latestCrawlAudit ?? latestGscAudit ?? latestZipAudit;
+      latestCrawlAudit ?? latestGscAudit ?? latestCwvAudit ?? latestZipAudit;
 
     let previousBaselineAudit: AuditRow | null = null;
     let previousComparisonLayer: SeoDiagnosticLayer | undefined;
@@ -480,6 +485,9 @@ export class TenantRepository {
     } else if (completedGscAudits.length >= 2) {
       previousBaselineAudit = completedGscAudits[1] ?? null;
       previousComparisonLayer = "gsc";
+    } else if (completedCwvAudits.length >= 2) {
+      previousBaselineAudit = completedCwvAudits[1] ?? null;
+      previousComparisonLayer = "cwv";
     }
 
     const [
@@ -487,6 +495,7 @@ export class TenantRepository {
       crawlFindings,
       zipFindings,
       gscFindings,
+      cwvFindings,
       previousBaselineFindings,
     ] = await Promise.all([
       latestCrawlAudit
@@ -501,12 +510,20 @@ export class TenantRepository {
       latestGscAudit
         ? this.listFindingsForAudit(scope, latestGscAudit.id)
         : Promise.resolve([]),
+      latestCwvAudit
+        ? this.listFindingsForAudit(scope, latestCwvAudit.id)
+        : Promise.resolve([]),
       previousBaselineAudit
         ? this.listFindingsForAudit(scope, previousBaselineAudit.id)
         : Promise.resolve([]),
     ]);
 
-    const mergedRaw = [...gscFindings, ...zipFindings, ...crawlFindings];
+    const mergedRaw = [
+      ...gscFindings,
+      ...cwvFindings,
+      ...zipFindings,
+      ...crawlFindings,
+    ];
     const prioritizedFindings = prioritizeFindingsWithTrafficCorrelation({
       findings: mergedRaw,
       gscPageMetrics,
@@ -517,6 +534,7 @@ export class TenantRepository {
         crawl: latestCrawlAudit !== null,
         codeAst: latestZipAudit !== null,
         gsc: latestGscAudit !== null,
+        cwv: latestCwvAudit !== null,
       },
       previousFindings: previousBaselineAudit ? previousBaselineFindings : undefined,
       previousComparisonLayerOnly: previousComparisonLayer,
@@ -529,6 +547,7 @@ export class TenantRepository {
       latestCrawlAudit,
       latestZipAudit,
       latestGscAudit,
+      latestCwvAudit,
       primarySummaryAudit,
       crawledPageRows,
       health,

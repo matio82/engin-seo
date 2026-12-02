@@ -24,6 +24,7 @@ const LAYER_LABELS_FA: Record<SeoDiagnosticLayer, string> = {
   crawl: "خزش زنده",
   code_ast: "کد منبع AST",
   gsc: "سرچ کنسول",
+  cwv: "PageSpeed / CWV",
 };
 
 function gradeAccentColor(grade: SeoHealthGrade | null): {

@@ -5,6 +5,7 @@ import {
   AuthError,
   GitHubError,
   GscError,
+  PageSpeedError,
   SafeZipError,
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
@@ -132,7 +133,8 @@ export function errorResponse(err: unknown): NextResponse {
     err instanceof AuthError ||
     err instanceof TenantError ||
     err instanceof GscError ||
-    err instanceof GitHubError
+    err instanceof GitHubError ||
+    err instanceof PageSpeedError
   ) {
     return NextResponse.json(
       { error: err.message, code: err.code },

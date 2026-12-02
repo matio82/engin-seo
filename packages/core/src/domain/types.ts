@@ -36,7 +36,7 @@ export type DetectedState = (typeof DETECTED_STATES)[number];
 export const AUDIT_TRIGGER_TYPES = ["manual", "scheduled"] as const;
 export type AuditTriggerType = (typeof AUDIT_TRIGGER_TYPES)[number];
 
-export const AUDIT_SCOPES = ["crawl", "zip", "gsc", "combined"] as const;
+export const AUDIT_SCOPES = ["crawl", "zip", "gsc", "cwv", "combined"] as const;
 export type AuditScope = (typeof AUDIT_SCOPES)[number];
 
 export const AUDIT_STATUSES = [
@@ -102,7 +102,7 @@ export const SEVERITY_DEFINITIONS: Record<
 };
 
 export const MVP_CAPABILITY_FLAGS = {
-  headlessRendering: false,
+  headlessRendering: true,
   googleSearchConsole: true,
   aiAnalysis: true,
   controlledCodeEdits: false,

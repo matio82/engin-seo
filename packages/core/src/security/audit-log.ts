@@ -26,6 +26,7 @@ export type SecurityEventType =
   | "github.repo_selected"
   | "github.repo_analyzed"
   | "github.disconnected"
+  | "cwv.measured"
   | "onboarding.invite_created"
   | "onboarding.completed"
   | "ai.analysis_executed"

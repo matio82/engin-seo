@@ -19,9 +19,9 @@
   * [domain/types.ts](file:///d:/SEO/packages/core/src/domain/types.ts) — انواع پایه، `SEVERITY_DEFINITIONS`، `MVP_CAPABILITY_FLAGS`، `DEFAULT_WORKSPACE_QUOTAS`، `TenantScope`، `FindingDraft`
   * [domain/providers.ts](file:///d:/SEO/packages/core/src/domain/providers.ts) — اینترفیس‌های قابل تعویض `CodeAnalyzerAdapter`، `SearchConsoleProvider`، `AIProvider`، `NotificationChannel`
 * **پایگاه‌داده و Migrationها (`packages/core/drizzle/`):**
-  * [db/schema.ts](file:///d:/SEO/packages/core/src/db/schema.ts) — ۱۸ جدول PostgreSQL: `users`, `workspaces`, `workspace_members`, `sessions`, `sites`, `audits`, `findings`, `crawled_pages`, `code_snapshots`, `ai_analyses`, `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `github_connections`, `jobs`, `notifications`, `security_audit_logs`
+  * [db/schema.ts](file:///d:/SEO/packages/core/src/db/schema.ts) — ۱۹ جدول PostgreSQL: `users`, `workspaces`, `workspace_members`, `sessions`, `sites`, `audits`, `findings`, `crawled_pages`, `code_snapshots`, `ai_analyses`, `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `github_connections`, `page_speed_metrics`, `jobs`, `notifications`, `security_audit_logs`
   * [db/client.ts](file:///d:/SEO/packages/core/src/db/client.ts) — اتصال `node-postgres` (`DATABASE_URL` اجباری در `production`) و `PGlite` (فقط در `test` یا توسعه با `PGLITE_DATA_DIR`)
-  * [db/migrate.ts](file:///d:/SEO/packages/core/src/db/migrate.ts) — اجرای migrationها (`0000` تا `0006`)
+  * [db/migrate.ts](file:///d:/SEO/packages/core/src/db/migrate.ts) — اجرای migrationها (`0000` تا `0007`)
 * **احراز هویت و چندمشتری:**
   * [auth/password.ts](file:///d:/SEO/packages/core/src/auth/password.ts) — `hashPassword`, `verifyPassword`, `performDummyPasswordCheck` (`scrypt` + `timingSafeEqual`)
   * [auth/session.ts](file:///d:/SEO/packages/core/src/auth/session.ts) — `generateSessionToken`, `hashSessionToken` (`HMAC-SHA256`)
@@ -52,7 +52,8 @@
   * [rules/content-and-onpage-rules.ts](file:///d:/SEO/packages/core/src/rules/content-and-onpage-rules.ts) — ۸ قانون متا، H1، محتوای فارسی، `alt`, JSON-LD/hreflang، صفحات یتیم
   * [rules/engine.ts](file:///d:/SEO/packages/core/src/rules/engine.ts) — `RuleEngine` (`BUILTIN_SEO_RULES`, `withExtraRules`, `sortFindingsByPriority`)
   * [rules/gsc-rules.ts](file:///d:/SEO/packages/core/src/rules/gsc-rules.ts) — ۵ قانون همبستگی Search Console (`GSC_*`: CTR پایین، Striking Distance، عدم ایندکس، Canonical متناقض، Cannibalization)
-  * [rules/health-and-report.ts](file:///d:/SEO/packages/core/src/rules/health-and-report.ts) — `computeAuditHealthScore` (امتیاز ۰-۱۰۰ و روند تغییر)، `prioritizeFindingsWithTrafficCorrelation` (همبستگی کد/خزش/ترافیک GSC)، `formatSiteReportMarkdown` و `formatSiteReportCsv`
+  * [rules/cwv-rules.ts](file:///d:/SEO/packages/core/src/rules/cwv-rules.ts) — ۵ قانون Core Web Vitals و رندر JS (`CWV_POOR_LCP`, `CWV_HIGH_CLS`, `CWV_SLOW_INP_OR_TBT`, `CWV_SLOW_TTFB`, `CWV_RENDERED_SEO_DIVERGENCE`)
+  * [rules/health-and-report.ts](file:///d:/SEO/packages/core/src/rules/health-and-report.ts) — `computeAuditHealthScore` (امتیاز ۰-۱۰۰ و روند تغییر)، `prioritizeFindingsWithTrafficCorrelation` (همبستگی کد/خزش/CWV/ترافیک GSC)، `formatSiteReportMarkdown` و `formatSiteReportCsv`
   * [rules/audit-diff.ts](file:///d:/SEO/packages/core/src/rules/audit-diff.ts) — `AuditAnalysisService`, `buildDiffedFindingRows` (`new` / `recurring` / `resolved` + حفظ `ignored`/`done`)
 * **اتصال یک‌کلیکی Google Search Console و لینک دعوت مشتری:**
   * [gsc/provider.ts](file:///d:/SEO/packages/core/src/gsc/provider.ts) — `GoogleSearchConsoleProvider` (پیاده‌سازی واقعی `SearchConsoleProvider` با Search Analytics و URL Inspection) و `matchGscPropertyForDomain`
@@ -61,6 +62,8 @@
   * [gsc/sync-service.ts](file:///d:/SEO/packages/core/src/gsc/sync-service.ts) — `GscSyncService` (تمدید خودکار توکن، همگام‌سازی آمار/ایندکس و اجرای قوانین `GSC_*`)
 * **اتصال یک‌کلیکی GitHub (فقط‌خواندنی، بدون دسترسی ویرایش):**
   * [github/github-service.ts](file:///d:/SEO/packages/core/src/github/github-service.ts) — `GitHubAppService` (OAuth + Install یک‌کلیکی GitHub App، تمدید توکن، لیست/انتخاب مخزن مجاز، دانلود امن zipball فقط از دامنه‌های گیت‌هاب و اجرای تحلیل AST روی `AnalyzeZipService`)
+* **سنجش سرعت واقعی و رندر JS (`PageSpeed Insights / CrUX`):**
+  * [pagespeed/pagespeed-service.ts](file:///d:/SEO/packages/core/src/pagespeed/pagespeed-service.ts) — `PageSpeedService`, `parsePageSpeedInsightsPayload` (دریافت LCP/CLS/INP/TBT/TTFB موبایل و دسکتاپ، داده‌های CrUX و بررسی ایندکس‌پذیری رندر JS در Lighthouse)
 * **تحلیل کد و ارزیابی میدانی:**
   * [code-analysis/registry.ts](file:///d:/SEO/packages/core/src/code-analysis/registry.ts) — `CodeAnalyzerRegistry` (محل افزودن آداپتور فریمورک‌های جدید)
   * [code-analysis/nextjs-adapter.ts](file:///d:/SEO/packages/core/src/code-analysis/nextjs-adapter.ts) — `NextJsCodeAnalyzerAdapter` (AST خالص بدون اجرای کد)
@@ -77,11 +80,11 @@
 ## ۳. وب‌اپ و API (`apps/web/src/`)
 * **زیرساخت:** [next.config.ts](file:///d:/SEO/apps/web/next.config.ts)، [lib/runtime.ts](file:///d:/SEO/apps/web/src/lib/runtime.ts)، [lib/http.ts](file:///d:/SEO/apps/web/src/lib/http.ts)، [i18n/fa.ts](file:///d:/SEO/apps/web/src/i18n/fa.ts)
 * **صفحات:** [page.tsx](file:///d:/SEO/apps/web/src/app/page.tsx)، [login/page.tsx](file:///d:/SEO/apps/web/src/app/login/page.tsx)، [register/page.tsx](file:///d:/SEO/apps/web/src/app/register/page.tsx)، [dashboard/page.tsx](file:///d:/SEO/apps/web/src/app/dashboard/page.tsx)، [dashboard/sites/[siteId]/page.tsx](file:///d:/SEO/apps/web/src/app/dashboard/sites/[siteId]/page.tsx)، [connect/[token]/page.tsx](file:///d:/SEO/apps/web/src/app/connect/[token]/page.tsx)
-* **کامپوننت‌ها:** [AuthForm.tsx](file:///d:/SEO/apps/web/src/components/AuthForm.tsx)، [DashboardClient.tsx](file:///d:/SEO/apps/web/src/components/DashboardClient.tsx)، [SiteDetailClient.tsx](file:///d:/SEO/apps/web/src/components/SiteDetailClient.tsx)، [SiteHealthScorePanel.tsx](file:///d:/SEO/apps/web/src/components/SiteHealthScorePanel.tsx)، [GscConnectionPanel.tsx](file:///d:/SEO/apps/web/src/components/GscConnectionPanel.tsx)، [GitHubConnectionPanel.tsx](file:///d:/SEO/apps/web/src/components/GitHubConnectionPanel.tsx)، [ConnectInviteClient.tsx](file:///d:/SEO/apps/web/src/components/ConnectInviteClient.tsx)، [AiInsightsPanel.tsx](file:///d:/SEO/apps/web/src/components/AiInsightsPanel.tsx)، [AuditFindingsList.tsx](file:///d:/SEO/apps/web/src/components/AuditFindingsList.tsx)، [NotificationCenter.tsx](file:///d:/SEO/apps/web/src/components/NotificationCenter.tsx)
+* **کامپوننت‌ها:** [AuthForm.tsx](file:///d:/SEO/apps/web/src/components/AuthForm.tsx)، [DashboardClient.tsx](file:///d:/SEO/apps/web/src/components/DashboardClient.tsx)، [SiteDetailClient.tsx](file:///d:/SEO/apps/web/src/components/SiteDetailClient.tsx)، [SiteHealthScorePanel.tsx](file:///d:/SEO/apps/web/src/components/SiteHealthScorePanel.tsx)، [PageSpeedPanel.tsx](file:///d:/SEO/apps/web/src/components/PageSpeedPanel.tsx)، [GscConnectionPanel.tsx](file:///d:/SEO/apps/web/src/components/GscConnectionPanel.tsx)، [GitHubConnectionPanel.tsx](file:///d:/SEO/apps/web/src/components/GitHubConnectionPanel.tsx)، [ConnectInviteClient.tsx](file:///d:/SEO/apps/web/src/components/ConnectInviteClient.tsx)، [AiInsightsPanel.tsx](file:///d:/SEO/apps/web/src/components/AiInsightsPanel.tsx)، [AuditFindingsList.tsx](file:///d:/SEO/apps/web/src/components/AuditFindingsList.tsx)، [NotificationCenter.tsx](file:///d:/SEO/apps/web/src/components/NotificationCenter.tsx)
 * **مسیرهای API (`/api/...`):**
   * سلامت و نشست: `health`, `me`, `auth/register`, `auth/login`, `auth/logout`
   * فضاهای کاری: `workspaces/switch`, `workspaces/current`
-  * سایت‌ها و خزش: `sites`, `sites/[siteId]`, `sites/[siteId]/verify`, `sites/[siteId]/schedule`, `sites/[siteId]/audits`, `sites/[siteId]/code-snapshots`, `sites/[siteId]/report`
+  * سایت‌ها و خزش: `sites`, `sites/[siteId]`, `sites/[siteId]/verify`, `sites/[siteId]/schedule`, `sites/[siteId]/audits`, `sites/[siteId]/code-snapshots`, `sites/[siteId]/report`, `sites/[siteId]/pagespeed`
   * سرچ کنسول و لینک دعوت صاحب سایت: `sites/[siteId]/gsc`, `sites/[siteId]/gsc/sync`, `sites/[siteId]/invites`, `integrations/gsc/callback`, `connect/[token]`
   * اتصال یک‌کلیکی گیت‌هاب: `sites/[siteId]/github`, `sites/[siteId]/github/analyze`, `integrations/github/callback`
   * بررسی‌ها، هوش مصنوعی، یافته‌ها و اعلان‌ها: `audits/[auditId]`, `audits/[auditId]/reanalyze`, `audits/[auditId]/ai`, `findings/[findingId]/status`, `notifications`, `notifications/read-all`, `notifications/[notificationId]/read`

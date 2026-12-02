@@ -43,6 +43,7 @@ const LAYER_LABELS_FA: Record<SeoDiagnosticLayer, string> = {
   crawl: "خزش زنده",
   code_ast: "کد منبع AST",
   gsc: "سرچ کنسول",
+  cwv: "PageSpeed / CWV",
 };
 
 const SEVERITY_RANK: Record<SeverityLevel, number> = {

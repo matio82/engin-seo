@@ -4,6 +4,7 @@ import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { AuditFindingsList } from "@/components/AuditFindingsList";
 import { GitHubConnectionPanel } from "@/components/GitHubConnectionPanel";
 import { GscConnectionPanel } from "@/components/GscConnectionPanel";
+import { PageSpeedPanel } from "@/components/PageSpeedPanel";
 import { SiteDetailClient } from "@/components/SiteDetailClient";
 import { SiteHealthScorePanel } from "@/components/SiteHealthScorePanel";
 import { faDictionary } from "@/i18n/fa";
@@ -39,6 +40,7 @@ export default async function SiteDetailPage({
     gscSyncService,
     siteOnboardingService,
     githubAppService,
+    pageSpeedService,
   } = await getServices();
 
   let report;
@@ -59,11 +61,13 @@ export default async function SiteDetailPage({
     prioritizedFindings,
   } = report;
 
-  const [gscOverview, recentInvites, githubOverview] = await Promise.all([
-    gscSyncService.getSiteGscOverview(session.scope, site.id),
-    siteOnboardingService.listRecentInvites(session.scope, site.id),
-    githubAppService.getSiteOverview(session.scope, site.id),
-  ]);
+  const [gscOverview, recentInvites, githubOverview, pageSpeedOverview] =
+    await Promise.all([
+      gscSyncService.getSiteGscOverview(session.scope, site.id),
+      siteOnboardingService.listRecentInvites(session.scope, site.id),
+      githubAppService.getSiteOverview(session.scope, site.id),
+      pageSpeedService.getSiteOverview(session.scope, site.id),
+    ]);
 
   const topActiveFinding = prioritizedFindings.find(
     (f) => f.status === "open" && f.detectedState !== "resolved",
@@ -265,6 +269,14 @@ export default async function SiteDetailPage({
           initialNotice={githubBannerNotice}
         />
       </div>
+
+      <PageSpeedPanel
+        siteId={site.id}
+        baseUrl={site.baseUrl}
+        isVerified={site.ownershipStatus === "verified"}
+        canManage={session.scope.role !== "viewer"}
+        initialOverview={pageSpeedOverview}
+      />
 
       <AiInsightsPanel
         auditId={primarySummaryAudit?.id ?? null}
