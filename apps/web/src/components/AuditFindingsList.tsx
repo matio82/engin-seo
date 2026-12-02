@@ -8,8 +8,10 @@ import type {
   DetectedState,
   EvidenceItem,
   FindingImpactScope,
+  FindingPriorityMetadata,
   FindingStatus,
   FindingType,
+  SeoDiagnosticLayer,
   SeverityLevel,
 } from "@seo-engine/core";
 import { faDictionary } from "@/i18n/fa";
@@ -34,7 +36,21 @@ export interface FindingViewItem {
   status: FindingStatus;
   statusReason: string | null;
   detectedState: DetectedState;
+  priority?: FindingPriorityMetadata;
 }
+
+const LAYER_LABELS_FA: Record<SeoDiagnosticLayer, string> = {
+  crawl: "خزش زنده",
+  code_ast: "کد منبع AST",
+  gsc: "سرچ کنسول",
+};
+
+const SEVERITY_RANK: Record<SeverityLevel, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
 
 function severityBadgeStyle(severity: SeverityLevel): React.CSSProperties {
   switch (severity) {
@@ -60,6 +76,8 @@ export function AuditFindingsList({
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [stateFilter, setStateFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [signalFilter, setSignalFilter] = useState<string>("all");
+  const [sortMode, setSortMode] = useState<"priority" | "severity">("priority");
   const [ignoringId, setIgnoringId] = useState<string | null>(null);
   const [ignoreReason, setIgnoreReason] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -73,12 +91,35 @@ export function AuditFindingsList({
     );
   }
 
-  const filtered = findings.filter((f) => {
-    if (severityFilter !== "all" && f.severity !== severityFilter) return false;
-    if (stateFilter !== "all" && f.detectedState !== stateFilter) return false;
-    if (statusFilter !== "all" && f.status !== statusFilter) return false;
-    return true;
-  });
+  const filtered = findings
+    .filter((f) => {
+      if (severityFilter !== "all" && f.severity !== severityFilter) return false;
+      if (stateFilter !== "all" && f.detectedState !== stateFilter) return false;
+      if (statusFilter !== "all" && f.status !== statusFilter) return false;
+      if (
+        signalFilter === "correlated" &&
+        (!f.priority || f.priority.correlatedLayers.length < 2)
+      ) {
+        return false;
+      }
+      if (
+        signalFilter === "with_traffic" &&
+        (!f.priority ||
+          (f.priority.gscClicksAtRisk <= 0 && f.priority.gscImpressionsAtRisk <= 0))
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortMode === "severity") {
+        const aRes = a.detectedState === "resolved" ? 1 : 0;
+        const bRes = b.detectedState === "resolved" ? 1 : 0;
+        if (aRes !== bRes) return aRes - bRes;
+        return SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
+      }
+      return (b.priority?.priorityScore ?? 0) - (a.priority?.priorityScore ?? 0);
+    });
 
   async function updateStatus(
     findingId: string,
@@ -111,6 +152,7 @@ export function AuditFindingsList({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <div
+        className="no-print"
         style={{
           display: "flex",
           gap: "10px",
@@ -153,6 +195,27 @@ export function AuditFindingsList({
           <option value="open">باز</option>
           <option value="done">انجام‌شده</option>
           <option value="ignored">نادیده‌گرفته‌شده</option>
+        </select>
+
+        <select
+          className="select"
+          style={{ width: "auto" }}
+          value={signalFilter}
+          onChange={(e) => setSignalFilter(e.target.value)}
+        >
+          <option value="all">همه سیگنال‌ها</option>
+          <option value="correlated">فقط تطبیق‌یافته چندلایه</option>
+          <option value="with_traffic">دارای ترافیک GSC</option>
+        </select>
+
+        <select
+          className="select"
+          style={{ width: "auto" }}
+          value={sortMode}
+          onChange={(e) => setSortMode(e.target.value as "priority" | "severity")}
+        >
+          <option value="priority">اولویت هوشمند (ترافیک + تطبیق + شدت)</option>
+          <option value="severity">شدت کلاسیک</option>
         </select>
       </div>
 
@@ -219,6 +282,29 @@ export function AuditFindingsList({
                   <span className="badge badge-slate">
                     {faDictionary.siteDetail.impactScopes[f.impactScope]}
                   </span>
+                  {f.priority && (
+                    <span className="badge badge-slate mono">
+                      اولویت {f.priority.priorityScore}
+                    </span>
+                  )}
+                  {f.priority && f.priority.correlatedLayers.length > 1 && (
+                    <span className="badge badge-teal">
+                      تطبیق {f.priority.correlatedLayers.length} لایه:{" "}
+                      {f.priority.correlatedLayers
+                        .map((l) => LAYER_LABELS_FA[l])
+                        .join(" + ")}
+                    </span>
+                  )}
+                  {f.priority &&
+                    (f.priority.gscClicksAtRisk > 0 ||
+                      f.priority.gscImpressionsAtRisk > 0) && (
+                      <span className="badge badge-amber">
+                        ترافیک در ریسک:{" "}
+                        {f.priority.gscClicksAtRisk.toLocaleString("fa-IR")} کلیک ·{" "}
+                        {f.priority.gscImpressionsAtRisk.toLocaleString("fa-IR")}{" "}
+                        ایمپرشن
+                      </span>
+                    )}
                 </div>
               </div>
 
@@ -339,6 +425,7 @@ export function AuditFindingsList({
 
               {canEdit && !isResolved && (
                 <div
+                  className="no-print"
                   style={{
                     marginTop: "12px",
                     paddingTop: "10px",

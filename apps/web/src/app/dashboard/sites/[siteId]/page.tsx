@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { sortFindingsByPriority } from "@seo-engine/core";
 import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { AuditFindingsList } from "@/components/AuditFindingsList";
 import { GitHubConnectionPanel } from "@/components/GitHubConnectionPanel";
 import { GscConnectionPanel } from "@/components/GscConnectionPanel";
 import { SiteDetailClient } from "@/components/SiteDetailClient";
+import { SiteHealthScorePanel } from "@/components/SiteHealthScorePanel";
 import { faDictionary } from "@/i18n/fa";
 import { getServerSession } from "@/lib/http";
 import { getServices } from "@/lib/runtime";
@@ -41,70 +41,48 @@ export default async function SiteDetailPage({
     githubAppService,
   } = await getServices();
 
-  let site;
+  let report;
   try {
-    site = await tenantRepo.getSite(session.scope, siteId);
+    report = await tenantRepo.getSiteUnifiedReport(session.scope, siteId);
   } catch {
     notFound();
   }
 
-  const [auditList, snapshots] = await Promise.all([
-    tenantRepo.listAuditsForSite(session.scope, site.id),
-    tenantRepo.listCodeSnapshotsForSite(session.scope, site.id),
-  ]);
-
-  const latestCrawlAudit =
-    auditList.find(
-      (a) => a.status === "completed" && a.auditScope === "crawl",
-    ) ?? null;
-  const latestZipAudit =
-    auditList.find(
-      (a) => a.status === "completed" && a.auditScope === "zip",
-    ) ?? null;
-  const latestGscAudit =
-    auditList.find(
-      (a) => a.status === "completed" && a.auditScope === "gsc",
-    ) ?? null;
-
-  const [
+  const {
+    site,
+    auditList,
+    snapshots,
+    latestCrawlAudit,
+    primarySummaryAudit,
     crawledPageRows,
-    crawlFindings,
-    zipFindings,
-    gscFindings,
-    gscOverview,
-    recentInvites,
-    githubOverview,
-  ] = await Promise.all([
-    latestCrawlAudit
-      ? tenantRepo.listCrawledPages(session.scope, latestCrawlAudit.id, 200)
-      : Promise.resolve([]),
-    latestCrawlAudit
-      ? tenantRepo.listFindingsForAudit(session.scope, latestCrawlAudit.id)
-      : Promise.resolve([]),
-    latestZipAudit
-      ? tenantRepo.listFindingsForAudit(session.scope, latestZipAudit.id)
-      : Promise.resolve([]),
-    latestGscAudit
-      ? tenantRepo.listFindingsForAudit(session.scope, latestGscAudit.id)
-      : Promise.resolve([]),
+    health,
+    prioritizedFindings,
+  } = report;
+
+  const [gscOverview, recentInvites, githubOverview] = await Promise.all([
     gscSyncService.getSiteGscOverview(session.scope, site.id),
     siteOnboardingService.listRecentInvites(session.scope, site.id),
     githubAppService.getSiteOverview(session.scope, site.id),
   ]);
 
-  const mergedFindings = sortFindingsByPriority([
-    ...gscFindings,
-    ...zipFindings,
-    ...crawlFindings,
-  ]);
+  const topActiveFinding = prioritizedFindings.find(
+    (f) => f.status === "open" && f.detectedState !== "resolved",
+  );
+  const topHighlight = topActiveFinding
+    ? {
+        title: topActiveFinding.title,
+        priorityScore: topActiveFinding.priority.priorityScore,
+        gscClicksAtRisk: topActiveFinding.priority.gscClicksAtRisk,
+        gscImpressionsAtRisk: topActiveFinding.priority.gscImpressionsAtRisk,
+        correlatedLayers: topActiveFinding.priority.correlatedLayers,
+      }
+    : null;
+
   const hasActiveCrawl = auditList.some(
     (a) =>
       a.auditScope === "crawl" &&
       (a.status === "queued" || a.status === "running"),
   );
-
-  const primarySummaryAudit =
-    latestCrawlAudit ?? latestGscAudit ?? latestZipAudit;
 
   const initialAiState = primarySummaryAudit
     ? await guardedAiService.listAnalysesForAudit(
@@ -142,7 +120,7 @@ export default async function SiteDetailPage({
 
   return (
     <main className="container">
-      <div style={{ marginBottom: "16px" }}>
+      <div className="no-print" style={{ marginBottom: "16px" }}>
         <Link href="/dashboard">{faDictionary.siteDetail.backToDashboard}</Link>
       </div>
 
@@ -186,23 +164,26 @@ export default async function SiteDetailPage({
             </div>
           </div>
 
-          <SiteDetailClient
-            siteId={site.id}
-            ownershipStatus={site.ownershipStatus}
-            scheduleInterval={site.scheduleInterval}
-            nextScheduledRunAt={
-              site.nextScheduledRunAt
-                ? new Date(site.nextScheduledRunAt).toISOString()
-                : null
-            }
-            maxZipSizeMb={session.workspace.maxZipSizeMb}
-            role={session.scope.role}
-            latestAuditId={latestCrawlAudit?.id ?? null}
-            hasActiveCrawl={hasActiveCrawl}
-          />
+          <div className="no-print">
+            <SiteDetailClient
+              siteId={site.id}
+              ownershipStatus={site.ownershipStatus}
+              scheduleInterval={site.scheduleInterval}
+              nextScheduledRunAt={
+                site.nextScheduledRunAt
+                  ? new Date(site.nextScheduledRunAt).toISOString()
+                  : null
+              }
+              maxZipSizeMb={session.workspace.maxZipSizeMb}
+              role={session.scope.role}
+              latestAuditId={latestCrawlAudit?.id ?? null}
+              hasActiveCrawl={hasActiveCrawl}
+            />
+          </div>
         </div>
 
         <div
+          className="no-print"
           style={{
             background: "var(--surface-muted)",
             borderRadius: "8px",
@@ -226,6 +207,12 @@ export default async function SiteDetailPage({
           </div>
         </div>
       </header>
+
+      <SiteHealthScorePanel
+        siteId={site.id}
+        health={health}
+        topHighlight={topHighlight}
+      />
 
       {primarySummaryAudit?.summaryCounts && (
         <section className="grid-3" style={{ marginBottom: "20px" }}>
@@ -260,22 +247,24 @@ export default async function SiteDetailPage({
         </section>
       )}
 
-      <GscConnectionPanel
-        siteId={site.id}
-        canManage={session.scope.role !== "viewer"}
-        initialOverview={gscOverview}
-        initialInvites={recentInvites}
-        initialError={gscBannerError}
-        initialNotice={gscBannerNotice}
-      />
+      <div className="no-print">
+        <GscConnectionPanel
+          siteId={site.id}
+          canManage={session.scope.role !== "viewer"}
+          initialOverview={gscOverview}
+          initialInvites={recentInvites}
+          initialError={gscBannerError}
+          initialNotice={gscBannerNotice}
+        />
 
-      <GitHubConnectionPanel
-        siteId={site.id}
-        canManage={session.scope.role !== "viewer"}
-        initialOverview={githubOverview}
-        initialError={githubBannerError}
-        initialNotice={githubBannerNotice}
-      />
+        <GitHubConnectionPanel
+          siteId={site.id}
+          canManage={session.scope.role !== "viewer"}
+          initialOverview={githubOverview}
+          initialError={githubBannerError}
+          initialNotice={githubBannerNotice}
+        />
+      </div>
 
       <AiInsightsPanel
         auditId={primarySummaryAudit?.id ?? null}
@@ -289,7 +278,7 @@ export default async function SiteDetailPage({
           {faDictionary.siteDetail.findingsTitle}
         </h2>
         <AuditFindingsList
-          findings={mergedFindings}
+          findings={prioritizedFindings}
           canEdit={session.scope.role !== "viewer"}
         />
       </section>

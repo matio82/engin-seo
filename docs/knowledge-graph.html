@@ -130,13 +130,14 @@
         { id: 'ui-gh', label: 'GitHubConnectionPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/GitHubConnectionPanel.tsx', summary: 'اتصال یک‌کلیکی مخزن گیت‌هاب (فقط‌خواندنی)، انتخاب مخزن/شاخه و اجرای تحلیل AST بدون آپلود ZIP.', symbols: ['GitHubConnectionPanel'], note: 'بدون نیاز به دانلود و آپلود دستی ZIP روی Vercel.' },
         { id: 'ui-invite', label: 'ConnectInviteClient (/connect)', cluster: 'ui', weight: 1.0, path: 'apps/web/src/components/ConnectInviteClient.tsx', summary: 'صفحه عمومی و بدون لاگین برای صاحب سایت جهت دادن دسترسی فقط‌خواندنی GSC.', symbols: ['ConnectInviteClient', 'ConnectInvitePage'], note: 'از طریق توکن HMAC لینک /connect/[token] کار می‌کند.' },
         { id: 'ui-ai', label: 'AiInsightsPanel', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/AiInsightsPanel.tsx', summary: 'اجرای دستیار هوشمند و استراتژیست ارشد سئو (کد + خزش + GSC) همراه با نمایش سهمیه.', symbols: ['AiInsightsPanel'], note: '۴ مد وظیفه شامل seo_strategist.' },
-        { id: 'ui-findings', label: 'AuditFindingsList', cluster: 'ui', weight: 1.15, path: 'apps/web/src/components/AuditFindingsList.tsx', summary: 'لیست یافته‌های فنی، کد و GSC با فیلتر و تغییر وضعیت (انجام‌شده / نادیده با دلیل).', symbols: ['AuditFindingsList'], note: 'نمایش شواهد دقیق URL یا خط فایل کد.' },
+        { id: 'ui-health', label: 'SiteHealthScorePanel', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/SiteHealthScorePanel.tsx', summary: 'نمایش امتیاز سلامت ۰-۱۰۰ سئو، روند پیشرفت، نوار ۵ لایه و دکمه‌های دانلود Markdown/CSV/PDF.', symbols: ['SiteHealthScorePanel'], note: 'با window.print و کلاس no-print گزارش قابل چاپ می‌سازد.' },
+        { id: 'ui-findings', label: 'AuditFindingsList', cluster: 'ui', weight: 1.15, path: 'apps/web/src/components/AuditFindingsList.tsx', summary: 'لیست یافته‌های فنی، کد و GSC با اولویت‌بندی هوشمند ترافیک، فیلتر تطبیق چندلایه و تغییر وضعیت.', symbols: ['AuditFindingsList'], note: 'نمایش شواهد دقیق URL، خط فایل کد و ریسک کلیک/ایمپرشن GSC.' },
         { id: 'ui-notif', label: 'NotificationCenter', cluster: 'ui', weight: 0.95, path: 'apps/web/src/components/NotificationCenter.tsx', summary: 'مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.', symbols: ['NotificationCenter'], note: 'متصل به /api/notifications.' },
 
         // API
         { id: 'api-http', label: 'http.ts & runtime.ts', cluster: 'api', weight: 1.4, path: 'apps/web/src/lib/http.ts', summary: 'لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.', symbols: ['getServerSession', 'verifySameOrigin', 'getServices', 'getDbConnection'], note: 'runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند.' },
         { id: 'api-auth', label: '/api/auth/* & /api/me', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/auth/register/route.ts', summary: 'ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.', symbols: ['POST /register', 'POST /login', 'POST /logout', 'GET /me'], note: 'کوکی HttpOnly + SameSite=Lax صادر می‌کند.' },
-        { id: 'api-sites', label: '/api/sites/* & verify & schedule', cluster: 'api', weight: 1.2, path: 'apps/web/src/app/api/sites/[siteId]/verify/route.ts', summary: 'ثبت و حذف سایت، تایید مالکیت DNS TXT/HTTP و تغییر زمان‌بندی دستی/روزانه/هفتگی.', symbols: ['/api/sites', '/verify', '/schedule', '/workspaces/current'], note: 'DELETE /api/workspaces/current کل داده مشتری را پاک می‌کند.' },
+        { id: 'api-sites', label: '/api/sites/* & verify & report', cluster: 'api', weight: 1.25, path: 'apps/web/src/app/api/sites/[siteId]/report/route.ts', summary: 'ثبت و حذف سایت، تایید دامنه، زمان‌بندی و خروجی گزارش یکپارچه Markdown/CSV/JSON.', symbols: ['/api/sites', '/verify', '/schedule', '/report', '/workspaces/current'], note: 'گزارش CSV دارای BOM یوتی‌اف-۸ و محافظت در برابر CSV Injection است.' },
         { id: 'api-audits', label: '/api/sites/[id]/audits (after)', cluster: 'api', weight: 1.45, path: 'apps/web/src/app/api/sites/[siteId]/audits/route.ts', summary: 'صف خزش سایت + اجرای درون‌برنامه‌ای after() در Vercel Fluid Compute (maxDuration=300).', symbols: ['POST /audits', 'after()', 'maxDuration=300'], note: 'در محیط VERCEL=1 با claimById خزش را تا سقف 220s اجرا می‌کند.' },
         { id: 'api-zip', label: '/api/sites/[id]/code-snapshots', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/sites/[siteId]/code-snapshots/route.ts', summary: 'دریافت فایل ZIP سورس Next.js و اجرای تحلیل AST ایستا در حافظه/tmp.', symbols: ['POST /code-snapshots', 'GET /code-snapshots'], note: 'سقف بدنه در Vercel برابر 4.5MB و در workspace برابر 50MB است.' },
         { id: 'api-gsc', label: '/api/sites/[id]/gsc* & callback', cluster: 'api', weight: 1.35, path: 'apps/web/src/app/api/integrations/gsc/callback/route.ts', summary: 'شروع OAuth، بازگشت PKCE از گوگل، همگام‌سازی سرچ کنسول، لینک دعوت /invites و /connect/[token].', symbols: ['/gsc', '/gsc/sync', '/invites', '/gsc/callback', '/connect/[token]'], note: 'maxDuration=300 روی /gsc/sync.' },
@@ -161,6 +162,7 @@
         { id: 'rule-onpage', label: 'قوانین محتوا و فارسی (۸ قانون)', cluster: 'rules', weight: 1.05, path: 'packages/core/src/rules/content-and-onpage-rules.ts', summary: 'Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.', symbols: ['CONTENT_AND_ONPAGE_RULES', 'normalizePersianText'], note: 'نرمال‌سازی متن و URL فارسی در persian/normalize.ts.' },
         { id: 'rule-gsc', label: 'قوانین همبستگی GSC (۵ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/gsc-rules.ts', summary: 'ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.', symbols: ['GSC_HIGH_IMPRESSION_LOW_CTR', 'GSC_CANONICAL_DIVERGENCE', 'GSC_KEYWORD_CANNIBALIZATION'], note: 'روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند.' },
         { id: 'rule-ast', label: 'NextJsCodeAnalyzerAdapter (۱۵ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/nextjs-adapter.ts', summary: 'تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.', symbols: ['NextJsCodeAnalyzerAdapter', 'NEXTJS_PAGE_MISSING_METADATA', 'NEXTJS_LAYOUT_HARDCODED_CANONICAL'], note: 'بررسی robots.ts، sitemap.ts، next.config و html lang.' },
+        { id: 'rule-health', label: 'Health Score, Correlation & Reports', cluster: 'rules', weight: 1.3, path: 'packages/core/src/rules/health-and-report.ts', summary: 'امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.', symbols: ['computeAuditHealthScore', 'prioritizeFindingsWithTrafficCorrelation', 'formatSiteReportMarkdown', 'formatSiteReportCsv'], note: 'مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند.' },
 
         // DB
         { id: 'db-client', label: 'db/client.ts & migrate.ts', cluster: 'db', weight: 1.4, path: 'packages/core/src/db/client.ts', summary: 'مدیریت اتصال Postgres (`DATABASE_URL` یا `POSTGRES_URL` سوپابیس با SSL) + PGlite تنبل در dev/test.', symbols: ['createDatabaseConnection', 'buildPgPoolConfig', 'runMigrations', 'resolveDefaultMigrationsFolder'], note: 'در Production بدون دیتابیس خارجی خطا می‌دهد.' },
@@ -174,7 +176,7 @@
         { id: 'infra-worker', label: 'apps/worker (runWorker)', cluster: 'infra', weight: 1.15, path: 'apps/worker/src/index.ts', summary: 'پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.', symbols: ['runWorker', 'createDefaultJobHandlers'], note: 'برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود.' },
         { id: 'infra-vercel', label: 'Vercel Production & Tracing', cluster: 'infra', weight: 1.4, path: 'apps/web/next.config.ts', summary: 'پروژه seo-engine روی Vercel (seo-engine-gamma.vercel.app) با Fluid Compute 300s و trace شدن drizzle/.', symbols: ['outputFileTracingIncludes', 'apps/web/vercel.json', '.vercelignore'], note: 'ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است.' },
         { id: 'infra-supa', label: 'Supabase Postgres (seo-engine-db)', cluster: 'infra', weight: 1.2, path: 'packages/core/drizzle/meta/_journal.json', summary: 'دیتابیس رایگان PostgreSQL متصل روی Vercel با ۱۸ جدول مایگریت‌شده (0000 تا 0006).', symbols: ['POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'store_GVFvEigfwFpYGETW'], note: 'پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند.' },
-        { id: 'infra-docs', label: 'KNOWLEDGE_GRAPH & AGENTS.md', cluster: 'infra', weight: 1.0, path: 'KNOWLEDGE_GRAPH.md', summary: 'نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها، قوانین ایمنی و مجموعه تست‌های ۱۵گانه.', symbols: ['KNOWLEDGE_GRAPH.md', 'AGENTS.md', 'docs/CODEBASE_MAP.md'], note: 'تست‌ها: ۱۵ فایل و ۴۶ تست در vitest.' },
+        { id: 'infra-docs', label: 'KNOWLEDGE_GRAPH & AGENTS.md', cluster: 'infra', weight: 1.0, path: 'KNOWLEDGE_GRAPH.md', summary: 'نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها، قوانین ایمنی و مجموعه تست‌های ۱۶گانه.', symbols: ['KNOWLEDGE_GRAPH.md', 'AGENTS.md', 'docs/CODEBASE_MAP.md'], note: 'تست‌ها: ۱۶ فایل و ۴۹ تست در vitest.' },
       ];
 
       const EDGES = [
@@ -189,7 +191,10 @@
         ['ui-gh', 'api-gh'],
         ['ui-invite', 'api-gsc'],
         ['ui-ai', 'api-ai'],
+        ['ui-health', 'api-sites'],
+        ['ui-health', 'rule-health'],
         ['ui-findings', 'api-ai'],
+        ['ui-findings', 'rule-health'],
         ['api-auth', 'api-http'],
         ['api-sites', 'api-http'],
         ['api-audits', 'api-http'],
@@ -235,6 +240,10 @@
         ['rule-engine', 'db-audit-tbl'],
         ['rule-ast', 'rule-engine'],
         ['rule-gsc', 'rule-engine'],
+        ['rule-health', 'rule-engine'],
+        ['rule-health', 'db-audit-tbl'],
+        ['rule-health', 'db-gsc-tbl'],
+        ['api-sites', 'rule-health'],
         ['db-core-tbl', 'db-client'],
         ['db-audit-tbl', 'db-client'],
         ['db-gsc-tbl', 'db-client'],

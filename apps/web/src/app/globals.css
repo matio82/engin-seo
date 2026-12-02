@@ -155,3 +155,23 @@ a:hover {
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  article {
+    break-inside: avoid;
+  }
+}

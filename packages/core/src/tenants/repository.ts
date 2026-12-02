@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -7,12 +7,15 @@ import {
   codeSnapshots,
   crawledPages,
   findings,
+  gscSearchMetrics,
   jobs,
   notifications,
   securityAuditLogs,
   sites,
   workspaceMembers,
   workspaces,
+  type AuditRow,
+  type FindingRow,
 } from "../db/schema.js";
 import {
   FINDING_STATUSES,
@@ -26,6 +29,13 @@ import {
 } from "../domain/types.js";
 import { computeNextScheduledRunAt } from "../jobs/scheduler.js";
 import { sortFindingsByPriority } from "../rules/engine.js";
+import {
+  computeAuditHealthScore,
+  prioritizeFindingsWithTrafficCorrelation,
+  type AuditHealthSummary,
+  type PrioritizedFinding,
+  type SeoDiagnosticLayer,
+} from "../rules/health-and-report.js";
 import { SecurityAuditLogger } from "../security/audit-log.js";
 import { assertPublicHttpUrl, SsrfPolicyError } from "../security/ssrf-policy.js";
 
@@ -402,6 +412,128 @@ export class TenantRepository {
         ),
       )
       .limit(Math.min(Math.max(limit, 1), 1000));
+  }
+
+  async listSiteGscPageMetrics(scope: TenantScope, siteId: string, limit = 300) {
+    await this.getSite(scope, siteId);
+    return this.db
+      .select()
+      .from(gscSearchMetrics)
+      .where(
+        and(
+          eq(gscSearchMetrics.workspaceId, scope.workspaceId),
+          eq(gscSearchMetrics.siteId, siteId),
+          isNull(gscSearchMetrics.query),
+        ),
+      )
+      .orderBy(desc(gscSearchMetrics.impressions))
+      .limit(Math.min(Math.max(limit, 1), 600));
+  }
+
+  /**
+   * Builds the unified cross-layer site audit report (Crawl + Code AST + GSC),
+   * computing the 0-100 SEO Health Score, trend delta, and traffic-prioritized findings.
+   */
+  async getSiteUnifiedReport(scope: TenantScope, siteId: string): Promise<{
+    site: typeof sites.$inferSelect;
+    auditList: AuditRow[];
+    snapshots: Array<typeof codeSnapshots.$inferSelect>;
+    latestCrawlAudit: AuditRow | null;
+    latestZipAudit: AuditRow | null;
+    latestGscAudit: AuditRow | null;
+    primarySummaryAudit: AuditRow | null;
+    crawledPageRows: Array<typeof crawledPages.$inferSelect>;
+    health: AuditHealthSummary;
+    prioritizedFindings: Array<PrioritizedFinding<FindingRow>>;
+  }> {
+    const site = await this.getSite(scope, siteId);
+    const [auditList, snapshots, gscPageMetrics] = await Promise.all([
+      this.listAuditsForSite(scope, site.id),
+      this.listCodeSnapshotsForSite(scope, site.id),
+      this.listSiteGscPageMetrics(scope, site.id),
+    ]);
+
+    const completedCrawlAudits = auditList.filter(
+      (a) => a.status === "completed" && a.auditScope === "crawl",
+    );
+    const completedZipAudits = auditList.filter(
+      (a) => a.status === "completed" && a.auditScope === "zip",
+    );
+    const completedGscAudits = auditList.filter(
+      (a) => a.status === "completed" && a.auditScope === "gsc",
+    );
+
+    const latestCrawlAudit = completedCrawlAudits[0] ?? null;
+    const latestZipAudit = completedZipAudits[0] ?? null;
+    const latestGscAudit = completedGscAudits[0] ?? null;
+    const primarySummaryAudit =
+      latestCrawlAudit ?? latestGscAudit ?? latestZipAudit;
+
+    let previousBaselineAudit: AuditRow | null = null;
+    let previousComparisonLayer: SeoDiagnosticLayer | undefined;
+    if (completedCrawlAudits.length >= 2) {
+      previousBaselineAudit = completedCrawlAudits[1] ?? null;
+      previousComparisonLayer = "crawl";
+    } else if (completedZipAudits.length >= 2) {
+      previousBaselineAudit = completedZipAudits[1] ?? null;
+      previousComparisonLayer = "code_ast";
+    } else if (completedGscAudits.length >= 2) {
+      previousBaselineAudit = completedGscAudits[1] ?? null;
+      previousComparisonLayer = "gsc";
+    }
+
+    const [
+      crawledPageRows,
+      crawlFindings,
+      zipFindings,
+      gscFindings,
+      previousBaselineFindings,
+    ] = await Promise.all([
+      latestCrawlAudit
+        ? this.listCrawledPages(scope, latestCrawlAudit.id, 200)
+        : Promise.resolve([]),
+      latestCrawlAudit
+        ? this.listFindingsForAudit(scope, latestCrawlAudit.id)
+        : Promise.resolve([]),
+      latestZipAudit
+        ? this.listFindingsForAudit(scope, latestZipAudit.id)
+        : Promise.resolve([]),
+      latestGscAudit
+        ? this.listFindingsForAudit(scope, latestGscAudit.id)
+        : Promise.resolve([]),
+      previousBaselineAudit
+        ? this.listFindingsForAudit(scope, previousBaselineAudit.id)
+        : Promise.resolve([]),
+    ]);
+
+    const mergedRaw = [...gscFindings, ...zipFindings, ...crawlFindings];
+    const prioritizedFindings = prioritizeFindingsWithTrafficCorrelation({
+      findings: mergedRaw,
+      gscPageMetrics,
+    });
+
+    const health = computeAuditHealthScore(mergedRaw, {
+      completedLayers: {
+        crawl: latestCrawlAudit !== null,
+        codeAst: latestZipAudit !== null,
+        gsc: latestGscAudit !== null,
+      },
+      previousFindings: previousBaselineAudit ? previousBaselineFindings : undefined,
+      previousComparisonLayerOnly: previousComparisonLayer,
+    });
+
+    return {
+      site,
+      auditList,
+      snapshots,
+      latestCrawlAudit,
+      latestZipAudit,
+      latestGscAudit,
+      primarySummaryAudit,
+      crawledPageRows,
+      health,
+      prioritizedFindings,
+    };
   }
 
   async createQueuedAudit(

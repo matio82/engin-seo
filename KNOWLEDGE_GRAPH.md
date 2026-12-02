@@ -17,13 +17,14 @@ flowchart LR
     GhUI["GitHubConnectionPanel.tsx"]
     InviteUI["ConnectInviteClient.tsx (/connect/[token])"]
     AiUI["AiInsightsPanel.tsx"]
+    HealthUI["SiteHealthScorePanel.tsx"]
     FindUI["AuditFindingsList.tsx"]
   end
 
   subgraph Api["Next.js App Router API (apps/web/src/app/api)"]
     AuthAPI["/api/auth/* & /api/me"]
     WsAPI["/api/workspaces/*"]
-    SiteAPI["/api/sites/* (audits, verify, schedule, code-snapshots)"]
+    SiteAPI["/api/sites/* (audits, verify, schedule, code-snapshots, report)"]
     GscAPI["/api/sites/[id]/gsc*, /invites, /api/integrations/gsc/callback, /api/connect/[token]"]
     GhAPI["/api/sites/[id]/github*, /api/integrations/github/callback"]
     AuditAPI["/api/audits/[id]/* (reanalyze, ai), /api/findings/[id]/status"]
@@ -33,7 +34,7 @@ flowchart LR
   subgraph Core["@seo-engine/core (packages/core/src)"]
     AuthSvc["AuthService & TenantRepository"]
     VerifySvc["DomainVerificationService"]
-    CrawlSvc["SeoCrawlerService + RuleEngine + AuditAnalysisService"]
+    CrawlSvc["SeoCrawlerService + RuleEngine + AuditAnalysisService + rules/health-and-report.ts"]
     ZipSvc["AnalyzeZipService + NextJsCodeAnalyzerAdapter"]
     GhSvc["GitHubAppService + security/oauth-state.ts"]
     GscSvc["GscOAuthService + SiteOnboardingService + GscSyncService"]
@@ -57,6 +58,7 @@ flowchart LR
   GhUI --> GhAPI --> GhSvc
   InviteUI --> GscAPI
   AiUI --> AuditAPI --> AiSvc
+  HealthUI --> SiteAPI --> AuthSvc
   FindUI --> AuditAPI --> AuthSvc
   SiteAPI -->|enqueue / after| CrawlSvc
   SiteAPI -->|ZIP buffer| ZipSvc
@@ -80,6 +82,7 @@ flowchart LR
 | **Web Crawler, Robots, Sitemaps, SSRF** | `SiteDetailClient.tsx` (`handleStartCrawl` + 3s poll) | `/api/sites/[siteId]/audits`, `/api/audits/[auditId]` | `crawler/crawl-service.ts` (`SeoCrawlerService`), `crawler/robots.ts`, `crawler/sitemap.ts`, `crawler/html-extractor.ts`, `security/safe-fetch.ts` | `audits`, `crawled_pages`, `sites`, `notifications` | `crawler-and-verification.test.ts`, `robots-sitemap-html.test.ts`, `ssrf-and-fetch.test.ts` |
 | **Background Queue & Scheduler** | `SiteDetailClient.tsx` | `/api/sites/[siteId]/audits` (`after()` serverless inline on `VERCEL=1`), `/api/sites/[siteId]/schedule` | `jobs/queue.ts` (`JobQueueService`: `enqueue`, `claimNext`, `claimById`, `reclaimExpiredLeases`), `jobs/scheduler.ts`, `apps/worker/src/index.ts` | `jobs`, `sites` | `job-queue.test.ts`, `apps/worker/src/__tests__/worker.test.ts`, `stage5-workflow.test.ts` |
 | **SEO Rules, Diff Engine & Findings Workflow** | `AuditFindingsList.tsx` | `/api/audits/[auditId]/reanalyze`, `/api/findings/[findingId]/status` | `rules/engine.ts` (`RuleEngine`, `BUILTIN_SEO_RULES`), `rules/audit-diff.ts`, `rules/technical-rules.ts`, `rules/indexation-rules.ts`, `rules/content-and-onpage-rules.ts` | `findings`, `audits` | `rule-engine-and-diff.test.ts`, `stage5-workflow.test.ts` |
+| **SEO Health Score, Traffic Priority & Report Export** | `SiteHealthScorePanel.tsx`, `AuditFindingsList.tsx` | `/api/sites/[siteId]/report` (`markdown`, `csv`, `json`) | `rules/health-and-report.ts` (`computeAuditHealthScore`, `prioritizeFindingsWithTrafficCorrelation`, `formatSiteReportMarkdown`, `formatSiteReportCsv`), `tenants/repository.ts` (`getSiteUnifiedReport`) | `audits`, `findings`, `gsc_search_metrics` | `stage11-health-score-and-reports.test.ts` |
 | **Notifications & Alerts** | `NotificationCenter.tsx` | `/api/notifications`, `/api/notifications/read-all`, `/api/notifications/[notificationId]/read` | `tenants/repository.ts`, `crawler/crawl-service.ts`, `code-analysis/analyze-zip-service.ts` | `notifications` | `stage5-workflow.test.ts` |
 | **ZIP Upload & Next.js Static AST** | `SiteDetailClient.tsx` (`handleZipUpload`) | `/api/sites/[siteId]/code-snapshots` | `code-analysis/analyze-zip-service.ts` (`AnalyzeZipService`), `code-analysis/nextjs-adapter.ts` (`NextJsCodeAnalyzerAdapter`), `code-analysis/registry.ts`, `security/safe-zip.ts` | `code_snapshots`, `audits`, `findings` | `stage6-zip-and-ast.test.ts`, `stage7-security-hardening.test.ts` |
 | **GitHub App Read-Only Repository Analysis** | `GitHubConnectionPanel.tsx`, `SiteDetailClient.tsx` | `/api/sites/[siteId]/github`, `/api/sites/[siteId]/github/analyze`, `/api/integrations/github/callback` | `github/github-service.ts` (`GitHubAppService`), `security/oauth-state.ts`, `security/token-crypto.ts`, `code-analysis/analyze-zip-service.ts` | `github_connections`, `code_snapshots`, `audits`, `findings`, `security_audit_logs` | `stage10-github-readonly.test.ts` |
@@ -163,7 +166,7 @@ erDiagram
 
 ## 7. Quick Commands & Related Docs
 
-- **Build & Verify:** `npm run build:core` · `npm test` (15 files, 46 tests) · `npm run type-check` · `npm run lint` · `npm run build`
+- **Build & Verify:** `npm run build:core` · `npm test` (16 files, 49 tests) · `npm run type-check` · `npm run lint` · `npm run build`
 - **DB:** `npm run db:generate` · `npm run db:migrate`
 - **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `apps/web` on Vercel)
 - **Logs / Health:** `vercel logs --deployment https://seo-engine-gamma.vercel.app --since 30m` · `GET /api/health`

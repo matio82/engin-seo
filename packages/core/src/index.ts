@@ -30,6 +30,7 @@ export * from "./rules/indexation-rules.js";
 export * from "./rules/content-and-onpage-rules.js";
 export * from "./rules/engine.js";
 export * from "./rules/gsc-rules.js";
+export * from "./rules/health-and-report.js";
 export * from "./rules/audit-diff.js";
 export * from "./gsc/provider.js";
 export * from "./gsc/oauth-service.js";
