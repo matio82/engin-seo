@@ -163,8 +163,7 @@ export function DashboardClient({
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+    window.location.assign("/login");
   }
 
   async function handleDeleteWorkspace() {
@@ -183,8 +182,7 @@ export function DashboardClient({
         setError(data.error ?? "حذف فضای کاری ناموفق بود.");
         return;
       }
-      router.push("/");
-      router.refresh();
+      window.location.assign("/");
     } finally {
       setBusy(false);
     }

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       workspace: context.workspace,
       role: context.scope.role,
     });
-    attachSessionCookie(response, token);
+    attachSessionCookie(response, token, request);
     return response;
   } catch (err) {
     return errorResponse(err);

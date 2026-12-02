@@ -74,7 +74,7 @@ flowchart LR
 
 | Task / Feature Area | UI Component / Page | API Route(s) | Core Module(s) & Key Symbols | DB Tables | Companion Test(s) |
 |---|---|---|---|---|---|
-| **Auth, Sessions, CSRF, Cookies** | `apps/web/src/components/AuthForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `src/lib/http.ts` (`verifySameOrigin`, `getServerSession`) | `packages/core/src/auth/service.ts` (`AuthService`), `auth/password.ts` (`hashPassword`), `auth/session.ts`, `security/rate-limit.ts` | `users`, `sessions`, `workspaces`, `workspace_members` | `packages/core/src/__tests__/auth-and-isolation.test.ts`, `apps/web/src/__tests__/http.test.ts` |
+| **Auth, Sessions, CSRF, Cookies** | `apps/web/src/components/AuthForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `src/lib/http.ts` (`verifySameOrigin`, `shouldUseSecureCookies`, `getServerSession`) | `packages/core/src/auth/service.ts` (`AuthService`), `auth/password.ts` (`hashPassword`), `auth/session.ts`, `security/rate-limit.ts` | `users`, `sessions`, `workspaces`, `workspace_members` | `packages/core/src/__tests__/auth-and-isolation.test.ts`, `apps/web/src/__tests__/http.test.ts` |
 | **Multi-Tenant, Quotas, Retention, Delete** | `apps/web/src/components/DashboardClient.tsx`, `app/dashboard/page.tsx` | `/api/workspaces/switch`, `/api/workspaces/current`, `/api/sites` | `packages/core/src/tenants/repository.ts` (`TenantRepository`: `deleteWorkspace`, `purgeExpiredAuditData`), `domain/types.ts` (`DEFAULT_WORKSPACE_QUOTAS`) | `workspaces`, `workspace_members`, `sites`, `security_audit_logs` | `auth-and-isolation.test.ts` |
 | **Site Ownership Verification (`DNS TXT` / HTTP)** | `SiteDetailClient.tsx`, `app/dashboard/sites/[siteId]/page.tsx` | `/api/sites/[siteId]/verify`, `/api/sites/[siteId]` | `packages/core/src/sites/verification.ts` (`DomainVerificationService`), `security/ssrf-policy.ts` | `sites`, `security_audit_logs` | `crawler-and-verification.test.ts`, `ssrf-and-fetch.test.ts` |
 | **Web Crawler, Robots, Sitemaps, SSRF** | `SiteDetailClient.tsx` (`handleStartCrawl` + 3s poll) | `/api/sites/[siteId]/audits`, `/api/audits/[auditId]` | `crawler/crawl-service.ts` (`SeoCrawlerService`), `crawler/robots.ts`, `crawler/sitemap.ts`, `crawler/html-extractor.ts`, `security/safe-fetch.ts` | `audits`, `crawled_pages`, `sites`, `notifications` | `crawler-and-verification.test.ts`, `robots-sitemap-html.test.ts`, `ssrf-and-fetch.test.ts` |
@@ -163,7 +163,7 @@ erDiagram
 
 ## 7. Quick Commands & Related Docs
 
-- **Build & Verify:** `npm run build:core` · `npm test` (15 files, 45 tests) · `npm run type-check` · `npm run lint` · `npm run build`
+- **Build & Verify:** `npm run build:core` · `npm test` (15 files, 46 tests) · `npm run type-check` · `npm run lint` · `npm run build`
 - **DB:** `npm run db:generate` · `npm run db:migrate`
 - **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `apps/web` on Vercel)
 - **Logs / Health:** `vercel logs --deployment https://seo-engine-gamma.vercel.app --since 30m` · `GET /api/health`

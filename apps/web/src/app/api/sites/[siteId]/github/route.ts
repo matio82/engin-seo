@@ -5,6 +5,7 @@ import {
   extractRequestMeta,
   getServerSession,
   readJsonBody,
+  shouldUseSecureCookies,
   verifySameOrigin,
 } from "@/lib/http";
 import { getServices } from "@/lib/runtime";
@@ -113,7 +114,7 @@ export async function POST(
     response.cookies.set(GITHUB_OAUTH_NONCE_COOKIE, nonce, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(request),
       path: "/api/integrations/github/callback",
       maxAge: 900,
     });

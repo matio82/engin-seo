@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { verifySameOrigin } from "../lib/http";
+import { shouldUseSecureCookies, verifySameOrigin } from "../lib/http";
 
 function makeMockRequest(
   method: string,
@@ -49,5 +49,23 @@ describe("CSRF / Same-Origin protection", () => {
         }),
       ),
     ).toBe(false);
+  });
+
+  it("sets Secure cookie flag strictly from request protocol / forwarded-proto", () => {
+    expect(
+      shouldUseSecureCookies(makeMockRequest("POST", "http://localhost:3000/api/auth/login", {})),
+    ).toBe(false);
+
+    expect(
+      shouldUseSecureCookies(makeMockRequest("POST", "https://seo-engine-gamma.vercel.app/api/auth/login", {})),
+    ).toBe(true);
+
+    expect(
+      shouldUseSecureCookies(
+        makeMockRequest("POST", "http://internal/api/auth/login", {
+          "x-forwarded-proto": "https, http",
+        }),
+      ),
+    ).toBe(true);
   });
 });

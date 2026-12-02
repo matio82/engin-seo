@@ -30,7 +30,7 @@ export async function DELETE(request: NextRequest) {
     await tenantRepo.deleteWorkspace(session.scope, meta.ipAddress);
 
     const response = NextResponse.json({ deleted: true });
-    clearSessionCookie(response);
+    clearSessionCookie(response, request);
     return response;
   } catch (err) {
     return errorResponse(err);

@@ -81,24 +81,47 @@ export async function readJsonBody(request: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Determines whether cookies should carry the `Secure` attribute based on
+ * the incoming request protocol or reverse-proxy headers.
+ */
+export function shouldUseSecureCookies(request?: NextRequest): boolean {
+  if (!request) {
+    return process.env.NODE_ENV === "production";
+  }
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedProto) {
+    return forwardedProto === "https";
+  }
+  return request.nextUrl.protocol === "https:";
+}
+
 export function attachSessionCookie(
   response: NextResponse,
   rawToken: string,
+  request?: NextRequest,
 ): void {
   response.cookies.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(request),
     path: "/",
     maxAge: Math.floor(SESSION_TTL_MS / 1000),
   });
 }
 
-export function clearSessionCookie(response: NextResponse): void {
+export function clearSessionCookie(
+  response: NextResponse,
+  request?: NextRequest,
+): void {
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(request),
     path: "/",
     maxAge: 0,
   });

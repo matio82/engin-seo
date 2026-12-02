@@ -5,6 +5,7 @@ import {
   extractRequestMeta,
   getServerSession,
   readJsonBody,
+  shouldUseSecureCookies,
   verifySameOrigin,
 } from "@/lib/http";
 import { getServices } from "@/lib/runtime";
@@ -92,7 +93,7 @@ export async function POST(
     response.cookies.set(GSC_OAUTH_NONCE_COOKIE, nonce, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(request),
       path: "/api/integrations/gsc/callback",
       maxAge: 900,
     });

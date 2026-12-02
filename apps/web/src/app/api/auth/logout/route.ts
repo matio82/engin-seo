@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     const { authService } = await getServices();
     await authService.logout(rawToken, extractRequestMeta(request));
     const response = NextResponse.json({ ok: true });
-    clearSessionCookie(response);
+    clearSessionCookie(response, request);
     return response;
   } catch (err) {
     return errorResponse(err);
