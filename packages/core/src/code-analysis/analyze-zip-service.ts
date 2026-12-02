@@ -5,6 +5,7 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import {
   audits,
+  codeFixProposals,
   codeSnapshots,
   crawledPages,
   findings,
@@ -17,6 +18,10 @@ import { sortFindingsByPriority } from "../rules/engine.js";
 import { SecurityAuditLogger } from "../security/audit-log.js";
 import { safeExtractZipBuffer } from "../security/safe-zip.js";
 import { TenantError, TenantRepository } from "../tenants/repository.js";
+import {
+  generateNextJsFixProposals,
+  matchPersistedFindingsToProposals,
+} from "./fix-generator.js";
 import { NextJsCodeAnalyzerAdapter } from "./nextjs-adapter.js";
 import { CodeAnalyzerRegistry } from "./registry.js";
 
@@ -30,6 +35,7 @@ export interface AnalyzeZipArchiveResult {
   framework: string | null;
   detectionReason: string;
   routesCount: number;
+  fixProposalsCount: number;
   warnings: string[];
   summaryCounts: AuditSummaryCounts;
   findings: Array<typeof findings.$inferSelect>;
@@ -276,6 +282,42 @@ export class AnalyzeZipService {
         persistedFindings.push(...inserted);
       }
 
+      let fixProposalsCount = 0;
+      if (analysis.detectedFramework === "nextjs" && persistedFindings.length > 0) {
+        const rawFixes = await generateNextJsFixProposals({
+          extractedDir: tempDir,
+          findings: drafts,
+          siteBaseUrl: site.baseUrl,
+          discoveredRoutes: analysis.result?.routes.map((r) => r.routePattern),
+        });
+        const linkedFixes = matchPersistedFindingsToProposals(
+          rawFixes,
+          persistedFindings,
+        );
+        if (linkedFixes.length > 0) {
+          await this.db.insert(codeFixProposals).values(
+            linkedFixes.map((fix) => ({
+              workspaceId: scope.workspaceId,
+              siteId: site.id,
+              auditId: createdAudit.id,
+              snapshotId: snapshot.id,
+              findingId: fix.findingId,
+              ruleId: fix.ruleId,
+              title: fix.title,
+              rationale: fix.rationale,
+              filePath: fix.filePath,
+              changeType: fix.changeType,
+              originalContent: fix.originalContent,
+              proposedContent: fix.proposedContent,
+              unifiedDiff: fix.unifiedDiff,
+              baseContentSha256: fix.baseContentSha256,
+              status: "pending_review" as const,
+            })),
+          );
+          fixProposalsCount = linkedFixes.length;
+        }
+      }
+
       await this.db
         .update(audits)
         .set({
@@ -318,6 +360,7 @@ export class AnalyzeZipService {
         framework: analysis.detectedFramework,
         detectionReason: analysis.detectionReason,
         routesCount: analysis.result?.routes.length ?? 0,
+        fixProposalsCount,
         warnings: analysis.result?.warnings ?? [],
         summaryCounts,
         findings: sortFindingsByPriority(persistedFindings),

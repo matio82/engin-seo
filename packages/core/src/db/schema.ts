@@ -867,3 +867,69 @@ export const pageSpeedMetrics = pgTable(
 );
 
 export type PageSpeedMetricRow = typeof pageSpeedMetrics.$inferSelect;
+
+export type CodeFixChangeType = "modify" | "create";
+export type CodeFixStatus =
+  | "pending_review"
+  | "approved"
+  | "rejected"
+  | "pr_created";
+
+export const codeFixProposals = pgTable(
+  "code_fix_proposals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    auditId: uuid("audit_id")
+      .notNull()
+      .references(() => audits.id, { onDelete: "cascade" }),
+    snapshotId: uuid("snapshot_id")
+      .notNull()
+      .references(() => codeSnapshots.id, { onDelete: "cascade" }),
+    findingId: uuid("finding_id").references(() => findings.id, {
+      onDelete: "set null",
+    }),
+    ruleId: text("rule_id").notNull(),
+    title: text("title").notNull(),
+    rationale: text("rationale").notNull(),
+    filePath: text("file_path").notNull(),
+    changeType: text("change_type").$type<CodeFixChangeType>().notNull(),
+    originalContent: text("original_content"),
+    proposedContent: text("proposed_content").notNull(),
+    unifiedDiff: text("unified_diff").notNull(),
+    baseContentSha256: text("base_content_sha256"),
+    status: text("status")
+      .$type<CodeFixStatus>()
+      .notNull()
+      .default("pending_review"),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    rejectionReason: text("rejection_reason"),
+    prNumber: integer("pr_number"),
+    prUrl: text("pr_url"),
+    prBranch: text("pr_branch"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("code_fix_proposals_site_created_idx").on(
+      table.workspaceId,
+      table.siteId,
+      table.createdAt,
+    ),
+    index("code_fix_proposals_audit_idx").on(table.auditId),
+  ],
+);
+
+export type CodeFixProposalRow = typeof codeFixProposals.$inferSelect;

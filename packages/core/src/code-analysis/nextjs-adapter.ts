@@ -21,7 +21,9 @@ async function pathExists(p: string): Promise<boolean> {
   }
 }
 
-async function resolveProjectRoot(extractedDir: string): Promise<string> {
+export async function resolveNextJsProjectRoot(
+  extractedDir: string,
+): Promise<string> {
   const hasDirectPkg = await pathExists(path.join(extractedDir, "package.json"));
   const hasDirectApp =
     (await pathExists(path.join(extractedDir, "app"))) ||
@@ -449,7 +451,7 @@ export class NextJsCodeAnalyzerAdapter implements CodeAnalyzerAdapter {
   async detect(
     extractedDir: string,
   ): Promise<{ matched: boolean; reason: string }> {
-    const projectRoot = await resolveProjectRoot(extractedDir);
+    const projectRoot = await resolveNextJsProjectRoot(extractedDir);
     const pkgPath = path.join(projectRoot, "package.json");
     let hasNextDep = false;
 
@@ -501,7 +503,7 @@ export class NextJsCodeAnalyzerAdapter implements CodeAnalyzerAdapter {
   }
 
   async analyze(input: CodeAnalysisInput): Promise<CodeAnalysisResult> {
-    const projectRoot = await resolveProjectRoot(input.extractedDir);
+    const projectRoot = await resolveNextJsProjectRoot(input.extractedDir);
     const allRelFiles = await collectFilesRecursively(projectRoot, projectRoot);
 
     const appDirPrefix = (await pathExists(path.join(projectRoot, "src", "app")))

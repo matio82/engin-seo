@@ -41,6 +41,8 @@ export * from "./pagespeed/pagespeed-service.js";
 export * from "./github/github-service.js";
 export * from "./code-analysis/registry.js";
 export * from "./code-analysis/nextjs-adapter.js";
+export * from "./code-analysis/fix-generator.js";
+export * from "./code-analysis/fix-service.js";
 export * from "./code-analysis/analyze-zip-service.js";
 export * from "./audit-cli/field-eval.js";
 export * from "./ai/schemas.js";

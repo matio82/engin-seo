@@ -1,0 +1,641 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import ts from "typescript";
+import type { CodeFixChangeType, FindingRow } from "../db/schema.js";
+import type { FindingDraft } from "../domain/types.js";
+import { resolveNextJsProjectRoot } from "./nextjs-adapter.js";
+
+const MAX_FIX_FILE_BYTES = 256 * 1024;
+const MAX_GENERATED_FIXES_PER_SNAPSHOT = 15;
+
+export interface CodeFixProposalDraft {
+  findingId: string | null;
+  ruleId: string;
+  title: string;
+  rationale: string;
+  filePath: string;
+  changeType: CodeFixChangeType;
+  originalContent: string | null;
+  proposedContent: string;
+  unifiedDiff: string;
+  baseContentSha256: string | null;
+}
+
+export function isSafeRelativeRepoPath(relPath: string): boolean {
+  const normalized = relPath.replace(/\\/g, "/").trim();
+  if (!normalized || normalized.startsWith("/") || normalized.includes("\0")) {
+    return false;
+  }
+  const segments = normalized.split("/");
+  return !segments.some(
+    (s) =>
+      s === "" ||
+      s === "." ||
+      s === ".." ||
+      s === ".git" ||
+      s === "node_modules" ||
+      s === ".next",
+  );
+}
+
+/**
+ * Computes a readable Git-style unified diff between `before` and `after` strings.
+ */
+export function buildUnifiedDiff(
+  filePath: string,
+  before: string | null,
+  after: string,
+): string {
+  const beforeLines = before === null ? [] : before.replace(/\r\n/g, "\n").split("\n");
+  const afterLines = after.replace(/\r\n/g, "\n").split("\n");
+
+  const header = [
+    before === null ? "--- /dev/null" : `--- a/${filePath}`,
+    `+++ b/${filePath}`,
+  ];
+
+  if (before === null) {
+    return [
+      ...header,
+      `@@ -0,0 +1,${afterLines.length} @@`,
+      ...afterLines.map((l) => `+${l}`),
+    ].join("\n");
+  }
+
+  let prefixLen = 0;
+  const minLen = Math.min(beforeLines.length, afterLines.length);
+  while (
+    prefixLen < minLen &&
+    beforeLines[prefixLen] === afterLines[prefixLen]
+  ) {
+    prefixLen += 1;
+  }
+
+  let suffixLen = 0;
+  while (
+    suffixLen < beforeLines.length - prefixLen &&
+    suffixLen < afterLines.length - prefixLen &&
+    beforeLines[beforeLines.length - 1 - suffixLen] ===
+      afterLines[afterLines.length - 1 - suffixLen]
+  ) {
+    suffixLen += 1;
+  }
+
+  const contextLines = 3;
+  const hunkStartBefore = Math.max(0, prefixLen - contextLines);
+  const hunkEndBefore = Math.min(
+    beforeLines.length,
+    beforeLines.length - suffixLen + contextLines,
+  );
+  const hunkStartAfter = Math.max(0, prefixLen - contextLines);
+  const hunkEndAfter = Math.min(
+    afterLines.length,
+    afterLines.length - suffixLen + contextLines,
+  );
+
+  const lines: string[] = [
+    ...header,
+    `@@ -${hunkStartBefore + 1},${Math.max(0, hunkEndBefore - hunkStartBefore)} +${hunkStartAfter + 1},${Math.max(0, hunkEndAfter - hunkStartAfter)} @@`,
+  ];
+
+  for (let i = hunkStartBefore; i < prefixLen; i += 1) {
+    lines.push(` ${beforeLines[i]}`);
+  }
+  for (let i = prefixLen; i < beforeLines.length - suffixLen; i += 1) {
+    lines.push(`-${beforeLines[i]}`);
+  }
+  for (let i = prefixLen; i < afterLines.length - suffixLen; i += 1) {
+    lines.push(`+${afterLines[i]}`);
+  }
+  for (let i = beforeLines.length - suffixLen; i < hunkEndBefore; i += 1) {
+    lines.push(` ${beforeLines[i]}`);
+  }
+
+  return lines.join("\n");
+}
+
+function sha256Text(text: string): string {
+  return crypto.createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function validateTypeScriptOrJsxSyntax(filePath: string, code: string): boolean {
+  const ext = path.posix.extname(filePath).toLowerCase();
+  if (![".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"].includes(ext)) {
+    return true;
+  }
+  const scriptKind =
+    ext === ".tsx"
+      ? ts.ScriptKind.TSX
+      : ext === ".jsx"
+        ? ts.ScriptKind.JSX
+        : ext === ".ts"
+          ? ts.ScriptKind.TS
+          : ts.ScriptKind.JS;
+
+  const sf = ts.createSourceFile(
+    filePath,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind,
+  ) as ts.SourceFile & { parseDiagnostics?: ReadonlyArray<ts.Diagnostic> };
+
+  return !sf.parseDiagnostics || sf.parseDiagnostics.length === 0;
+}
+
+function insertHtmlLangAttribute(
+  filePath: string,
+  code: string,
+  targetTagName: "html" | "Html",
+): string | null {
+  const sf = ts.createSourceFile(
+    filePath,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX,
+  );
+
+  let openingTag: ts.JsxOpeningLikeElement | null = null;
+
+  function visit(node: ts.Node): void {
+    if (openingTag) return;
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      node.tagName.text === targetTagName
+    ) {
+      openingTag = node;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+  if (!openingTag) return null;
+
+  const el = openingTag as ts.JsxOpeningLikeElement;
+  let hasLang = false;
+  let hasDir = false;
+  for (const attr of el.attributes.properties) {
+    if (ts.isJsxAttribute(attr) && ts.isIdentifier(attr.name)) {
+      if (attr.name.text === "lang") hasLang = true;
+      if (attr.name.text === "dir") hasDir = true;
+    }
+  }
+  if (hasLang) return null;
+
+  const insertPos = el.tagName.getEnd();
+  const attrText = hasDir ? ' lang="fa"' : ' lang="fa" dir="rtl"';
+  const nextCode = `${code.slice(0, insertPos)}${attrText}${code.slice(insertPos)}`;
+  return validateTypeScriptOrJsxSyntax(filePath, nextCode) ? nextCode : null;
+}
+
+function buildHumanRouteLabel(routeUrlOrPattern: string): string {
+  try {
+    const pathname = new URL(routeUrlOrPattern).pathname;
+    if (pathname === "/" || pathname === "") return "صفحه اصلی";
+    const lastSeg = decodeURIComponent(
+      pathname.split("/").filter(Boolean).pop() ?? "",
+    );
+    return lastSeg.replace(/[-_]+/g, " ").trim() || "صفحه سایت";
+  } catch {
+    if (routeUrlOrPattern === "/" || routeUrlOrPattern === "") {
+      return "صفحه اصلی";
+    }
+    const lastSeg = routeUrlOrPattern
+      .split("/")
+      .filter(Boolean)
+      .pop()
+      ?.replace(/\[|\]/g, "");
+    return (lastSeg ?? "صفحه سایت").replace(/[-_]+/g, " ").trim() || "صفحه سایت";
+  }
+}
+
+function insertPageMetadataExport(
+  filePath: string,
+  code: string,
+  routeHint: string,
+  siteDomain: string,
+): string | null {
+  if (/^\s*['"]use client['"]/m.test(code)) {
+    return null;
+  }
+
+  const sf = ts.createSourceFile(
+    filePath,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX,
+  );
+
+  for (const stmt of sf.statements) {
+    if (
+      ts.isVariableStatement(stmt) &&
+      stmt.declarationList.declarations.some(
+        (d) => ts.isIdentifier(d.name) && d.name.text === "metadata",
+      )
+    ) {
+      return null;
+    }
+    if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === "generateMetadata") {
+      return null;
+    }
+  }
+
+  const isTs = filePath.endsWith(".ts") || filePath.endsWith(".tsx");
+  const hasMetadataImport = /import\s+type\s*\{\s*Metadata\b|import\s*\{[^}]*\bMetadata\b/m.test(
+    code,
+  );
+  const label = buildHumanRouteLabel(routeHint);
+  const safeTitle = `${label} | ${siteDomain}`.replace(/"/g, '\\"');
+  const safeDescription = `اطلاعات، خدمات و جزئیات مرتبط با ${label} در ${siteDomain}.`.replace(
+    /"/g,
+    '\\"',
+  );
+
+  const exportBlock = isTs
+    ? `export const metadata: Metadata = {\n  title: "${safeTitle}",\n  description: "${safeDescription}",\n};\n\n`
+    : `export const metadata = {\n  title: "${safeTitle}",\n  description: "${safeDescription}",\n};\n\n`;
+
+  // Place import at very top (preserving any leading comment? after last import if imports exist)
+  const importStmts = sf.statements.filter((s) => ts.isImportDeclaration(s));
+  const lastImportEnd =
+    importStmts.length > 0 ? importStmts[importStmts.length - 1]!.getEnd() : 0;
+
+  let nextCode: string;
+  if (lastImportEnd > 0) {
+    const importLine =
+      isTs && !hasMetadataImport ? '\nimport type { Metadata } from "next";' : "";
+    nextCode = `${code.slice(0, lastImportEnd)}${importLine}\n\n${exportBlock}${code.slice(lastImportEnd).replace(/^\s*\n*/, "")}`;
+  } else {
+    const importLine =
+      isTs && !hasMetadataImport ? 'import type { Metadata } from "next";\n\n' : "";
+    nextCode = `${importLine}${exportBlock}${code}`;
+  }
+
+  return validateTypeScriptOrJsxSyntax(filePath, nextCode) ? nextCode : null;
+}
+
+function patchPermanentRedirectsInConfig(
+  filePath: string,
+  code: string,
+): string | null {
+  if (!/permanent\s*:\s*false/.test(code)) {
+    return null;
+  }
+  const nextCode = code.replace(/(\bpermanent\s*:\s*)false\b/g, "$1true");
+  if (nextCode === code) return null;
+  return validateTypeScriptOrJsxSyntax(filePath, nextCode) ? nextCode : null;
+}
+
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await fs.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readSafeRepoFile(
+  projectRoot: string,
+  relPath: string,
+): Promise<string | null> {
+  if (!isSafeRelativeRepoPath(relPath)) return null;
+  const full = path.resolve(projectRoot, relPath);
+  const relBack = path.relative(projectRoot, full);
+  if (relBack.startsWith("..") || path.isAbsolute(relBack)) {
+    return null;
+  }
+  try {
+    const stat = await fs.stat(full);
+    if (!stat.isFile() || stat.size > MAX_FIX_FILE_BYTES) return null;
+    return await fs.readFile(full, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generates deterministic, human-reviewable AST code fix proposals and unified diffs
+ * directly from the extracted repository directory before temp cleanup.
+ */
+export async function generateNextJsFixProposals(params: {
+  extractedDir: string;
+  findings: ReadonlyArray<
+    Pick<FindingDraft, "ruleId" | "affectedFiles" | "affectedUrls"> & {
+      id?: string;
+    }
+  >;
+  siteBaseUrl: string;
+  discoveredRoutes?: ReadonlyArray<string> | undefined;
+}): Promise<CodeFixProposalDraft[]> {
+  const projectRoot = await resolveNextJsProjectRoot(params.extractedDir);
+  const proposals: CodeFixProposalDraft[] = [];
+  const seenTargets = new Set<string>();
+
+  let origin = params.siteBaseUrl.replace(/\/+$/, "");
+  let siteDomain = origin;
+  try {
+    const u = new URL(origin);
+    origin = u.origin;
+    siteDomain = u.hostname;
+  } catch {
+    // keep raw origin
+  }
+
+  const appPrefix = (await pathExists(path.join(projectRoot, "src", "app")))
+    ? "src/app"
+    : (await pathExists(path.join(projectRoot, "app")))
+      ? "app"
+      : null;
+
+  for (const finding of params.findings) {
+    if (proposals.length >= MAX_GENERATED_FIXES_PER_SNAPSHOT) break;
+
+    const primaryFile = finding.affectedFiles[0]?.filePath;
+
+    if (
+      finding.ruleId === "NEXTJS_ROOT_LAYOUT_MISSING_HTML_LANG" &&
+      primaryFile &&
+      !seenTargets.has(`${finding.ruleId}:${primaryFile}`)
+    ) {
+      const original = await readSafeRepoFile(projectRoot, primaryFile);
+      if (original !== null) {
+        const updated = insertHtmlLangAttribute(primaryFile, original, "html");
+        if (updated) {
+          seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `افزودن ویژگی lang="fa" و dir="rtl" در ${primaryFile}`,
+            rationale:
+              "تنظیم صریح زبان و جهت در تگ ریشه <html> برای موتورهای جستجو و دسترسی‌پذیری الزامی است.",
+            filePath: primaryFile,
+            changeType: "modify",
+            originalContent: original,
+            proposedContent: updated,
+            unifiedDiff: buildUnifiedDiff(primaryFile, original, updated),
+            baseContentSha256: sha256Text(original),
+          });
+        }
+      }
+      continue;
+    }
+
+    if (
+      finding.ruleId === "NEXTJS_DOCUMENT_MISSING_HTML_LANG" &&
+      primaryFile &&
+      !seenTargets.has(`${finding.ruleId}:${primaryFile}`)
+    ) {
+      const original = await readSafeRepoFile(projectRoot, primaryFile);
+      if (original !== null) {
+        const updated = insertHtmlLangAttribute(primaryFile, original, "Html");
+        if (updated) {
+          seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `افزودن ویژگی lang="fa" و dir="rtl" در ${primaryFile}`,
+            rationale:
+              "در Pages Router تگ <Html> در _document.tsx زبان پایه خروجی کل سایت را مشخص می‌کند.",
+            filePath: primaryFile,
+            changeType: "modify",
+            originalContent: original,
+            proposedContent: updated,
+            unifiedDiff: buildUnifiedDiff(primaryFile, original, updated),
+            baseContentSha256: sha256Text(original),
+          });
+        }
+      }
+      continue;
+    }
+
+    if (
+      finding.ruleId === "NEXTJS_PAGE_MISSING_METADATA" &&
+      primaryFile &&
+      !seenTargets.has(`${finding.ruleId}:${primaryFile}`)
+    ) {
+      const original = await readSafeRepoFile(projectRoot, primaryFile);
+      if (original !== null) {
+        const updated = insertPageMetadataExport(
+          primaryFile,
+          original,
+          finding.affectedUrls[0] ?? primaryFile,
+          siteDomain,
+        );
+        if (updated) {
+          seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `افزودن metadata اختصاصی (title و description) در ${primaryFile}`,
+            rationale:
+              "تعریف metadata اختصاصی در App Router مانع استفاده از عنوان و توضیحات پیش‌فرض یا تکراری در نتایج گوگل می‌شود.",
+            filePath: primaryFile,
+            changeType: "modify",
+            originalContent: original,
+            proposedContent: updated,
+            unifiedDiff: buildUnifiedDiff(primaryFile, original, updated),
+            baseContentSha256: sha256Text(original),
+          });
+        }
+      }
+      continue;
+    }
+
+    if (
+      finding.ruleId === "NEXTJS_CONFIG_TEMPORARY_REDIRECT" &&
+      primaryFile &&
+      !seenTargets.has(`${finding.ruleId}:${primaryFile}`)
+    ) {
+      const original = await readSafeRepoFile(projectRoot, primaryFile);
+      if (original !== null) {
+        const updated = patchPermanentRedirectsInConfig(primaryFile, original);
+        if (updated) {
+          seenTargets.add(`${finding.ruleId}:${primaryFile}`);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `تبدیل ریدایرکت موقت به دائمی (permanent: true) در ${primaryFile}`,
+            rationale:
+              "ریدایرکت‌های دائمی (308/301) اعتبار سئو را بهتر به نشانی مقصد منتقل می‌کنند.",
+            filePath: primaryFile,
+            changeType: "modify",
+            originalContent: original,
+            proposedContent: updated,
+            unifiedDiff: buildUnifiedDiff(primaryFile, original, updated),
+            baseContentSha256: sha256Text(original),
+          });
+        }
+      }
+      continue;
+    }
+
+    if (
+      finding.ruleId === "NEXTJS_CODE_MISSING_ROBOTS" &&
+      appPrefix &&
+      !seenTargets.has(finding.ruleId)
+    ) {
+      const targetPath = `${appPrefix}/robots.ts`;
+      const existing = await readSafeRepoFile(projectRoot, targetPath);
+      if (existing === null) {
+        const proposed = [
+          'import type { MetadataRoute } from "next";',
+          "",
+          "export default function robots(): MetadataRoute.Robots {",
+          "  return {",
+          "    rules: [",
+          "      {",
+          '        userAgent: "*",',
+          '        allow: "/",',
+          '        disallow: ["/api/"],',
+          "      },",
+          "    ],",
+          `    sitemap: "${origin}/sitemap.xml",`,
+          "  };",
+          "}",
+          "",
+        ].join("\n");
+        if (validateTypeScriptOrJsxSyntax(targetPath, proposed)) {
+          seenTargets.add(finding.ruleId);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `ایجاد فایل ${targetPath} همراه با لینک Sitemap`,
+            rationale:
+              "فایل robots.ts استاندارد App Router مسیرهای مجاز خزش و آدرس نقشه سایت را به گوگل معرفی می‌کند.",
+            filePath: targetPath,
+            changeType: "create",
+            originalContent: null,
+            proposedContent: proposed,
+            unifiedDiff: buildUnifiedDiff(targetPath, null, proposed),
+            baseContentSha256: null,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (
+      finding.ruleId === "NEXTJS_CODE_MISSING_SITEMAP" &&
+      appPrefix &&
+      !seenTargets.has(finding.ruleId)
+    ) {
+      const targetPath = `${appPrefix}/sitemap.ts`;
+      const existing = await readSafeRepoFile(projectRoot, targetPath);
+      if (existing === null) {
+        const staticRoutes = Array.from(
+          new Set(
+            ["/", ...(params.discoveredRoutes ?? [])].filter(
+              (r) =>
+                r.startsWith("/") &&
+                !r.includes("[") &&
+                !r.startsWith("/api"),
+            ),
+          ),
+        ).slice(0, 30);
+
+        const entriesCode = staticRoutes
+          .map(
+            (route) =>
+              `    {\n      url: "${origin}${route === "/" ? "" : route}",\n      lastModified: new Date(),\n      changeFrequency: "weekly",\n      priority: ${route === "/" ? "1.0" : "0.7"},\n    }`,
+          )
+          .join(",\n");
+
+        const proposed = [
+          'import type { MetadataRoute } from "next";',
+          "",
+          "export default function sitemap(): MetadataRoute.Sitemap {",
+          "  return [",
+          entriesCode,
+          "  ];",
+          "}",
+          "",
+        ].join("\n");
+
+        if (validateTypeScriptOrJsxSyntax(targetPath, proposed)) {
+          seenTargets.add(finding.ruleId);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `ایجاد فایل ${targetPath} برای تولید Sitemap استاندارد`,
+            rationale: `شامل ${staticRoutes.length} مسیر استاتیک شناسایی‌شده در کد برای ایندکس سریع‌تر در سرچ کنسول.`,
+            filePath: targetPath,
+            changeType: "create",
+            originalContent: null,
+            proposedContent: proposed,
+            unifiedDiff: buildUnifiedDiff(targetPath, null, proposed),
+            baseContentSha256: null,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (
+      finding.ruleId === "NEXTJS_MISSING_CUSTOM_NOT_FOUND" &&
+      appPrefix &&
+      !seenTargets.has(finding.ruleId)
+    ) {
+      const targetPath = `${appPrefix}/not-found.tsx`;
+      const existing = await readSafeRepoFile(projectRoot, targetPath);
+      if (existing === null) {
+        const proposed = [
+          'import Link from "next/link";',
+          "",
+          "export default function NotFound() {",
+          "  return (",
+          '    <main style={{ maxWidth: "680px", margin: "64px auto", padding: "0 20px", textAlign: "center" }}>',
+          "      <h1>صفحه مورد نظر یافت نشد (۴۰۴)</h1>",
+          "      <p>نشانی واردشده وجود ندارد یا به مسیر جدیدی منتقل شده است.</p>",
+          '      <Link href="/">بازگشت به صفحه اصلی</Link>',
+          "    </main>",
+          "  );",
+          "}",
+          "",
+        ].join("\n");
+
+        if (validateTypeScriptOrJsxSyntax(targetPath, proposed)) {
+          seenTargets.add(finding.ruleId);
+          proposals.push({
+            findingId: finding.id ?? null,
+            ruleId: finding.ruleId,
+            title: `ایجاد صفحه اختصاصی ۴۰۴ در ${targetPath}`,
+            rationale:
+              "ارائه صفحه ۴۰۴ اختصاصی و لینک بازگشت به صفحه اصلی تجربه کاربر و پیمایش داخلی خزنده را بهبود می‌دهد.",
+            filePath: targetPath,
+            changeType: "create",
+            originalContent: null,
+            proposedContent: proposed,
+            unifiedDiff: buildUnifiedDiff(targetPath, null, proposed),
+            baseContentSha256: null,
+          });
+        }
+      }
+    }
+  }
+
+  return proposals;
+}
+
+export function matchPersistedFindingsToProposals(
+  proposals: ReadonlyArray<CodeFixProposalDraft>,
+  persistedFindings: ReadonlyArray<Pick<FindingRow, "id" | "ruleId" | "affectedFiles">>,
+): CodeFixProposalDraft[] {
+  return proposals.map((p) => {
+    if (p.findingId) return p;
+    const match = persistedFindings.find((f) => {
+      if (f.ruleId !== p.ruleId) return false;
+      if (f.affectedFiles.length === 0) return true;
+      return f.affectedFiles.some((af) => af.filePath === p.filePath);
+    });
+    return {
+      ...p,
+      findingId: match?.id ?? null,
+    };
+  });
+}

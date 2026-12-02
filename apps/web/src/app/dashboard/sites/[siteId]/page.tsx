@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { AuditFindingsList } from "@/components/AuditFindingsList";
+import { CodeFixProposalsPanel } from "@/components/CodeFixProposalsPanel";
 import { GitHubConnectionPanel } from "@/components/GitHubConnectionPanel";
 import { GscConnectionPanel } from "@/components/GscConnectionPanel";
 import { PageSpeedPanel } from "@/components/PageSpeedPanel";
@@ -41,6 +42,7 @@ export default async function SiteDetailPage({
     siteOnboardingService,
     githubAppService,
     pageSpeedService,
+    codeFixService,
   } = await getServices();
 
   let report;
@@ -61,13 +63,19 @@ export default async function SiteDetailPage({
     prioritizedFindings,
   } = report;
 
-  const [gscOverview, recentInvites, githubOverview, pageSpeedOverview] =
-    await Promise.all([
-      gscSyncService.getSiteGscOverview(session.scope, site.id),
-      siteOnboardingService.listRecentInvites(session.scope, site.id),
-      githubAppService.getSiteOverview(session.scope, site.id),
-      pageSpeedService.getSiteOverview(session.scope, site.id),
-    ]);
+  const [
+    gscOverview,
+    recentInvites,
+    githubOverview,
+    pageSpeedOverview,
+    codeFixProposals,
+  ] = await Promise.all([
+    gscSyncService.getSiteGscOverview(session.scope, site.id),
+    siteOnboardingService.listRecentInvites(session.scope, site.id),
+    githubAppService.getSiteOverview(session.scope, site.id),
+    pageSpeedService.getSiteOverview(session.scope, site.id),
+    codeFixService.listFixesForSite(session.scope, site.id, 30),
+  ]);
 
   const topActiveFinding = prioritizedFindings.find(
     (f) => f.status === "open" && f.detectedState !== "resolved",
@@ -276,6 +284,13 @@ export default async function SiteDetailPage({
         isVerified={site.ownershipStatus === "verified"}
         canManage={session.scope.role !== "viewer"}
         initialOverview={pageSpeedOverview}
+      />
+
+      <CodeFixProposalsPanel
+        siteId={site.id}
+        canManage={session.scope.role !== "viewer"}
+        githubConnected={githubOverview.connection?.status === "connected"}
+        initialProposals={codeFixProposals}
       />
 
       <AiInsightsPanel

@@ -2,6 +2,7 @@ import {
   AnalyzeZipService,
   AuditAnalysisService,
   AuthService,
+  CodeFixService,
   createDatabaseConnection,
   DomainVerificationService,
   GitHubAppService,
@@ -72,5 +73,6 @@ export async function getServices() {
     siteOnboardingService: new SiteOnboardingService(conn.db, gscOAuthService),
     githubAppService: new GitHubAppService(conn.db, { analyzeZipService }),
     pageSpeedService: new PageSpeedService(conn.db),
+    codeFixService: new CodeFixService(conn.db),
   };
 }

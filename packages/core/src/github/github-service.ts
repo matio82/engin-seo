@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { isSafeRelativeRepoPath } from "../code-analysis/fix-generator.js";
 import { AnalyzeZipService, type AnalyzeZipArchiveResult } from "../code-analysis/analyze-zip-service.js";
 import type { AppDatabase } from "../db/client.js";
 import {
+  codeFixProposals,
   githubConnections,
+  notifications,
   type GitHubConnectionRow,
   type GitHubRepoSummary,
 } from "../db/schema.js";
@@ -35,6 +38,8 @@ export type GitHubErrorCode =
   | "GITHUB_OAUTH_ERROR"
   | "GITHUB_NOT_CONNECTED"
   | "GITHUB_REPO_REQUIRED"
+  | "GITHUB_PR_PERMISSION_DENIED"
+  | "GITHUB_FIX_CONFLICT"
   | "GITHUB_API_ERROR";
 
 export class GitHubError extends Error {
@@ -101,6 +106,50 @@ export interface GitHubApiTransport {
     branch: string,
     maxBytes: number,
   ): Promise<Buffer>;
+
+  getBranchRef?(
+    accessToken: string,
+    repoFullName: string,
+    branch: string,
+  ): Promise<{ sha: string }>;
+
+  createBranchRef?(
+    accessToken: string,
+    repoFullName: string,
+    newBranchName: string,
+    fromSha: string,
+  ): Promise<void>;
+
+  getFileContent?(
+    accessToken: string,
+    repoFullName: string,
+    filePath: string,
+    branch: string,
+  ): Promise<{ sha: string; content: string } | null>;
+
+  upsertFileContent?(
+    accessToken: string,
+    repoFullName: string,
+    params: {
+      filePath: string;
+      branch: string;
+      message: string;
+      contentBase64: string;
+      sha?: string | undefined;
+    },
+  ): Promise<{ commitSha: string }>;
+
+  createPullRequest?(
+    accessToken: string,
+    repoFullName: string,
+    params: {
+      title: string;
+      body: string;
+      head: string;
+      base: string;
+      draft: boolean;
+    },
+  ): Promise<{ number: number; htmlUrl: string }>;
 }
 
 function assertAllowedGitHubUrl(rawUrl: string): URL {
@@ -118,7 +167,7 @@ function assertAllowedGitHubUrl(rawUrl: string): URL {
 async function githubJsonFetch<T>(
   url: string,
   options: {
-    method?: "GET" | "POST";
+    method?: "GET" | "POST" | "PUT";
     accessToken?: string;
     body?: string;
     contentType?: string;
@@ -422,6 +471,151 @@ export function createDefaultGitHubTransport(): GitHubApiTransport {
       }
 
       return Buffer.concat(chunks, total);
+    },
+
+    async getBranchRef(accessToken, repoFullName, branch) {
+      const [owner, repo] = repoFullName.split("/");
+      if (!owner || !repo) {
+        throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      const data = await githubJsonFetch<{ object?: { sha?: string } }>(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(branch)}`,
+        { accessToken },
+      );
+      if (!data.object?.sha) {
+        throw new GitHubError(
+          `شناسه شاخه ${branch} در گیت‌هاب یافت نشد.`,
+          "GITHUB_API_ERROR",
+          404,
+        );
+      }
+      return { sha: data.object.sha };
+    },
+
+    async createBranchRef(accessToken, repoFullName, newBranchName, fromSha) {
+      const [owner, repo] = repoFullName.split("/");
+      if (!owner || !repo) {
+        throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      await githubJsonFetch(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs`,
+        {
+          method: "POST",
+          accessToken,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ref: `refs/heads/${newBranchName}`,
+            sha: fromSha,
+          }),
+        },
+      );
+    },
+
+    async getFileContent(accessToken, repoFullName, filePath, branch) {
+      const [owner, repo] = repoFullName.split("/");
+      if (!owner || !repo) {
+        throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      const encodedPath = filePath
+        .split("/")
+        .map((s) => encodeURIComponent(s))
+        .join("/");
+      const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`;
+      assertAllowedGitHubUrl(url);
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${accessToken}`,
+          "User-Agent": "seo-engine-analyzer",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.status === 404) {
+        return null;
+      }
+      if (!res.ok) {
+        const msg = await res.text().catch(() => "");
+        throw new GitHubError(
+          `خطا در خواندن فایل ${filePath} از گیت‌هاب (${res.status}): ${msg.slice(0, 180)}`,
+          "GITHUB_API_ERROR",
+          res.status >= 400 && res.status < 500 ? res.status : 502,
+        );
+      }
+      const json = (await res.json()) as {
+        sha?: string;
+        content?: string;
+        encoding?: string;
+      };
+      if (!json.sha || typeof json.content !== "string") {
+        throw new GitHubError(
+          `ساختار فایل ${filePath} از گیت‌هاب قابل خواندن نبود.`,
+          "GITHUB_API_ERROR",
+          502,
+        );
+      }
+      const decoded = Buffer.from(
+        json.content.replace(/\n/g, ""),
+        "base64",
+      ).toString("utf8");
+      return { sha: json.sha, content: decoded };
+    },
+
+    async upsertFileContent(accessToken, repoFullName, params) {
+      const [owner, repo] = repoFullName.split("/");
+      if (!owner || !repo) {
+        throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      const encodedPath = params.filePath
+        .split("/")
+        .map((s) => encodeURIComponent(s))
+        .join("/");
+      const res = await githubJsonFetch<{ commit?: { sha?: string } }>(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`,
+        {
+          method: "PUT",
+          accessToken,
+          contentType: "application/json",
+          body: JSON.stringify({
+            message: params.message,
+            content: params.contentBase64,
+            branch: params.branch,
+            ...(params.sha ? { sha: params.sha } : {}),
+          }),
+        },
+      );
+      return { commitSha: res.commit?.sha ?? "" };
+    },
+
+    async createPullRequest(accessToken, repoFullName, params) {
+      const [owner, repo] = repoFullName.split("/");
+      if (!owner || !repo) {
+        throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      const res = await githubJsonFetch<{ number?: number; html_url?: string }>(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls`,
+        {
+          method: "POST",
+          accessToken,
+          contentType: "application/json",
+          body: JSON.stringify({
+            title: params.title,
+            body: params.body,
+            head: params.head,
+            base: params.base,
+            draft: params.draft,
+          }),
+        },
+      );
+      if (!res.number || !res.html_url) {
+        throw new GitHubError(
+          "ساخت Pull Request در گیت‌هاب پاسخ معتبری برنگرداند.",
+          "GITHUB_API_ERROR",
+          502,
+        );
+      }
+      return { number: res.number, htmlUrl: res.html_url };
     },
   };
 }
@@ -1112,6 +1306,286 @@ export class GitHubAppService {
           updatedAt: new Date(),
         })
         .where(eq(githubConnections.id, existing.id));
+      throw err;
+    }
+  }
+
+  /**
+   * Creates a GitHub Draft Pull Request ONLY from explicitly human-approved code fix proposals,
+   * onto a dedicated feature branch with file baseline SHA concurrency checks.
+   */
+  async createDraftPullRequestForFixes(
+    scope: TenantScope,
+    siteId: string,
+    options: {
+      fixIds: string[];
+      baseBranch?: string | undefined;
+      ipAddress?: string | null | undefined;
+    },
+  ): Promise<{
+    prNumber: number;
+    prUrl: string;
+    branchName: string;
+    repoFullName: string;
+    filesCommitted: string[];
+  }> {
+    if (scope.role === "viewer") {
+      throw new TenantError(
+        "کاربر مشاهده‌گر مجاز به ساخت Pull Request نیست.",
+        "FORBIDDEN",
+        403,
+      );
+    }
+
+    const uniqueFixIds = Array.from(new Set(options.fixIds.map((id) => id.trim()).filter(Boolean)));
+    if (uniqueFixIds.length === 0 || uniqueFixIds.length > 10) {
+      throw new GitHubError(
+        "بین ۱ تا ۱۰ اصلاح تأییدشده برای ساخت Draft PR انتخاب کنید.",
+        "GITHUB_API_ERROR",
+        400,
+      );
+    }
+
+    const site = await this.tenantRepo.getSite(scope, siteId);
+    const fixRows = await this.db
+      .select()
+      .from(codeFixProposals)
+      .where(
+        and(
+          eq(codeFixProposals.workspaceId, scope.workspaceId),
+          eq(codeFixProposals.siteId, site.id),
+          inArray(codeFixProposals.id, uniqueFixIds),
+        ),
+      );
+
+    if (fixRows.length !== uniqueFixIds.length) {
+      throw new TenantError(
+        "یکی از پیشنهادهای اصلاح انتخاب‌شده در این سایت یافت نشد.",
+        "NOT_FOUND",
+        404,
+      );
+    }
+
+    const seenPaths = new Set<string>();
+    for (const fix of fixRows) {
+      if (fix.status !== "approved") {
+        throw new GitHubError(
+          `اصلاح «${fix.title}» هنوز تأیید دستی نشده یا قبلاً ارسال شده است (وضعیت فعلی: ${fix.status}).`,
+          "GITHUB_API_ERROR",
+          400,
+        );
+      }
+      if (!isSafeRelativeRepoPath(fix.filePath)) {
+        throw new GitHubError(
+          `مسیر فایل «${fix.filePath}» از نظر امنیتی مجاز نیست.`,
+          "GITHUB_API_ERROR",
+          400,
+        );
+      }
+      if (seenPaths.has(fix.filePath)) {
+        throw new GitHubError(
+          `فایل ${fix.filePath} بیش از یک بار در این PR انتخاب شده است.`,
+          "GITHUB_API_ERROR",
+          400,
+        );
+      }
+      seenPaths.add(fix.filePath);
+    }
+
+    const [existing] = await this.db
+      .select()
+      .from(githubConnections)
+      .where(
+        and(
+          eq(githubConnections.workspaceId, scope.workspaceId),
+          eq(githubConnections.siteId, site.id),
+        ),
+      )
+      .limit(1);
+
+    if (!existing) {
+      throw new GitHubError(
+        "ابتدا مخزن GitHub خود را متصل کنید.",
+        "GITHUB_NOT_CONNECTED",
+        400,
+      );
+    }
+    if (!existing.selectedRepoFullName) {
+      throw new GitHubError(
+        "لطفاً ابتدا مخزن مورد نظر را انتخاب و ذخیره کنید.",
+        "GITHUB_REPO_REQUIRED",
+        400,
+      );
+    }
+
+    if (
+      !this.transport.getBranchRef ||
+      !this.transport.createBranchRef ||
+      !this.transport.getFileContent ||
+      !this.transport.upsertFileContent ||
+      !this.transport.createPullRequest
+    ) {
+      throw new GitHubError(
+        "درگاه ساخت Pull Request در این محیط پیکربندی نشده است.",
+        "GITHUB_API_ERROR",
+        501,
+      );
+    }
+
+    const repoFullName = existing.selectedRepoFullName;
+    const baseBranch = options.baseBranch?.trim() || existing.selectedBranch || "main";
+    const token = await this.resolveValidAccessToken(existing);
+    const branchName = `seo-engine/seo-fixes-${Date.now().toString(36)}`;
+
+    try {
+      // Pre-flight concurrency verification BEFORE creating branch or writing commits
+      const preparedFiles: Array<{
+        fix: (typeof fixRows)[number];
+        liveSha?: string | undefined;
+      }> = [];
+
+      for (const fix of fixRows) {
+        const liveFile = await this.transport.getFileContent(
+          token,
+          repoFullName,
+          fix.filePath,
+          baseBranch,
+        );
+
+        if (fix.changeType === "create") {
+          if (liveFile !== null) {
+            throw new GitHubError(
+              `فایل ${fix.filePath} هم‌اکنون در شاخه ${baseBranch} وجود دارد؛ برای جلوگیری از بازنویسی ناخواسته، ابتدا مخزن را دوباره تحلیل کنید.`,
+              "GITHUB_FIX_CONFLICT",
+              409,
+            );
+          }
+          preparedFiles.push({ fix });
+        } else {
+          if (liveFile === null) {
+            throw new GitHubError(
+              `فایل ${fix.filePath} در شاخه ${baseBranch} یافت نشد؛ لطفاً مخزن را دوباره تحلیل کنید.`,
+              "GITHUB_FIX_CONFLICT",
+              409,
+            );
+          }
+          const liveNormalizedSha = crypto
+            .createHash("sha256")
+            .update(liveFile.content.replace(/\r\n/g, "\n"), "utf8")
+            .digest("hex");
+          const expectedNormalizedSha = crypto
+            .createHash("sha256")
+            .update((fix.originalContent ?? "").replace(/\r\n/g, "\n"), "utf8")
+            .digest("hex");
+
+          if (liveNormalizedSha !== expectedNormalizedSha) {
+            throw new GitHubError(
+              `فایل ${fix.filePath} پس از آخرین تحلیل در GitHub تغییر کرده است؛ برای پیشگیری از تداخل کد، مخزن را دوباره تحلیل کنید.`,
+              "GITHUB_FIX_CONFLICT",
+              409,
+            );
+          }
+          preparedFiles.push({ fix, liveSha: liveFile.sha });
+        }
+      }
+
+      const { sha: baseSha } = await this.transport.getBranchRef(
+        token,
+        repoFullName,
+        baseBranch,
+      );
+      await this.transport.createBranchRef(
+        token,
+        repoFullName,
+        branchName,
+        baseSha,
+      );
+
+      for (const item of preparedFiles) {
+        await this.transport.upsertFileContent(token, repoFullName, {
+          filePath: item.fix.filePath,
+          branch: branchName,
+          message: `chore(seo): ${item.fix.ruleId.toLowerCase()} in ${item.fix.filePath}`,
+          contentBase64: Buffer.from(item.fix.proposedContent, "utf8").toString(
+            "base64",
+          ),
+          sha: item.liveSha,
+        });
+      }
+
+      const prBodyLines = [
+        `## اصلاحات کنترل‌شده سئو برای ${site.domain}`,
+        "",
+        "این Pull Request در حالت **Draft** و تنها پس از بررسی و تأیید دستی در داشبورد موتور سئو ساخته شده است:",
+        "",
+        ...fixRows.map(
+          (f) => `- **\`${f.filePath}\`** (\`${f.ruleId}\`): ${f.title}`,
+        ),
+        "",
+        "> لطفاً پیش از Merge تغییرات، Diff فایل‌ها را در GitHub بررسی و بیلد پروژه را تأیید کنید.",
+      ];
+
+      const pr = await this.transport.createPullRequest(token, repoFullName, {
+        title: `fix(seo): apply ${fixRows.length} human-approved SEO fix${fixRows.length > 1 ? "es" : ""} for ${site.domain}`,
+        body: prBodyLines.join("\n"),
+        head: branchName,
+        base: baseBranch,
+        draft: true,
+      });
+
+      const now = new Date();
+      await this.db
+        .update(codeFixProposals)
+        .set({
+          status: "pr_created",
+          prNumber: pr.number,
+          prUrl: pr.htmlUrl,
+          prBranch: branchName,
+          updatedAt: now,
+        })
+        .where(inArray(codeFixProposals.id, uniqueFixIds));
+
+      await this.db.insert(notifications).values({
+        workspaceId: scope.workspaceId,
+        userId: scope.userId,
+        type: "github_pr",
+        title: `Draft PR #${pr.number} در GitHub ایجاد شد`,
+        body: `${fixRows.length} اصلاح تأییدشده برای ${site.domain} در شاخه ${branchName} ثبت شد.`,
+        link: `/dashboard/sites/${site.id}`,
+      });
+
+      await this.auditLogger.record({
+        workspaceId: scope.workspaceId,
+        actorUserId: scope.userId,
+        eventType: "github.draft_pr_created",
+        targetType: "site",
+        targetId: site.id,
+        ipAddress: options.ipAddress ?? null,
+        metadata: {
+          repoFullName,
+          baseBranch,
+          branchName,
+          prNumber: pr.number,
+          prUrl: pr.htmlUrl,
+          files: Array.from(seenPaths),
+        },
+      });
+
+      return {
+        prNumber: pr.number,
+        prUrl: pr.htmlUrl,
+        branchName,
+        repoFullName,
+        filesCommitted: Array.from(seenPaths),
+      };
+    } catch (err) {
+      if (err instanceof GitHubError && err.statusCode === 403) {
+        throw new GitHubError(
+          "اپلیکیشن گیت‌هاب فعلاً دسترسی فقط‌خواندنی دارد. برای ایجاد Draft PR در تنظیمات GitHub App بخش Permissions سطوح Contents و Pull requests را روی Read & write بگذارید. تا آن زمان می‌توانید کد اصلاح‌شده یا Diff را مستقیم کپی کنید.",
+          "GITHUB_PR_PERMISSION_DENIED",
+          403,
+        );
+      }
       throw err;
     }
   }

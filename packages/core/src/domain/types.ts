@@ -105,7 +105,7 @@ export const MVP_CAPABILITY_FLAGS = {
   headlessRendering: true,
   googleSearchConsole: true,
   aiAnalysis: true,
-  controlledCodeEdits: false,
+  controlledCodeEdits: true,
   githubIntegration: true,
   cmsIntegration: false,
 } as const;
