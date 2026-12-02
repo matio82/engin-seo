@@ -49,7 +49,7 @@ describe("Stage 7: MVP Read-Only Guarantees & Field Evaluation Tooling", () => {
 
   it("enforces read-only MVP capability flags with zero active mutation/publish paths", () => {
     expect(MVP_CAPABILITY_FLAGS.controlledCodeEdits).toBe(false);
-    expect(MVP_CAPABILITY_FLAGS.githubIntegration).toBe(false);
+    expect(MVP_CAPABILITY_FLAGS.githubIntegration).toBe(true);
     expect(MVP_CAPABILITY_FLAGS.cmsIntegration).toBe(false);
     expect(MVP_CAPABILITY_FLAGS.headlessRendering).toBe(false);
     expect(MVP_CAPABILITY_FLAGS.googleSearchConsole).toBe(true);

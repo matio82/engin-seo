@@ -587,6 +587,19 @@ export type GscUrlVerdict =
   | "NEUTRAL"
   | "UNKNOWN";
 
+export type GitHubConnectionStatus =
+  | "pending_repo_selection"
+  | "connected"
+  | "revoked"
+  | "error";
+
+export interface GitHubRepoSummary {
+  id: number;
+  fullName: string;
+  defaultBranch: string;
+  private: boolean;
+}
+
 export const gscConnections = pgTable(
   "gsc_connections",
   {
@@ -736,6 +749,49 @@ export const gscUrlInspections = pgTable(
   ],
 );
 
+export const githubConnections = pgTable(
+  "github_connections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    githubLogin: text("github_login").notNull(),
+    installationId: text("installation_id"),
+    selectedRepoFullName: text("selected_repo_full_name"),
+    selectedBranch: text("selected_branch"),
+    availableRepos: jsonb("available_repos")
+      .$type<GitHubRepoSummary[]>()
+      .notNull()
+      .default([]),
+    encryptedRefreshToken: text("encrypted_refresh_token"),
+    encryptedAccessToken: text("encrypted_access_token").notNull(),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", {
+      withTimezone: true,
+    }),
+    lastCommitSha: text("last_commit_sha"),
+    status: text("status")
+      .$type<GitHubConnectionStatus>()
+      .notNull()
+      .default("connected"),
+    lastAnalyzedAt: timestamp("last_analyzed_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("github_connections_site_unique_idx").on(table.siteId),
+    index("github_connections_workspace_idx").on(table.workspaceId),
+  ],
+);
+
 export type WorkspaceRow = typeof workspaces.$inferSelect;
 export type SiteRow = typeof sites.$inferSelect;
 export type AuditRow = typeof audits.$inferSelect;
@@ -746,3 +802,4 @@ export type GscConnectionRow = typeof gscConnections.$inferSelect;
 export type SiteOnboardingInviteRow = typeof siteOnboardingInvites.$inferSelect;
 export type GscSearchMetricRow = typeof gscSearchMetrics.$inferSelect;
 export type GscUrlInspectionRow = typeof gscUrlInspections.$inferSelect;
+export type GitHubConnectionRow = typeof githubConnections.$inferSelect;

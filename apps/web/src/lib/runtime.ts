@@ -4,6 +4,7 @@ import {
   AuthService,
   createDatabaseConnection,
   DomainVerificationService,
+  GitHubAppService,
   GscOAuthService,
   GscSyncService,
   GuardedAiService,
@@ -54,6 +55,7 @@ export async function getDbConnection(): Promise<DatabaseConnection> {
 export async function getServices() {
   const conn = await getDbConnection();
   const sessionSecret = getSessionSecret();
+  const analyzeZipService = new AnalyzeZipService(conn.db);
   const gscOAuthService = new GscOAuthService(conn.db);
   return {
     conn,
@@ -62,10 +64,11 @@ export async function getServices() {
     jobQueue: new JobQueueService(conn),
     verificationService: new DomainVerificationService(conn.db),
     analysisService: new AuditAnalysisService(conn.db),
-    analyzeZipService: new AnalyzeZipService(conn.db),
+    analyzeZipService,
     guardedAiService: new GuardedAiService(conn.db),
     gscOAuthService,
     gscSyncService: new GscSyncService(conn.db, gscOAuthService),
     siteOnboardingService: new SiteOnboardingService(conn.db, gscOAuthService),
+    githubAppService: new GitHubAppService(conn.db, { analyzeZipService }),
   };
 }

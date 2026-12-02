@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { sortFindingsByPriority } from "@seo-engine/core";
 import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { AuditFindingsList } from "@/components/AuditFindingsList";
+import { GitHubConnectionPanel } from "@/components/GitHubConnectionPanel";
 import { GscConnectionPanel } from "@/components/GscConnectionPanel";
 import { SiteDetailClient } from "@/components/SiteDetailClient";
 import { faDictionary } from "@/i18n/fa";
@@ -20,6 +21,9 @@ export default async function SiteDetailPage({
     gsc?: string;
     gsc_error?: string;
     gsc_reason?: string;
+    github?: string;
+    github_error?: string;
+    github_reason?: string;
   }>;
 }) {
   const resolvedSearch = searchParams ? await searchParams : {};
@@ -29,8 +33,13 @@ export default async function SiteDetailPage({
   }
 
   const { siteId } = await params;
-  const { tenantRepo, guardedAiService, gscSyncService, siteOnboardingService } =
-    await getServices();
+  const {
+    tenantRepo,
+    guardedAiService,
+    gscSyncService,
+    siteOnboardingService,
+    githubAppService,
+  } = await getServices();
 
   let site;
   try {
@@ -64,6 +73,7 @@ export default async function SiteDetailPage({
     gscFindings,
     gscOverview,
     recentInvites,
+    githubOverview,
   ] = await Promise.all([
     latestCrawlAudit
       ? tenantRepo.listCrawledPages(session.scope, latestCrawlAudit.id, 200)
@@ -79,6 +89,7 @@ export default async function SiteDetailPage({
       : Promise.resolve([]),
     gscSyncService.getSiteGscOverview(session.scope, site.id),
     siteOnboardingService.listRecentInvites(session.scope, site.id),
+    githubAppService.getSiteOverview(session.scope, site.id),
   ]);
 
   const mergedFindings = sortFindingsByPriority([
@@ -115,6 +126,18 @@ export default async function SiteDetailPage({
       ? "اتصال به Google Search Console با موفقیت برقرار شد. اکنون می‌توانید «همگام‌سازی و تحلیل سرچ کنسول» را بزنید."
       : resolvedSearch.gsc === "pending_property_selection"
         ? "حساب گوگل متصل شد؛ لطفاً Property متناظر با دامنه را از فهرست زیر انتخاب و ذخیره کنید."
+        : null;
+
+  const githubBannerError = resolvedSearch.github_error
+    ? `اتصال GitHub ناموفق بود (${resolvedSearch.github_error})${
+        resolvedSearch.github_reason ? `: ${resolvedSearch.github_reason}` : ""
+      }`
+    : null;
+  const githubBannerNotice =
+    resolvedSearch.github === "connected"
+      ? "مخزن GitHub متصل شد. اکنون می‌توانید «تحلیل خودکار کد از GitHub» را بزنید."
+      : resolvedSearch.github === "pending_repo_selection"
+        ? "حساب GitHub متصل شد؛ لطفاً مخزن و شاخه مورد نظر را انتخاب و ذخیره کنید."
         : null;
 
   return (
@@ -244,6 +267,14 @@ export default async function SiteDetailPage({
         initialInvites={recentInvites}
         initialError={gscBannerError}
         initialNotice={gscBannerNotice}
+      />
+
+      <GitHubConnectionPanel
+        siteId={site.id}
+        canManage={session.scope.role !== "viewer"}
+        initialOverview={githubOverview}
+        initialError={githubBannerError}
+        initialNotice={githubBannerNotice}
       />
 
       <AiInsightsPanel

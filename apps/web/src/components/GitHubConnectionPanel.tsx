@@ -1,0 +1,407 @@
+"use client";
+
+import type { GitHubOverview } from "@seo-engine/core";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+interface GitHubConnectionPanelProps {
+  siteId: string;
+  canManage: boolean;
+  initialOverview: GitHubOverview;
+  initialError?: string | null;
+  initialNotice?: string | null;
+}
+
+export function GitHubConnectionPanel({
+  siteId,
+  canManage,
+  initialOverview,
+  initialError = null,
+  initialNotice = null,
+}: GitHubConnectionPanelProps) {
+  const router = useRouter();
+  const [overview, setOverview] = useState<GitHubOverview>(initialOverview);
+  const [selectedRepo, setSelectedRepo] = useState<string>(
+    initialOverview.connection?.selectedRepoFullName ??
+      initialOverview.connection?.availableRepos[0]?.fullName ??
+      "",
+  );
+  const [selectedBranch, setSelectedBranch] = useState<string>(
+    initialOverview.connection?.selectedBranch ??
+      initialOverview.connection?.availableRepos[0]?.defaultBranch ??
+      "main",
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(initialError);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+
+  const conn = overview.connection;
+  const isConnected = conn?.status === "connected";
+  const needsRepo = conn?.status === "pending_repo_selection";
+
+  async function handleStartGitHub(mode: "install" | "oauth") {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/sites/${siteId}/github`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
+      const data = (await res.json()) as { authUrl?: string; error?: string };
+      if (!res.ok || !data.authUrl) {
+        setError(data.error ?? "شروع اتصال GitHub ناموفق بود.");
+        return;
+      }
+      window.location.href = data.authUrl;
+    } catch {
+      setError("خطا در ارتباط با سرور برای اتصال GitHub.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveRepo() {
+    if (!selectedRepo) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/sites/${siteId}/github`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repoFullName: selectedRepo,
+          branch: selectedBranch.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        connection?: GitHubOverview["connection"];
+        error?: string;
+      };
+      if (!res.ok || !data.connection) {
+        setError(data.error ?? "ذخیره مخزن GitHub ناموفق بود.");
+        return;
+      }
+      setOverview((prev) => ({ ...prev, connection: data.connection! }));
+      setNotice(`مخزن ${data.connection.selectedRepoFullName} متصل شد.`);
+      router.refresh();
+    } catch {
+      setError("خطا در ذخیره مخزن.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRefreshRepos() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/sites/${siteId}/github`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "refresh" }),
+      });
+      const data = (await res.json()) as {
+        connection?: GitHubOverview["connection"];
+        error?: string;
+      };
+      if (!res.ok || !data.connection) {
+        setError(data.error ?? "به‌روزرسانی لیست مخازن ناموفق بود.");
+        return;
+      }
+      setOverview((prev) => ({ ...prev, connection: data.connection! }));
+      if (!selectedRepo && data.connection.availableRepos[0]) {
+        setSelectedRepo(data.connection.availableRepos[0].fullName);
+        setSelectedBranch(data.connection.availableRepos[0].defaultBranch);
+      }
+      setNotice(
+        `فهرست مخازن به‌روز شد (${data.connection.availableRepos.length} مخزن مجاز).`,
+      );
+    } catch {
+      setError("خطا در ارتباط با سرور.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAnalyzeRepo() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/sites/${siteId}/github/analyze`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        repoFullName?: string;
+        branch?: string;
+        commitSha?: string | null;
+        analysis?: {
+          framework?: string | null;
+          routesCount?: number;
+          detectionReason?: string;
+        };
+      };
+      if (!res.ok) {
+        setError(data.error ?? "تحلیل مخزن GitHub ناموفق بود.");
+        return;
+      }
+      const shortSha = data.commitSha ? ` (${data.commitSha.slice(0, 7)})` : "";
+      const routesText = data.analysis?.framework
+        ? `${data.analysis.routesCount ?? 0} مسیر بررسی شد.`
+        : (data.analysis?.detectionReason ?? "تحلیل انجام شد.");
+      setNotice(
+        `تحلیل مخزن ${data.repoFullName ?? ""}${shortSha} کامل شد: ${routesText}`,
+      );
+      router.refresh();
+    } catch {
+      setError("خطا در اجرای تحلیل از GitHub.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDisconnect() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/sites/${siteId}/github`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        setError(data.error ?? "قطع اتصال GitHub ناموفق بود.");
+        return;
+      }
+      setOverview((prev) => ({ ...prev, connection: null }));
+      setSelectedRepo("");
+      setNotice("اتصال GitHub قطع شد.");
+      router.refresh();
+    } catch {
+      setError("خطا در قطع اتصال.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card" style={{ marginBottom: "20px" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: "14px",
+        }}
+      >
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0, fontSize: "1.08rem" }}>
+              اتصال مستقیم به GitHub (دسترسی فقط‌خواندنی کد منبع)
+            </h2>
+            <span
+              className={`badge ${
+                isConnected
+                  ? "badge-teal"
+                  : needsRepo
+                    ? "badge-amber"
+                    : "badge-slate"
+              }`}
+            >
+              {isConnected
+                ? "متصل"
+                : needsRepo
+                  ? "انتخاب مخزن"
+                  : "متصل نشده"}
+            </span>
+            {conn?.selectedRepoFullName && (
+              <span className="badge badge-slate mono">
+                {conn.selectedRepoFullName}@{conn.selectedBranch ?? "main"}
+              </span>
+            )}
+            {conn?.lastCommitSha && (
+              <span className="badge badge-slate mono">
+                {conn.lastCommitSha.slice(0, 7)}
+              </span>
+            )}
+          </div>
+          <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "var(--text-muted)" }}>
+            {conn
+              ? `حساب GitHub: @${conn.githubLogin} · آخرین تحلیل: ${
+                  conn.lastAnalyzedAt
+                    ? new Date(conn.lastAnalyzedAt).toLocaleString("fa-IR")
+                    : "هنوز انجام نشده"
+                }`
+              : "به جای ساخت و آپلود دستی فایل ZIP، فقط‌خواندنی به مخزن Next.js خود وصل شوید تا تحلیل AST با یک کلیک انجام شود."}
+          </p>
+        </div>
+
+        {canManage && (
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            {isConnected && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={handleAnalyzeRepo}
+              >
+                تحلیل خودکار کد از GitHub
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn ${isConnected ? "btn-secondary" : "btn-primary"}`}
+              disabled={busy || !overview.oauthConfigured}
+              onClick={() => handleStartGitHub("install")}
+            >
+              {conn ? "مدیریت / انتخاب مخازن در GitHub" : "اتصال یک‌کلیکی به GitHub"}
+            </button>
+            {!conn && overview.oauthConfigured && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => handleStartGitHub("oauth")}
+              >
+                ورود با اپ نصب‌شده قبلی
+              </button>
+            )}
+            {conn && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={handleDisconnect}
+              >
+                قطع اتصال
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!overview.oauthConfigured && (
+        <div
+          style={{
+            background: "var(--surface-muted)",
+            padding: "10px 14px",
+            borderRadius: "8px",
+            fontSize: "0.86rem",
+            color: "var(--text-muted)",
+            marginBottom: "12px",
+          }}
+        >
+          تنظیمات GitHub App در سرور کامل نشده است (`GITHUB_CLIENT_ID` و `GITHUB_CLIENT_SECRET` باید در `.env` / Vercel ثبت شوند).
+        </div>
+      )}
+
+      {conn && (needsRepo || conn.availableRepos.length > 0) && canManage && (
+        <div
+          style={{
+            background: "var(--surface-muted)",
+            padding: "12px",
+            borderRadius: "8px",
+            marginBottom: "12px",
+            display: "flex",
+            gap: "10px",
+            flexWrap: "wrap",
+            alignItems: "center",
+          }}
+        >
+          {conn.availableRepos.length > 0 ? (
+            <>
+              <select
+                className="input mono"
+                style={{ minWidth: "240px", flex: 1 }}
+                value={selectedRepo}
+                disabled={busy}
+                onChange={(e) => {
+                  const fullName = e.target.value;
+                  setSelectedRepo(fullName);
+                  const found = conn.availableRepos.find(
+                    (r) => r.fullName === fullName,
+                  );
+                  if (found) setSelectedBranch(found.defaultBranch);
+                }}
+              >
+                {conn.availableRepos.map((repo) => (
+                  <option key={repo.id} value={repo.fullName}>
+                    {repo.fullName} ({repo.private ? "خصوصی" : "عمومی"})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                className="input mono"
+                style={{ width: "140px" }}
+                placeholder="main"
+                value={selectedBranch}
+                disabled={busy}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy || !selectedRepo}
+                onClick={handleSaveRepo}
+              >
+                ذخیره مخزن
+              </button>
+            </>
+          ) : (
+            <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+              هنوز مخزنی به اپ «{overview.appSlug}» داده نشده است؛ دکمه مدیریت مخازن را بزنید.
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={handleRefreshRepos}
+          >
+            به‌روزرسانی لیست مخازن
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            background: "var(--danger-soft)",
+            color: "var(--danger)",
+            padding: "10px 14px",
+            borderRadius: "8px",
+            fontSize: "0.9rem",
+            marginTop: "8px",
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role="status"
+          style={{
+            background: "var(--primary-soft)",
+            color: "#115e59",
+            padding: "10px 14px",
+            borderRadius: "8px",
+            fontSize: "0.9rem",
+            marginTop: "8px",
+          }}
+        >
+          {notice}
+        </div>
+      )}
+    </section>
+  );
+}

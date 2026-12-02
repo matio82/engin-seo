@@ -14,6 +14,13 @@ import {
   decryptOAuthToken,
   encryptOAuthToken,
 } from "../security/token-crypto.js";
+import {
+  OAuthStateValidationError,
+  resolveAppBaseUrl,
+  resolveOAuthSigningSecret,
+  signOAuthStatePayload,
+  verifyOAuthStatePayload,
+} from "../security/oauth-state.js";
 import { TenantError, TenantRepository } from "../tenants/repository.js";
 import {
   GSC_READONLY_SCOPE,
@@ -79,11 +86,7 @@ interface GscOAuthStatePayload {
 }
 
 function resolveSigningSecret(explicitSecret?: string): string {
-  const raw =
-    explicitSecret?.trim() ||
-    process.env.GSC_TOKEN_ENCRYPTION_KEY?.trim() ||
-    process.env.SESSION_SECRET?.trim() ||
-    "";
+  const raw = resolveOAuthSigningSecret(explicitSecret);
   if (raw.length < 32) {
     throw new GscError(
       "SESSION_SECRET یا GSC_TOKEN_ENCRYPTION_KEY (حداقل ۳۲ کاراکتر) برای امضای OAuth الزامی است.",
@@ -95,60 +98,26 @@ function resolveSigningSecret(explicitSecret?: string): string {
 }
 
 function signStatePayload(payload: GscOAuthStatePayload, secret: string): string {
-  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
-    "base64url",
-  );
-  const sig = crypto
-    .createHmac("sha256", secret)
-    .update(`gsc-oauth-state:${encoded}`, "utf8")
-    .digest("base64url");
-  return `${encoded}.${sig}`;
+  return signOAuthStatePayload(payload, "gsc-oauth-state", secret);
 }
 
 function verifyStatePayload(
   token: string,
   secret: string,
 ): GscOAuthStatePayload {
-  const parts = token.split(".");
-  if (parts.length !== 2) {
-    throw new GscError("توکن وضعیت OAuth معتبر نیست.", "GSC_OAUTH_ERROR", 400);
-  }
-  const [encoded, providedSig] = parts as [string, string];
-  const expectedSig = crypto
-    .createHmac("sha256", secret)
-    .update(`gsc-oauth-state:${encoded}`, "utf8")
-    .digest("base64url");
-
-  const providedBuf = Buffer.from(providedSig, "utf8");
-  const expectedBuf = Buffer.from(expectedSig, "utf8");
-  if (
-    providedBuf.length !== expectedBuf.length ||
-    !crypto.timingSafeEqual(providedBuf, expectedBuf)
-  ) {
-    throw new GscError("امضای امنیتی OAuth نامعتبر است.", "GSC_OAUTH_ERROR", 400);
-  }
-
-  let parsed: GscOAuthStatePayload;
   try {
-    parsed = JSON.parse(
-      Buffer.from(encoded, "base64url").toString("utf8"),
-    ) as GscOAuthStatePayload;
-  } catch {
-    throw new GscError("قالب وضعیت OAuth نامعتبر است.", "GSC_OAUTH_ERROR", 400);
-  }
-
-  if (
-    typeof parsed.issuedAt !== "number" ||
-    Date.now() - parsed.issuedAt > OAUTH_STATE_TTL_MS
-  ) {
-    throw new GscError(
-      "نشست احراز هویت گوگل منقضی شده است؛ لطفاً دوباره تلاش کنید.",
-      "GSC_OAUTH_ERROR",
-      400,
+    return verifyOAuthStatePayload<GscOAuthStatePayload>(
+      token,
+      "gsc-oauth-state",
+      secret,
+      OAUTH_STATE_TTL_MS,
     );
+  } catch (err) {
+    if (err instanceof OAuthStateValidationError) {
+      throw new GscError(err.message, "GSC_OAUTH_ERROR", 400);
+    }
+    throw err;
   }
-
-  return parsed;
 }
 
 export function serializeGscConnection(
@@ -200,15 +169,7 @@ export class GscOAuthService {
       process.env.GOOGLE_CLIENT_SECRET ??
       ""
     ).trim();
-    const explicitAppUrl = process.env.APP_URL?.trim();
-    const vercelProdHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-    const vercelHost = process.env.VERCEL_URL?.trim();
-    const rawBaseAppUrl =
-      explicitAppUrl ||
-      (vercelProdHost ? `https://${vercelProdHost}` : "") ||
-      (vercelHost ? `https://${vercelHost}` : "") ||
-      "http://localhost:3000";
-    const baseAppUrl = rawBaseAppUrl.replace(/\/+$/, "");
+    const baseAppUrl = resolveAppBaseUrl();
     this.redirectUri = (
       config.redirectUri ??
       (process.env.GOOGLE_GSC_REDIRECT_URI?.trim() || undefined) ??

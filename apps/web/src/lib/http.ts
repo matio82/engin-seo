@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   AiGuardError,
   AuthError,
+  GitHubError,
   GscError,
   SafeZipError,
   SESSION_COOKIE_NAME,
@@ -104,7 +105,12 @@ export function clearSessionCookie(response: NextResponse): void {
 }
 
 export function errorResponse(err: unknown): NextResponse {
-  if (err instanceof AuthError || err instanceof TenantError || err instanceof GscError) {
+  if (
+    err instanceof AuthError ||
+    err instanceof TenantError ||
+    err instanceof GscError ||
+    err instanceof GitHubError
+  ) {
     return NextResponse.json(
       { error: err.message, code: err.code },
       { status: err.statusCode },

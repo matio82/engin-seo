@@ -9,16 +9,14 @@ coverage/
 
 # Environment & secrets (never commit real secrets)
 .env
-.env.*
+.env*
 !.env.example
 
 # Local runtime / test artifacts
+.vercel
 .vercel/
 .pglite-data/
 *.log
 npm-debug.log*
 .DS_Store
 Thumbs.db
-
-.vercel
-.env*

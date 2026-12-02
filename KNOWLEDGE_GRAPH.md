@@ -14,6 +14,7 @@ flowchart LR
     DashUI["DashboardClient.tsx (/dashboard)"]
     SiteUI["SiteDetailClient.tsx (/dashboard/sites/[siteId])"]
     GscUI["GscConnectionPanel.tsx"]
+    GhUI["GitHubConnectionPanel.tsx"]
     InviteUI["ConnectInviteClient.tsx (/connect/[token])"]
     AiUI["AiInsightsPanel.tsx"]
     FindUI["AuditFindingsList.tsx"]
@@ -24,6 +25,7 @@ flowchart LR
     WsAPI["/api/workspaces/*"]
     SiteAPI["/api/sites/* (audits, verify, schedule, code-snapshots)"]
     GscAPI["/api/sites/[id]/gsc*, /invites, /api/integrations/gsc/callback, /api/connect/[token]"]
+    GhAPI["/api/sites/[id]/github*, /api/integrations/github/callback"]
     AuditAPI["/api/audits/[id]/* (reanalyze, ai), /api/findings/[id]/status"]
     HealthAPI["/api/health"]
   end
@@ -33,10 +35,11 @@ flowchart LR
     VerifySvc["DomainVerificationService"]
     CrawlSvc["SeoCrawlerService + RuleEngine + AuditAnalysisService"]
     ZipSvc["AnalyzeZipService + NextJsCodeAnalyzerAdapter"]
+    GhSvc["GitHubAppService + security/oauth-state.ts"]
     GscSvc["GscOAuthService + SiteOnboardingService + GscSyncService"]
     AiSvc["GuardedAiService + ai/guard.ts + GeminiAIProvider"]
     QueueSvc["JobQueueService + SchedulerService"]
-    DbLayer["db/client.ts + db/migrate.ts + db/schema.ts (17 tables)"]
+    DbLayer["db/client.ts + db/migrate.ts + db/schema.ts (18 tables)"]
   end
 
   subgraph Runtime["Execution & Storage"]
@@ -51,14 +54,16 @@ flowchart LR
   DashUI --> SiteAPI
   SiteUI --> SiteAPI
   GscUI --> GscAPI --> GscSvc
+  GhUI --> GhAPI --> GhSvc
   InviteUI --> GscAPI
   AiUI --> AuditAPI --> AiSvc
   FindUI --> AuditAPI --> AuthSvc
   SiteAPI -->|enqueue / after| CrawlSvc
   SiteAPI -->|ZIP buffer| ZipSvc
+  GhSvc -->|GitHub zipball| ZipSvc
   Worker -->|claimNext| QueueSvc --> CrawlSvc
   VercelAfter -->|claimById| QueueSvc
-  AuthSvc & VerifySvc & CrawlSvc & ZipSvc & GscSvc & AiSvc & QueueSvc --> DbLayer
+  AuthSvc & VerifySvc & CrawlSvc & ZipSvc & GhSvc & GscSvc & AiSvc & QueueSvc --> DbLayer
   DbLayer -->|NODE_ENV=production| PgProd
   DbLayer -->|dev/test fallback| PgLocal
 ```
@@ -77,17 +82,18 @@ flowchart LR
 | **SEO Rules, Diff Engine & Findings Workflow** | `AuditFindingsList.tsx` | `/api/audits/[auditId]/reanalyze`, `/api/findings/[findingId]/status` | `rules/engine.ts` (`RuleEngine`, `BUILTIN_SEO_RULES`), `rules/audit-diff.ts`, `rules/technical-rules.ts`, `rules/indexation-rules.ts`, `rules/content-and-onpage-rules.ts` | `findings`, `audits` | `rule-engine-and-diff.test.ts`, `stage5-workflow.test.ts` |
 | **Notifications & Alerts** | `NotificationCenter.tsx` | `/api/notifications`, `/api/notifications/read-all`, `/api/notifications/[notificationId]/read` | `tenants/repository.ts`, `crawler/crawl-service.ts`, `code-analysis/analyze-zip-service.ts` | `notifications` | `stage5-workflow.test.ts` |
 | **ZIP Upload & Next.js Static AST** | `SiteDetailClient.tsx` (`handleZipUpload`) | `/api/sites/[siteId]/code-snapshots` | `code-analysis/analyze-zip-service.ts` (`AnalyzeZipService`), `code-analysis/nextjs-adapter.ts` (`NextJsCodeAnalyzerAdapter`), `code-analysis/registry.ts`, `security/safe-zip.ts` | `code_snapshots`, `audits`, `findings` | `stage6-zip-and-ast.test.ts`, `stage7-security-hardening.test.ts` |
-| **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts` |
+| **GitHub App Read-Only Repository Analysis** | `GitHubConnectionPanel.tsx`, `SiteDetailClient.tsx` | `/api/sites/[siteId]/github`, `/api/sites/[siteId]/github/analyze`, `/api/integrations/github/callback` | `github/github-service.ts` (`GitHubAppService`), `security/oauth-state.ts`, `security/token-crypto.ts`, `code-analysis/analyze-zip-service.ts` | `github_connections`, `code_snapshots`, `audits`, `findings`, `security_audit_logs` | `stage10-github-readonly.test.ts` |
+| **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts`, `security/oauth-state.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts` |
 | **7-Layer AI Guard & Gemini 4 Strategist** | `AiInsightsPanel.tsx` | `/api/audits/[auditId]/ai` | `ai/schemas.ts` (`AI_TASK_TYPES`, `ALLOWED_GEMINI_MODELS`), `ai/guard.ts` (`buildSanitizedAiInput`, `parseAndFactCheckAiOutput`), `ai/gemini-provider.ts` (`GeminiAIProvider`), `ai/service.ts` (`GuardedAiService`) | `ai_analyses`, `workspaces`, `security_audit_logs` | `stage8-ai-guard.test.ts`, `stage9-gsc-and-strategist.test.ts` |
-| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (17 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0005` | All DB-backed tests (`npm test`) |
+| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (18 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0006` | All DB-backed tests (`npm test`) |
 | **Vercel / Build / Monorepo Config** | — | All heavy routes export `maxDuration = 300` | `apps/web/next.config.ts` (`outputFileTracingIncludes`), `apps/web/package.json`, `apps/web/vercel.json`, `.vercelignore`, `package.json` | — | `job-queue.test.ts`, `npm run build` |
 | **Field Eval CLI & Persian Normalization** | — | — | `audit-cli/field-eval.ts` (`npm run eval:field`), `persian/normalize.ts` (`normalizePersianText`, `normalizeUrlForComparison`) | — | `security-and-persian.test.ts` |
 
 ---
 
-## 3. Database Schema Entity Graph (17 PostgreSQL Tables)
+## 3. Database Schema Entity Graph (18 PostgreSQL Tables)
 
-Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0005`):
+Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0006`):
 
 ```mermaid
 erDiagram
@@ -99,6 +105,7 @@ erDiagram
   sites ||--o{ audits : audited_by
   sites ||--o{ code_snapshots : analyzed_zip
   sites ||--o{ gsc_connections : oauth_link
+  sites ||--o{ github_connections : readonly_repo
   sites ||--o{ site_onboarding_invites : client_invites
   sites ||--o{ gsc_search_metrics : search_analytics
   sites ||--o{ gsc_url_inspections : url_inspection
@@ -149,14 +156,14 @@ erDiagram
 
 | Environment | URL / Target | Database | Auth / Protection | Required Env Keys |
 |---|---|---|---|---|
-| **Local Dev** | `http://localhost:3000` | `PGLITE_DATA_DIR=.pglite-data` or local `DATABASE_URL` | Local cookie (`Secure=false`) | `.env` (`SESSION_SECRET`, optional `GEMINI_API_KEY`, `GOOGLE_CLIENT_*`) |
-| **Vercel Production** | `https://seo-engine-gamma.vercel.app` (`prj_PpfyG79wK4F5jIPCJ4yxszJatqWW`, scope `matio92s-projects`) | Supabase Free Postgres `seo-engine-db` (`store_GVFvEigfwFpYGETW`, `POSTGRES_URL` + SSL pooler config in `db/client.ts`) | `ssoProtection: preview` (Production public; Previews protected) | `SESSION_SECRET`, `GSC_TOKEN_ENCRYPTION_KEY`, `POSTGRES_URL`, `APP_URL`, `GOOGLE_GSC_REDIRECT_URI`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_GUARD_ENABLED` |
+| **Local Dev** | `http://localhost:3000` | `PGLITE_DATA_DIR=.pglite-data` or local `DATABASE_URL` | Local cookie (`Secure=false`) | `.env` (`SESSION_SECRET`, optional `GEMINI_API_KEY`, `GOOGLE_CLIENT_*`, `GITHUB_*`) |
+| **Vercel Production** | `https://seo-engine-gamma.vercel.app` (`prj_PpfyG79wK4F5jIPCJ4yxszJatqWW`, scope `matio92s-projects`) | Supabase Free Postgres `seo-engine-db` (`store_GVFvEigfwFpYGETW`, `POSTGRES_URL` + SSL pooler config in `db/client.ts`) | `ssoProtection: preview` (Production public; Previews protected) | `SESSION_SECRET`, `GSC_TOKEN_ENCRYPTION_KEY`, `POSTGRES_URL`, `APP_URL`, `GOOGLE_GSC_REDIRECT_URI`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_GUARD_ENABLED` |
 
 ---
 
 ## 7. Quick Commands & Related Docs
 
-- **Build & Verify:** `npm run build:core` · `npm test` (14 files) · `npm run type-check` · `npm run lint` · `npm run build`
+- **Build & Verify:** `npm run build:core` · `npm test` (15 files, 45 tests) · `npm run type-check` · `npm run lint` · `npm run build`
 - **DB:** `npm run db:generate` · `npm run db:migrate`
 - **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `apps/web` on Vercel)
 - **Logs / Health:** `vercel logs --deployment https://seo-engine-gamma.vercel.app --since 30m` · `GET /api/health`

@@ -106,7 +106,7 @@ export const MVP_CAPABILITY_FLAGS = {
   googleSearchConsole: true,
   aiAnalysis: true,
   controlledCodeEdits: false,
-  githubIntegration: false,
+  githubIntegration: true,
   cmsIntegration: false,
 } as const;
 
