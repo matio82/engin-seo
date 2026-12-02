@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: seo_engine_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: seo_engine
+      POSTGRES_PASSWORD: local_dev_password_change_me
+      POSTGRES_DB: seo_engine
+    ports:
+      - "5432:5432"
+    volumes:
+      - seo_engine_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seo_engine -d seo_engine"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  seo_engine_pgdata:

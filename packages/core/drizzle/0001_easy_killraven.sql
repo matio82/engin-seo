@@ -1,0 +1,51 @@
+CREATE TABLE "crawled_pages" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"workspace_id" uuid NOT NULL,
+	"site_id" uuid NOT NULL,
+	"audit_id" uuid NOT NULL,
+	"url" text NOT NULL,
+	"normalized_url" text NOT NULL,
+	"requested_url" text NOT NULL,
+	"depth" integer DEFAULT 0 NOT NULL,
+	"discovered_from" text DEFAULT 'seed' NOT NULL,
+	"in_sitemap" boolean DEFAULT false NOT NULL,
+	"blocked_by_robots" boolean DEFAULT false NOT NULL,
+	"robots_matched_rule" text,
+	"status_code" integer,
+	"fetch_error" text,
+	"content_type" text,
+	"response_time_ms" integer,
+	"content_length_bytes" integer DEFAULT 0 NOT NULL,
+	"redirect_chain" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"x_robots_tag" text,
+	"meta_robots" text,
+	"indexability" text DEFAULT 'indexable' NOT NULL,
+	"title" text,
+	"title_normalized" text,
+	"meta_description" text,
+	"canonical_url" text,
+	"canonical_normalized" text,
+	"hreflang_links" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"headings" jsonb DEFAULT '{"h1":[],"h2":[],"h3Count":0}'::jsonb NOT NULL,
+	"images_total" integer DEFAULT 0 NOT NULL,
+	"images_missing_alt" integer DEFAULT 0 NOT NULL,
+	"images_sample_missing" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"internal_links_out" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"external_links_count" integer DEFAULT 0 NOT NULL,
+	"inlinks_count" integer DEFAULT 0 NOT NULL,
+	"word_count" integer DEFAULT 0 NOT NULL,
+	"content_hash" text,
+	"structured_data_types" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"structured_data_errors" integer DEFAULT 0 NOT NULL,
+	"html_lang" text,
+	"html_dir" text,
+	"has_viewport" boolean DEFAULT false NOT NULL,
+	"detected_tech_hints" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "crawled_pages" ADD CONSTRAINT "crawled_pages_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "crawled_pages" ADD CONSTRAINT "crawled_pages_site_id_sites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."sites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "crawled_pages" ADD CONSTRAINT "crawled_pages_audit_id_audits_id_fk" FOREIGN KEY ("audit_id") REFERENCES "public"."audits"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "crawled_pages_workspace_audit_idx" ON "crawled_pages" USING btree ("workspace_id","audit_id");--> statement-breakpoint
+CREATE INDEX "crawled_pages_audit_norm_idx" ON "crawled_pages" USING btree ("audit_id","normalized_url");

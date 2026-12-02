@@ -1,0 +1,11 @@
+# Local runtime data & build artifacts
+node_modules/
+.pglite-data/
+.next/
+dist/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+.git/

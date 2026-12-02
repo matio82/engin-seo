@@ -1,0 +1,30 @@
+{
+  "name": "seo-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:core": "npm run build --workspace=@seo-engine/core",
+    "build": "npm run build:core && npm run build --workspace=@seo-engine/worker && npm run build --workspace=@seo-engine/web",
+    "dev:web": "npm run build:core && npm run dev --workspace=@seo-engine/web",
+    "dev:worker": "npm run build:core && npm run dev --workspace=@seo-engine/worker",
+    "type-check": "npm run type-check --workspace=@seo-engine/core && npm run type-check --workspace=@seo-engine/worker && npm run type-check --workspace=@seo-engine/web",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "db:generate": "npm run db:generate --workspace=@seo-engine/core",
+    "db:migrate": "npm run db:migrate --workspace=@seo-engine/core",
+    "eval:field": "npm run build:core && node packages/core/dist/audit-cli/field-eval.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^26.6.11",
+    "eslint": "^9.39.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

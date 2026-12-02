@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>گراف دانش زنده عصبی — SEO Engine</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    canvas {
+      touch-action: none;
+      display: block;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased h-full flex flex-col overflow-hidden">
+  <!-- Top Compact Control Bar -->
+  <header class="shrink-0 border-b border-[var(--border)] bg-[var(--card)] px-3 py-2 flex flex-col gap-2 z-20">
+    <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[var(--primary)] shadow-sm"></span>
+        <h1 class="text-sm font-semibold truncate">گراف دانش عصبی پروژه SEO Engine</h1>
+        <span id="statsBadge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-mono tabular-nums"></span>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="relative">
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="جستجوی فایل، قانون، جدول یا مسیر..."
+            class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] w-44 sm:w-64 focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+          />
+        </div>
+        <button id="toggleControlsBtn" type="button" class="sm:hidden text-xs px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">ابزار</button>
+        <div id="toolbarActions" class="hidden sm:flex items-center gap-1.5">
+          <button id="togglePhysicsBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">فیزیک: روشن</button>
+          <button id="togglePulsesBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">پالس عصبی: روشن</button>
+          <button id="zoomInBtn" type="button" title="بزرگ‌نمایی" class="text-xs px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">+</button>
+          <button id="zoomOutBtn" type="button" title="کوچک‌نمایی" class="text-xs px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">-</button>
+          <button id="resetViewBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">نمای کامل</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cluster Filter Strip -->
+    <div id="clusterBar" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar pb-0.5 text-xs"></div>
+  </header>
+
+  <!-- Main Workspace: Neural Canvas + Inspector Drawer -->
+  <div class="relative flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
+    <!-- Neural Canvas Stage -->
+    <main class="relative flex-1 min-w-0 min-h-0 overflow-hidden bg-[var(--background)]">
+      <canvas id="neuralCanvas" class="w-full h-full"></canvas>
+
+      <!-- Floating Hint -->
+      <div class="pointer-events-none absolute bottom-3 right-3 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 text-[var(--muted-foreground)] backdrop-blur-sm">
+        گره‌ها را بکشید، با اسکرول زوم کنید، و برای دیدن مسیر فایل و اتصالات روی هر گره کلیک کنید.
+      </div>
+    </main>
+
+    <!-- Node Inspector Panel -->
+    <aside
+      id="inspectorPanel"
+      class="w-full sm:w-80 md:w-96 max-h-[52vh] sm:max-h-none shrink-0 border-t sm:border-t-0 sm:border-r border-[var(--border)] bg-[var(--card)] flex flex-col overflow-hidden z-10"
+    >
+      <div class="px-3.5 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)]">بازرس گره عصبی</span>
+        <button id="clearSelectionBtn" type="button" class="hidden text-xs text-[var(--link)] hover:underline">پاک کردن انتخاب</button>
+      </div>
+      <div id="inspectorBody" class="p-3.5 overflow-y-auto space-y-3 text-xs flex-1"></div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      // Apply clean standalone dark palette only if host theme CSS variables are absent (e.g. opened directly outside Antigravity)
+      const rootStyle = getComputedStyle(document.documentElement);
+      if (!rootStyle.getPropertyValue('--background').trim()) {
+        const fallback = {
+          '--background': '#070b14',
+          '--card': '#0f1626',
+          '--border': '#1f2b45',
+          '--card-border': '#1f2b45',
+          '--foreground': '#e6edf7',
+          '--muted-foreground': '#94a3b8',
+          '--placeholder': '#64748b',
+          '--primary': '#2dd4bf',
+          '--link': '#38bdf8',
+          '--chart-1': '#2dd4bf',
+          '--chart-2': '#60a5fa',
+          '--chart-3': '#a78bfa',
+          '--chart-4': '#f59e0b',
+          '--chart-5': '#f472b6',
+          '--chart-6': '#34d399',
+        };
+        for (const [k, v] of Object.entries(fallback)) {
+          document.documentElement.style.setProperty(k, v);
+        }
+      }
+
+      const CLUSTERS = [
+        { id: 'all', label: 'همه گره‌ها', token: '--primary' },
+        { id: 'ui', label: 'رابط کاربری (Web UI)', token: '--chart-2' },
+        { id: 'api', label: 'مسیرهای API', token: '--chart-1' },
+        { id: 'core', label: 'سرویس‌ها و امنیت (Core)', token: '--chart-3' },
+        { id: 'rules', label: 'موتور قوانین و AST', token: '--chart-4' },
+        { id: 'db', label: 'دیتابیس و جداول (17)', token: '--chart-5' },
+        { id: 'infra', label: 'Vercel و Worker', token: '--chart-6' },
+      ];
+
+      const NODES = [
+        // UI
+        { id: 'ui-auth', label: 'AuthForm / Login / Register', cluster: 'ui', weight: 1.1, path: 'apps/web/src/components/AuthForm.tsx', summary: 'فرم ورود و ثبت‌نام چندمشتری همراه با کنترل نشست سرور.', symbols: ['AuthForm', 'LoginPage', 'RegisterPage'], note: 'از /api/auth/login و /api/auth/register استفاده می‌کند.' },
+        { id: 'ui-dash', label: 'DashboardClient', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/DashboardClient.tsx', summary: 'داشبورد اصلی فضای کاری: ثبت سایت، تغییر workspace، حذف فضای کاری و اعلان‌ها.', symbols: ['DashboardClient', 'DashboardPage'], note: 'در apps/web/src/app/dashboard/page.tsx رندر می‌شود.' },
+        { id: 'ui-site', label: 'SiteDetailClient', cluster: 'ui', weight: 1.45, path: 'apps/web/src/components/SiteDetailClient.tsx', summary: 'کنترل سایت: تایید دامنه، شروع خزش + رفرش خودکار ۳ثانیه‌ای، زمان‌بند و آپلود ZIP.', symbols: ['SiteDetailClient', 'SiteDetailPage'], note: 'خطای 413 حجم بالای ZIP را مدیریت می‌کند.' },
+        { id: 'ui-gsc', label: 'GscConnectionPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/GscConnectionPanel.tsx', summary: 'اتصال یک‌کلیکی گوگل، انتخاب Property، همگام‌سازی سرچ کنسول و لینک دعوت ۷۲ ساعته.', symbols: ['GscConnectionPanel'], note: 'نمایش کوئری‌های برتر، Quick Win، صفحات برتر و وضعیت ایندکس.' },
+        { id: 'ui-invite', label: 'ConnectInviteClient (/connect)', cluster: 'ui', weight: 1.0, path: 'apps/web/src/components/ConnectInviteClient.tsx', summary: 'صفحه عمومی و بدون لاگین برای صاحب سایت جهت دادن دسترسی فقط‌خواندنی GSC.', symbols: ['ConnectInviteClient', 'ConnectInvitePage'], note: 'از طریق توکن HMAC لینک /connect/[token] کار می‌کند.' },
+        { id: 'ui-ai', label: 'AiInsightsPanel', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/AiInsightsPanel.tsx', summary: 'اجرای دستیار هوشمند و استراتژیست ارشد سئو (کد + خزش + GSC) همراه با نمایش سهمیه.', symbols: ['AiInsightsPanel'], note: '۴ مد وظیفه شامل seo_strategist.' },
+        { id: 'ui-findings', label: 'AuditFindingsList', cluster: 'ui', weight: 1.15, path: 'apps/web/src/components/AuditFindingsList.tsx', summary: 'لیست یافته‌های فنی، کد و GSC با فیلتر و تغییر وضعیت (انجام‌شده / نادیده با دلیل).', symbols: ['AuditFindingsList'], note: 'نمایش شواهد دقیق URL یا خط فایل کد.' },
+        { id: 'ui-notif', label: 'NotificationCenter', cluster: 'ui', weight: 0.95, path: 'apps/web/src/components/NotificationCenter.tsx', summary: 'مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.', symbols: ['NotificationCenter'], note: 'متصل به /api/notifications.' },
+
+        // API
+        { id: 'api-http', label: 'http.ts & runtime.ts', cluster: 'api', weight: 1.4, path: 'apps/web/src/lib/http.ts', summary: 'لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.', symbols: ['getServerSession', 'verifySameOrigin', 'getServices', 'getDbConnection'], note: 'runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند.' },
+        { id: 'api-auth', label: '/api/auth/* & /api/me', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/auth/register/route.ts', summary: 'ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.', symbols: ['POST /register', 'POST /login', 'POST /logout', 'GET /me'], note: 'کوکی HttpOnly + SameSite=Lax صادر می‌کند.' },
+        { id: 'api-sites', label: '/api/sites/* & verify & schedule', cluster: 'api', weight: 1.2, path: 'apps/web/src/app/api/sites/[siteId]/verify/route.ts', summary: 'ثبت و حذف سایت، تایید مالکیت DNS TXT/HTTP و تغییر زمان‌بندی دستی/روزانه/هفتگی.', symbols: ['/api/sites', '/verify', '/schedule', '/workspaces/current'], note: 'DELETE /api/workspaces/current کل داده مشتری را پاک می‌کند.' },
+        { id: 'api-audits', label: '/api/sites/[id]/audits (after)', cluster: 'api', weight: 1.45, path: 'apps/web/src/app/api/sites/[siteId]/audits/route.ts', summary: 'صف خزش سایت + اجرای درون‌برنامه‌ای after() در Vercel Fluid Compute (maxDuration=300).', symbols: ['POST /audits', 'after()', 'maxDuration=300'], note: 'در محیط VERCEL=1 با claimById خزش را تا سقف 220s اجرا می‌کند.' },
+        { id: 'api-zip', label: '/api/sites/[id]/code-snapshots', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/sites/[siteId]/code-snapshots/route.ts', summary: 'دریافت فایل ZIP سورس Next.js و اجرای تحلیل AST ایستا در حافظه/tmp.', symbols: ['POST /code-snapshots', 'GET /code-snapshots'], note: 'سقف بدنه در Vercel برابر 4.5MB و در workspace برابر 50MB است.' },
+        { id: 'api-gsc', label: '/api/sites/[id]/gsc* & callback', cluster: 'api', weight: 1.35, path: 'apps/web/src/app/api/integrations/gsc/callback/route.ts', summary: 'شروع OAuth، بازگشت PKCE از گوگل، همگام‌سازی سرچ کنسول، لینک دعوت /invites و /connect/[token].', symbols: ['/gsc', '/gsc/sync', '/invites', '/gsc/callback', '/connect/[token]'], note: 'maxDuration=300 روی /gsc/sync.' },
+        { id: 'api-ai', label: '/api/audits/[id]/ai & findings', cluster: 'api', weight: 1.2, path: 'apps/web/src/app/api/audits/[auditId]/ai/route.ts', summary: 'اجرای وظایف دستیار هوشمند، تحلیل مجدد قوانین و تغییر وضعیت یافته‌ها.', symbols: ['/audits/[id]/ai', '/reanalyze', '/findings/[id]/status'], note: 'maxDuration=300 روی /ai.' },
+        { id: 'api-health', label: '/api/health', cluster: 'api', weight: 0.95, path: 'apps/web/src/app/api/health/route.ts', summary: 'بررسی زنده اتصال دیتابیس (SELECT 1) و فلگ‌های قابلیت MVP.', symbols: ['GET /api/health', 'MVP_CAPABILITY_FLAGS'], note: 'برای مانیتور Production استفاده می‌شود.' },
+
+        // CORE
+        { id: 'core-auth', label: 'AuthService & TenantRepository', cluster: 'core', weight: 1.45, path: 'packages/core/src/tenants/repository.ts', summary: 'ایزوله‌سازی کامل چندمشتری (workspaceId)، مدیریت نقش، سهمیه‌ها، scrypt و پاک‌سازی داده‌ها.', symbols: ['AuthService', 'TenantRepository', 'hashPassword', 'deleteWorkspace'], note: 'Role viewer همیشه از تغییرات مسدود است.' },
+        { id: 'core-verify', label: 'DomainVerificationService', cluster: 'core', weight: 1.05, path: 'packages/core/src/sites/verification.ts', summary: 'تایید اجباری مالکیت دامنه از طریق _seo-engine-verify TXT یا فایل well-known.', symbols: ['DomainVerificationService'], note: 'خزش قبل از تایید مالکیت مسدود است.' },
+        { id: 'core-ssrf', label: 'safeFetch & SSRF Policy', cluster: 'core', weight: 1.3, path: 'packages/core/src/security/safe-fetch.ts', summary: 'مسدودسازی IPهای خصوصی/لوکال/Metadata و تثبیت IP در تک‌تک Redirectها.', symbols: ['safeFetch', 'assertPublicHttpUrl', 'isBlockedIpAddress'], note: 'ضد DNS Rebinding و محدودکننده حجم پاسخ.' },
+        { id: 'core-crawl', label: 'SeoCrawlerService', cluster: 'core', weight: 1.5, path: 'packages/core/src/crawler/crawl-service.ts', summary: 'خزنده HTTP/HTML (پشتیبانی از robots.txt، sitemap.xml، URLهای فارسی و سقف زمانی maxDurationMs).', symbols: ['SeoCrawlerService', 'parseRobotsTxt', 'parseSitemapXml', 'extractHtmlSignals'], note: 'فقط HTML اولیه سرور را بدون Headless JS بررسی می‌کند.' },
+        { id: 'core-zip', label: 'AnalyzeZipService & safeZip', cluster: 'core', weight: 1.25, path: 'packages/core/src/code-analysis/analyze-zip-service.ts', summary: 'استخراج امن ZIP (ضد Zip Bomb / Path Traversal / Symlink) و اجرای آداپتور کد.', symbols: ['AnalyzeZipService', 'safeExtractZipBuffer', 'CodeAnalyzerRegistry'], note: 'بدون اجرای حتی یک خط از کد مشتری.' },
+        { id: 'core-gsc', label: 'GscOAuth / Sync / Onboarding', cluster: 'core', weight: 1.4, path: 'packages/core/src/gsc/sync-service.ts', summary: 'جریان کامل PKCE OAuth، رمزگذاری AES-256-GCM توکن‌ها، لینک دعوت 72h و دریافت آمار/ایندکس گوگل.', symbols: ['GscOAuthService', 'GscSyncService', 'SiteOnboardingService', 'GoogleSearchConsoleProvider'], note: 'در صورت نبود APP_URL از VERCEL_PROJECT_PRODUCTION_URL می‌خواند.' },
+        { id: 'core-ai', label: 'GuardedAiService & 7-Layer Guard', cluster: 'core', weight: 1.45, path: 'packages/core/src/ai/guard.ts', summary: 'گارد ۷ لایه: فهرست سفید مدل Gemini 4، قرنطینه داده نامطمئن، راستی‌آزمایی خروجی JSON و کش DB.', symbols: ['GuardedAiService', 'GeminiAIProvider', 'buildSanitizedAiInput', 'parseAndFactCheckAiOutput'], note: 'همبستگی هم‌زمان کد + خزش + GSC در حالت seo_strategist.' },
+        { id: 'core-queue', label: 'JobQueueService & Scheduler', cluster: 'core', weight: 1.3, path: 'packages/core/src/jobs/queue.ts', summary: 'صف مبتنی بر PostgreSQL (FOR UPDATE SKIP LOCKED)، dedupKey، claimById اتمیک و بازیابی Lease.', symbols: ['JobQueueService', 'SchedulerService', 'claimNext', 'claimById'], note: 'هم با apps/worker و هم با Vercel after() بدون تداخل کار می‌کند.' },
+
+        // RULES
+        { id: 'rule-engine', label: 'RuleEngine & AuditAnalysisService', cluster: 'rules', weight: 1.35, path: 'packages/core/src/rules/audit-diff.ts', summary: 'ارزیابی قوانین نسخه‌دار و مقایسه هوشمند یافته‌ها بین بررسی‌های متوالی (new/recurring/resolved).', symbols: ['RuleEngine', 'AuditAnalysisService', 'BUILTIN_SEO_RULES', 'sortFindingsByPriority'], note: 'وضعیت ignored و done را بین خزش‌ها حفظ می‌کند.' },
+        { id: 'rule-tech', label: 'قوانین فنی و ایندکس (۱۰ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/technical-rules.ts', summary: 'خطاهای 5xx/TLS/4xx، زنجیره ریدایرکت، بلاک شدن Sitemap در robots و تداخل Canonical/noindex.', symbols: ['TECHNICAL_RULES', 'INDEXATION_RULES'], note: 'شامل TECH_* و INDEX_* و CANONICAL_CONFLICT_OR_MISSING.' },
+        { id: 'rule-onpage', label: 'قوانین محتوا و فارسی (۸ قانون)', cluster: 'rules', weight: 1.05, path: 'packages/core/src/rules/content-and-onpage-rules.ts', summary: 'Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.', symbols: ['CONTENT_AND_ONPAGE_RULES', 'normalizePersianText'], note: 'نرمال‌سازی متن و URL فارسی در persian/normalize.ts.' },
+        { id: 'rule-gsc', label: 'قوانین همبستگی GSC (۵ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/gsc-rules.ts', summary: 'ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.', symbols: ['GSC_HIGH_IMPRESSION_LOW_CTR', 'GSC_CANONICAL_DIVERGENCE', 'GSC_KEYWORD_CANNIBALIZATION'], note: 'روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند.' },
+        { id: 'rule-ast', label: 'NextJsCodeAnalyzerAdapter (۱۵ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/nextjs-adapter.ts', summary: 'تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.', symbols: ['NextJsCodeAnalyzerAdapter', 'NEXTJS_PAGE_MISSING_METADATA', 'NEXTJS_LAYOUT_HARDCODED_CANONICAL'], note: 'بررسی robots.ts، sitemap.ts، next.config و html lang.' },
+
+        // DB
+        { id: 'db-client', label: 'db/client.ts & migrate.ts', cluster: 'db', weight: 1.4, path: 'packages/core/src/db/client.ts', summary: 'مدیریت اتصال Postgres (`DATABASE_URL` یا `POSTGRES_URL` سوپابیس با SSL) + PGlite تنبل در dev/test.', symbols: ['createDatabaseConnection', 'buildPgPoolConfig', 'runMigrations', 'resolveDefaultMigrationsFolder'], note: 'در Production بدون دیتابیس خارجی خطا می‌دهد.' },
+        { id: 'db-core-tbl', label: 'Auth & Tenant Tables (5)', cluster: 'db', weight: 1.2, path: 'packages/core/src/db/schema.ts', summary: 'users, workspaces, workspace_members, sessions, sites (مرکز ایزوله‌سازی چندمشتری).', symbols: ['users', 'workspaces', 'workspaceMembers', 'sessions', 'sites'], note: 'دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth.' },
+        { id: 'db-audit-tbl', label: 'Crawl, Code & AI Tables (5)', cluster: 'db', weight: 1.3, path: 'packages/core/src/db/schema.ts', summary: 'audits, crawled_pages, findings, code_snapshots, ai_analyses.', symbols: ['audits', 'crawledPages', 'findings', 'codeSnapshots', 'aiAnalyses'], note: 'ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد.' },
+        { id: 'db-gsc-tbl', label: 'GSC Tables (4)', cluster: 'db', weight: 1.15, path: 'packages/core/src/db/schema.ts', summary: 'gsc_connections, site_onboarding_invites, gsc_search_metrics, gsc_url_inspections.', symbols: ['gscConnections', 'siteOnboardingInvites', 'gscSearchMetrics', 'gscUrlInspections'], note: 'توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند.' },
+        { id: 'db-ops-tbl', label: 'Ops & Security Tables (3)', cluster: 'db', weight: 1.05, path: 'packages/core/src/db/schema.ts', summary: 'jobs, notifications, security_audit_logs + فایل‌های migration در packages/core/drizzle/0000..0005.', symbols: ['jobs', 'notifications', 'securityAuditLogs'], note: '۱۷ جدول کامل در PostgreSQL.' },
+
+        // INFRA
+        { id: 'infra-worker', label: 'apps/worker (runWorker)', cluster: 'infra', weight: 1.15, path: 'apps/worker/src/index.ts', summary: 'پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.', symbols: ['runWorker', 'createDefaultJobHandlers'], note: 'برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود.' },
+        { id: 'infra-vercel', label: 'Vercel Production & Tracing', cluster: 'infra', weight: 1.4, path: 'apps/web/next.config.ts', summary: 'پروژه seo-engine روی Vercel (seo-engine-gamma.vercel.app) با Fluid Compute 300s و trace شدن drizzle/.', symbols: ['outputFileTracingIncludes', 'apps/web/vercel.json', '.vercelignore'], note: 'ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است.' },
+        { id: 'infra-supa', label: 'Supabase Postgres (seo-engine-db)', cluster: 'infra', weight: 1.2, path: 'packages/core/drizzle/meta/_journal.json', summary: 'دیتابیس رایگان PostgreSQL متصل روی Vercel با ۱۷ جدول مایگریت‌شده (0000 تا 0005).', symbols: ['POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'store_GVFvEigfwFpYGETW'], note: 'پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند.' },
+        { id: 'infra-docs', label: 'KNOWLEDGE_GRAPH & AGENTS.md', cluster: 'infra', weight: 1.0, path: 'KNOWLEDGE_GRAPH.md', summary: 'نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها، قوانین ایمنی و فایل تست‌های ۱۴گانه.', symbols: ['KNOWLEDGE_GRAPH.md', 'AGENTS.md', 'docs/CODEBASE_MAP.md'], note: 'تست‌ها: ۱۴ فایل و ۴۳ تست در vitest.' },
+      ];
+
+      const EDGES = [
+        ['ui-auth', 'api-auth'],
+        ['ui-dash', 'api-sites'],
+        ['ui-dash', 'ui-notif'],
+        ['ui-notif', 'api-sites'],
+        ['ui-site', 'api-sites'],
+        ['ui-site', 'api-audits'],
+        ['ui-site', 'api-zip'],
+        ['ui-gsc', 'api-gsc'],
+        ['ui-invite', 'api-gsc'],
+        ['ui-ai', 'api-ai'],
+        ['ui-findings', 'api-ai'],
+        ['api-auth', 'api-http'],
+        ['api-sites', 'api-http'],
+        ['api-audits', 'api-http'],
+        ['api-zip', 'api-http'],
+        ['api-gsc', 'api-http'],
+        ['api-ai', 'api-http'],
+        ['api-health', 'db-client'],
+        ['api-http', 'core-auth'],
+        ['api-http', 'db-client'],
+        ['api-sites', 'core-verify'],
+        ['api-audits', 'core-queue'],
+        ['api-audits', 'core-crawl'],
+        ['api-zip', 'core-zip'],
+        ['api-gsc', 'core-gsc'],
+        ['api-ai', 'core-ai'],
+        ['api-ai', 'rule-engine'],
+        ['core-auth', 'db-core-tbl'],
+        ['core-auth', 'db-ops-tbl'],
+        ['core-verify', 'core-ssrf'],
+        ['core-verify', 'db-core-tbl'],
+        ['core-crawl', 'core-ssrf'],
+        ['core-crawl', 'rule-engine'],
+        ['core-crawl', 'db-audit-tbl'],
+        ['core-crawl', 'db-ops-tbl'],
+        ['core-zip', 'rule-ast'],
+        ['core-zip', 'rule-engine'],
+        ['core-zip', 'db-audit-tbl'],
+        ['core-gsc', 'rule-gsc'],
+        ['core-gsc', 'db-gsc-tbl'],
+        ['core-gsc', 'db-audit-tbl'],
+        ['core-ai', 'db-audit-tbl'],
+        ['core-ai', 'db-gsc-tbl'],
+        ['core-ai', 'db-ops-tbl'],
+        ['core-queue', 'db-ops-tbl'],
+        ['rule-engine', 'rule-tech'],
+        ['rule-engine', 'rule-onpage'],
+        ['rule-engine', 'db-audit-tbl'],
+        ['rule-ast', 'rule-engine'],
+        ['rule-gsc', 'rule-engine'],
+        ['db-core-tbl', 'db-client'],
+        ['db-audit-tbl', 'db-client'],
+        ['db-gsc-tbl', 'db-client'],
+        ['db-ops-tbl', 'db-client'],
+        ['infra-worker', 'core-queue'],
+        ['infra-worker', 'core-crawl'],
+        ['infra-worker', 'core-zip'],
+        ['infra-worker', 'core-gsc'],
+        ['infra-vercel', 'api-http'],
+        ['infra-vercel', 'api-audits'],
+        ['infra-vercel', 'infra-supa'],
+        ['infra-supa', 'db-client'],
+        ['infra-docs', 'infra-vercel'],
+        ['infra-docs', 'core-auth'],
+      ];
+
+      // Build adjacency maps
+      const nodeById = new Map();
+      const outgoing = new Map();
+      const incoming = new Map();
+      for (const n of NODES) {
+        nodeById.set(n.id, n);
+        outgoing.set(n.id, []);
+        incoming.set(n.id, []);
+      }
+      for (const [s, t] of EDGES) {
+        if (nodeById.has(s) && nodeById.has(t)) {
+          outgoing.get(s).push(t);
+          incoming.get(t).push(s);
+        }
+      }
+
+      // Initialize positions smoothly arranged by cluster ring so layout opens readable immediately
+      const CLUSTER_ANGLES = {
+        ui: 0,
+        api: Math.PI / 3,
+        core: (2 * Math.PI) / 3,
+        rules: Math.PI,
+        db: (4 * Math.PI) / 3,
+        infra: (5 * Math.PI) / 3,
+      };
+      const clusterCounters = {};
+      for (const n of NODES) {
+        clusterCounters[n.cluster] = (clusterCounters[n.cluster] || 0) + 1;
+        const idx = clusterCounters[n.cluster];
+        const baseAngle = CLUSTER_ANGLES[n.cluster] || 0;
+        const spread = (idx - 3.5) * 0.16;
+        const radius = 190 + (idx % 3) * 70;
+        n.x = Math.cos(baseAngle + spread) * radius;
+        n.y = Math.sin(baseAngle + spread) * radius;
+        n.vx = 0;
+        n.vy = 0;
+      }
+
+      // Synaptic pulses traveling along neural edges
+      const PULSES = EDGES.map(([s, t], i) => ({
+        s,
+        t,
+        progress: (i * 0.23) % 1,
+        speed: 0.0028 + (i % 5) * 0.0007,
+      }));
+
+      // State
+      let activeCluster = 'all';
+      let searchQuery = '';
+      let selectedId = 'core-crawl';
+      let hoveredId = null;
+      let physicsEnabled = true;
+      let pulsesEnabled = true;
+      let cam = { x: 0, y: 0, zoom: 0.85 };
+      let dragState = null; // { type: 'node'|'pan', node?, startX, startY, camX, camY, moved }
+
+      const canvas = document.getElementById('neuralCanvas');
+      const ctx = canvas.getContext('2d');
+      const clusterBar = document.getElementById('clusterBar');
+      const statsBadge = document.getElementById('statsBadge');
+      const searchInput = document.getElementById('searchInput');
+      const inspectorBody = document.getElementById('inspectorBody');
+      const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+      const togglePhysicsBtn = document.getElementById('togglePhysicsBtn');
+      const togglePulsesBtn = document.getElementById('togglePulsesBtn');
+      const toggleControlsBtn = document.getElementById('toggleControlsBtn');
+      const toolbarActions = document.getElementById('toolbarActions');
+
+      let palette = {};
+      function refreshPalette() {
+        const cs = getComputedStyle(document.documentElement);
+        const readVar = (name, def) => cs.getPropertyValue(name).trim() || def;
+        const isLight = document.documentElement.classList.contains('light');
+        palette = {
+          bg: readVar('--background', isLight ? '#f8fafc' : '#070b14'),
+          card: readVar('--card', isLight ? '#ffffff' : '#0f1626'),
+          border: readVar('--border', isLight ? '#cbd5e1' : '#1f2b45'),
+          fg: readVar('--foreground', isLight ? '#0f172a' : '#e6edf7'),
+          muted: readVar('--muted-foreground', isLight ? '#475569' : '#94a3b8'),
+          primary: readVar('--primary', '#0d9488'),
+          clusters: {
+            all: readVar('--primary', '#0d9488'),
+            ui: readVar('--chart-2', '#3b82f6'),
+            api: readVar('--chart-1', '#14b8a6'),
+            core: readVar('--chart-3', '#8b5cf6'),
+            rules: readVar('--chart-4', '#f59e0b'),
+            db: readVar('--chart-5', '#ec4899'),
+            infra: readVar('--chart-6', '#10b981'),
+          },
+          isLight,
+        };
+      }
+      refreshPalette();
+      window.addEventListener('themechange', () => {
+        refreshPalette();
+        renderClusterButtons();
+        draw();
+      });
+
+      function nodeMatchesFilter(n) {
+        const clusterOk = activeCluster === 'all' || n.cluster === activeCluster;
+        if (!searchQuery) return clusterOk;
+        const q = searchQuery.toLowerCase();
+        const text = `${n.label} ${n.path} ${n.summary} ${n.symbols.join(' ')} ${n.note}`.toLowerCase();
+        return clusterOk && text.includes(q);
+      }
+
+      function renderClusterButtons() {
+        clusterBar.innerHTML = '';
+        for (const c of CLUSTERS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = activeCluster === c.id;
+          btn.className = `px-2.5 py-1 rounded-full border text-xs flex items-center gap-1.5 transition shrink-0 ${
+            isActive
+              ? 'border-[var(--primary)] bg-[var(--primary)]/15 font-semibold text-[var(--foreground)]'
+              : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+          }`;
+          const dot = document.createElement('span');
+          dot.className = 'inline-block w-2 h-2 rounded-full';
+          dot.style.backgroundColor = palette.clusters[c.id] || palette.primary;
+          const lbl = document.createElement('span');
+          lbl.textContent = c.label;
+          btn.appendChild(dot);
+          btn.appendChild(lbl);
+          btn.addEventListener('click', () => {
+            activeCluster = c.id;
+            renderClusterButtons();
+            updateStats();
+          });
+          clusterBar.appendChild(btn);
+        }
+      }
+
+      function updateStats() {
+        const visible = NODES.filter(nodeMatchesFilter).length;
+        statsBadge.textContent = `${visible}/${NODES.length} گره · ${EDGES.length} سیناپس`;
+      }
+
+      function focusNode(id) {
+        const n = nodeById.get(id);
+        if (!n) return;
+        selectedId = id;
+        cam.x = -n.x;
+        cam.y = -n.y;
+        renderInspector();
+      }
+
+      function renderInspector() {
+        const n = selectedId ? nodeById.get(selectedId) : null;
+        if (!n) {
+          clearSelectionBtn.classList.add('hidden');
+          inspectorBody.innerHTML = `
+            <div class="space-y-3">
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                روی هر گره در فضای عصبی کلیک کنید تا مسیر فایل، نمادهای کلیدی، قوانین و اتصالات ورودی/خروجی آن را ببینید.
+              </p>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+                  <div class="text-[var(--muted-foreground)]">کل گره‌ها</div>
+                  <div class="text-base font-semibold mt-0.5 tabular-nums">${NODES.length}</div>
+                </div>
+                <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+                  <div class="text-[var(--muted-foreground)]">اتصالات عصبی</div>
+                  <div class="text-base font-semibold mt-0.5 tabular-nums">${EDGES.length}</div>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1">
+                <div class="font-semibold">مسیرهای شروع سریع:</div>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${['core-crawl', 'core-gsc', 'core-ai', 'rule-ast', 'db-client', 'infra-vercel']
+                    .map((id) => `<button data-jump="${id}" class="px-2 py-1 rounded border border-[var(--border)] hover:border-[var(--primary)] text-xs">${nodeById.get(id).label}</button>`)
+                    .join('')}
+                </div>
+              </div>
+            </div>
+          `;
+          inspectorBody.querySelectorAll('[data-jump]').forEach((el) => {
+            el.addEventListener('click', () => focusNode(el.getAttribute('data-jump')));
+          });
+          return;
+        }
+
+        clearSelectionBtn.classList.remove('hidden');
+        const clusterObj = CLUSTERS.find((c) => c.id === n.cluster);
+        const outIds = outgoing.get(n.id) || [];
+        const inIds = incoming.get(n.id) || [];
+
+        const renderBadges = (ids, dirLabel) => {
+          if (ids.length === 0) {
+            return `<div class="text-[var(--muted-foreground)]">موردی ثبت نشده</div>`;
+          }
+          return `<div class="flex flex-wrap gap-1.5">${ids
+            .map((cid) => {
+              const cn = nodeById.get(cid);
+              const cColor = palette.clusters[cn.cluster] || palette.primary;
+              return `<button type="button" data-jump="${cid}" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs flex items-center gap-1.5 transition">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${cColor}"></span>
+                <span>${cn.label}</span>
+              </button>`;
+            })
+            .join('')}</div>`;
+        };
+
+        inspectorBody.innerHTML = `
+          <div class="space-y-3">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[var(--border)] text-xs mb-1.5">
+                <span class="w-2 h-2 rounded-full" style="background:${palette.clusters[n.cluster]}"></span>
+                <span>${clusterObj ? clusterObj.label : n.cluster}</span>
+              </span>
+              <h2 class="text-sm font-semibold">${n.label}</h2>
+              <div class="mt-1.5 p-2 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono text-xs break-all select-all" dir="ltr">${n.path}</div>
+            </div>
+
+            <p class="leading-relaxed text-[var(--foreground)]">${n.summary}</p>
+
+            <div class="p-2.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] leading-relaxed">
+              <strong class="text-[var(--foreground)]">نکته کلیدی:</strong> ${n.note}
+            </div>
+
+            <div>
+              <div class="font-semibold text-[var(--muted-foreground)] mb-1">نمادها و نقاط ورود:</div>
+              <div class="flex flex-wrap gap-1" dir="ltr">
+                ${n.symbols.map((s) => `<code class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs">${s}</code>`).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="font-semibold text-[var(--muted-foreground)] mb-1.5">فراخوانی‌کننده‌ها / ورودی‌ها (${inIds.length}):</div>
+              ${renderBadges(inIds, 'in')}
+            </div>
+
+            <div>
+              <div class="font-semibold text-[var(--muted-foreground)] mb-1.5">وابستگی‌ها / خروجی‌ها (${outIds.length}):</div>
+              ${renderBadges(outIds, 'out')}
+            </div>
+          </div>
+        `;
+
+        inspectorBody.querySelectorAll('[data-jump]').forEach((el) => {
+          el.addEventListener('click', () => focusNode(el.getAttribute('data-jump')));
+        });
+      }
+
+      // Canvas resize handling
+      let width = 800;
+      let height = 600;
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(300, rect.width);
+        height = Math.max(240, rect.height);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - width / 2) / cam.zoom - cam.x,
+          y: (sy - height / 2) / cam.zoom - cam.y,
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: (wx + cam.x) * cam.zoom + width / 2,
+          y: (wy + cam.y) * cam.zoom + height / 2,
+        };
+      }
+
+      function findNodeAt(sx, sy) {
+        const w = screenToWorld(sx, sy);
+        for (let i = NODES.length - 1; i >= 0; i--) {
+          const n = NODES[i];
+          const r = (10 + n.weight * 5) / Math.max(0.65, Math.min(1.2, cam.zoom));
+          const dx = w.x - n.x;
+          const dy = w.y - n.y;
+          if (dx * dx + dy * dy <= (r + 8) * (r + 8)) {
+            return n;
+          }
+        }
+        return null;
+      }
+
+      // Physics step (force-directed neural network)
+      function stepPhysics() {
+        if (!physicsEnabled) return;
+        const repulsion = 3400;
+        const springLen = 128;
+        const springK = 0.012;
+        const gravity = 0.0045;
+        const damping = 0.84;
+
+        for (let i = 0; i < NODES.length; i++) {
+          const a = NODES[i];
+          if (dragState && dragState.type === 'node' && dragState.node === a) continue;
+          a.vx -= a.x * gravity;
+          a.vy -= a.y * gravity;
+
+          for (let j = i + 1; j < NODES.length; j++) {
+            const b = NODES[j];
+            let dx = a.x - b.x;
+            let dy = a.y - b.y;
+            let d2 = dx * dx + dy * dy;
+            if (d2 < 36) d2 = 36;
+            const d = Math.sqrt(d2);
+            const force = repulsion / d2;
+            const fx = (dx / d) * force;
+            const fy = (dy / d) * force;
+            a.vx += fx;
+            a.vy += fy;
+            if (!(dragState && dragState.type === 'node' && dragState.node === b)) {
+              b.vx -= fx;
+              b.vy -= fy;
+            }
+          }
+        }
+
+        for (const [sId, tId] of EDGES) {
+          const a = nodeById.get(sId);
+          const b = nodeById.get(tId);
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+          const diff = (dist - springLen) * springK;
+          const fx = (dx / dist) * diff;
+          const fy = (dy / dist) * diff;
+          if (!(dragState && dragState.type === 'node' && dragState.node === a)) {
+            a.vx += fx;
+            a.vy += fy;
+          }
+          if (!(dragState && dragState.type === 'node' && dragState.node === b)) {
+            b.vx -= fx;
+            b.vy -= fy;
+          }
+        }
+
+        for (const n of NODES) {
+          if (dragState && dragState.type === 'node' && dragState.node === n) {
+            n.vx = 0;
+            n.vy = 0;
+            continue;
+          }
+          n.vx *= damping;
+          n.vy *= damping;
+          n.x += Math.max(-14, Math.min(14, n.vx));
+          n.y += Math.max(-14, Math.min(14, n.vy));
+        }
+      }
+
+      function isConnectedToFocus(nodeId, focusId) {
+        if (!focusId) return true;
+        if (nodeId === focusId) return true;
+        return (outgoing.get(focusId) || []).includes(nodeId) || (incoming.get(focusId) || []).includes(nodeId);
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+
+        const focusId = hoveredId || selectedId;
+        const visibleSet = new Set(NODES.filter(nodeMatchesFilter).map((n) => n.id));
+
+        // Subtle neural grid backdrop
+        ctx.save();
+        ctx.strokeStyle = palette.border;
+        ctx.globalAlpha = palette.isLight ? 0.28 : 0.22;
+        ctx.lineWidth = 1;
+        const gridStep = 48 * cam.zoom;
+        if (gridStep >= 16) {
+          const ox = ((cam.x * cam.zoom + width / 2) % gridStep + gridStep) % gridStep;
+          const oy = ((cam.y * cam.zoom + height / 2) % gridStep + gridStep) % gridStep;
+          for (let x = ox; x < width; x += gridStep) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, height);
+            ctx.stroke();
+          }
+          for (let y = oy; y < height; y += gridStep) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Edges
+        for (const [sId, tId] of EDGES) {
+          const a = nodeById.get(sId);
+          const b = nodeById.get(tId);
+          const pa = worldToScreen(a.x, a.y);
+          const pb = worldToScreen(b.x, b.y);
+          const bothVisible = visibleSet.has(sId) && visibleSet.has(tId);
+          const activeEdge = !focusId || sId === focusId || tId === focusId;
+
+          ctx.save();
+          ctx.beginPath();
+          const mx = (pa.x + pb.x) / 2;
+          const my = (pa.y + pb.y) / 2 - 14 * cam.zoom;
+          ctx.moveTo(pa.x, pa.y);
+          ctx.quadraticCurveTo(mx, my, pb.x, pb.y);
+          if (!bothVisible) {
+            ctx.strokeStyle = palette.border;
+            ctx.globalAlpha = 0.08;
+            ctx.lineWidth = 1;
+          } else if (focusId && activeEdge) {
+            const edgeColor = sId === focusId ? palette.clusters[a.cluster] : palette.clusters[b.cluster];
+            ctx.strokeStyle = edgeColor;
+            ctx.globalAlpha = 0.78;
+            ctx.lineWidth = 1.9;
+          } else {
+            ctx.strokeStyle = palette.border;
+            ctx.globalAlpha = focusId ? 0.14 : 0.42;
+            ctx.lineWidth = 1.1;
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Synaptic neural pulses
+        if (pulsesEnabled) {
+          for (const p of PULSES) {
+            p.progress = (p.progress + p.speed) % 1;
+            const bothVisible = visibleSet.has(p.s) && visibleSet.has(p.t);
+            if (!bothVisible) continue;
+            const activePulse = !focusId || p.s === focusId || p.t === focusId;
+            if (focusId && !activePulse) continue;
+
+            const a = nodeById.get(p.s);
+            const b = nodeById.get(p.t);
+            const pa = worldToScreen(a.x, a.y);
+            const pb = worldToScreen(b.x, b.y);
+            const mx = (pa.x + pb.x) / 2;
+            const my = (pa.y + pb.y) / 2 - 14 * cam.zoom;
+            const t = p.progress;
+            const inv = 1 - t;
+            const px = inv * inv * pa.x + 2 * inv * t * mx + t * t * pb.x;
+            const py = inv * inv * pa.y + 2 * inv * t * my + t * t * pb.y;
+
+            ctx.save();
+            ctx.fillStyle = palette.clusters[a.cluster] || palette.primary;
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.shadowBlur = activePulse && focusId ? 10 : 6;
+            ctx.globalAlpha = activePulse && focusId ? 0.95 : 0.7;
+            ctx.beginPath();
+            ctx.arc(px, py, activePulse && focusId ? 3.2 : 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Nodes
+        for (const n of NODES) {
+          const p = worldToScreen(n.x, n.y);
+          const color = palette.clusters[n.cluster] || palette.primary;
+          const isVisible = visibleSet.has(n.id);
+          const isSelected = n.id === selectedId;
+          const isHovered = n.id === hoveredId;
+          const isNeighbor = isConnectedToFocus(n.id, focusId);
+          const baseRadius = (7.5 + n.weight * 3.8) * Math.max(0.7, Math.min(1.3, cam.zoom));
+
+          ctx.save();
+          if (!isVisible) {
+            ctx.globalAlpha = 0.14;
+          } else if (focusId && !isNeighbor) {
+            ctx.globalAlpha = 0.25;
+          } else {
+            ctx.globalAlpha = 1;
+          }
+
+          // Outer neural aura
+          if (isSelected || isHovered || (focusId && isNeighbor && isVisible)) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, baseRadius + (isSelected ? 7 : 4), 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.globalAlpha *= isSelected ? 0.28 : 0.16;
+            ctx.fill();
+            ctx.globalAlpha = isVisible ? (focusId && !isNeighbor ? 0.25 : 1) : 0.14;
+          }
+
+          // Node soma
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, baseRadius, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = isSelected || isHovered ? 16 : 6;
+          ctx.fill();
+
+          // Core highlight ring
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          ctx.strokeStyle = isSelected ? palette.fg : palette.card;
+          ctx.stroke();
+
+          // Label (>= 12px)
+          const showLabel = isVisible && (cam.zoom >= 0.72 || isSelected || isHovered || (focusId && isNeighbor));
+          if (showLabel) {
+            ctx.font = `${isSelected || isHovered ? '600 ' : '500 '}12px system-ui, -apple-system, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            const textY = p.y + baseRadius + 5;
+            const metrics = ctx.measureText(n.label);
+            const padX = 5;
+            const boxW = metrics.width + padX * 2;
+            const boxH = 17;
+            ctx.fillStyle = palette.card;
+            ctx.globalAlpha *= 0.86;
+            ctx.fillRect(p.x - boxW / 2, textY - 1, boxW, boxH);
+            ctx.globalAlpha = isVisible ? (focusId && !isNeighbor ? 0.45 : 1) : 0.18;
+            ctx.fillStyle = palette.fg;
+            ctx.fillText(n.label, p.x, textY + 1);
+          }
+
+          ctx.restore();
+        }
+      }
+
+      function animate() {
+        stepPhysics();
+        draw();
+        requestAnimationFrame(animate);
+      }
+
+      // Pointer interactions
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const hit = findNodeAt(sx, sy);
+        canvas.setPointerCapture(e.pointerId);
+        if (hit) {
+          dragState = { type: 'node', node: hit, startX: sx, startY: sy, moved: false };
+        } else {
+          dragState = { type: 'pan', startX: sx, startY: sy, camX: cam.x, camY: cam.y, moved: false };
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        if (dragState) {
+          const dist = Math.hypot(sx - dragState.startX, sy - dragState.startY);
+          if (dist > 3) dragState.moved = true;
+          if (dragState.type === 'node') {
+            const w = screenToWorld(sx, sy);
+            dragState.node.x = w.x;
+            dragState.node.y = w.y;
+          } else {
+            cam.x = dragState.camX + (sx - dragState.startX) / cam.zoom;
+            cam.y = dragState.camY + (sy - dragState.startY) / cam.zoom;
+          }
+          return;
+        }
+        const hit = findNodeAt(sx, sy);
+        hoveredId = hit ? hit.id : null;
+        canvas.style.cursor = hit ? 'pointer' : 'grab';
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (!dragState) return;
+        const wasMoved = dragState.moved;
+        const draggedNode = dragState.node;
+        dragState = null;
+        if (!wasMoved) {
+          if (draggedNode) {
+            selectedId = draggedNode.id;
+          } else {
+            selectedId = null;
+          }
+          renderInspector();
+        }
+      });
+
+      canvas.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.1 : 0.9;
+          cam.zoom = Math.max(0.35, Math.min(2.2, cam.zoom * factor));
+        },
+        { passive: false },
+      );
+
+      // UI controls
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim();
+        updateStats();
+        const first = NODES.find(nodeMatchesFilter);
+        if (searchQuery && first) {
+          selectedId = first.id;
+          renderInspector();
+        }
+      });
+
+      clearSelectionBtn.addEventListener('click', () => {
+        selectedId = null;
+        renderInspector();
+      });
+
+      togglePhysicsBtn.addEventListener('click', () => {
+        physicsEnabled = !physicsEnabled;
+        togglePhysicsBtn.textContent = `فیزیک: ${physicsEnabled ? 'روشن' : 'خاموش'}`;
+      });
+
+      togglePulsesBtn.addEventListener('click', () => {
+        pulsesEnabled = !pulsesEnabled;
+        togglePulsesBtn.textContent = `پالس عصبی: ${pulsesEnabled ? 'روشن' : 'خاموش'}`;
+      });
+
+      document.getElementById('zoomInBtn').addEventListener('click', () => {
+        cam.zoom = Math.min(2.2, cam.zoom * 1.18);
+      });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => {
+        cam.zoom = Math.max(0.35, cam.zoom * 0.85);
+      });
+      document.getElementById('resetViewBtn').addEventListener('click', () => {
+        cam = { x: 0, y: 0, zoom: 0.85 };
+        activeCluster = 'all';
+        searchQuery = '';
+        searchInput.value = '';
+        renderClusterButtons();
+        updateStats();
+      });
+
+      toggleControlsBtn.addEventListener('click', () => {
+        toolbarActions.classList.toggle('hidden');
+        toolbarActions.classList.toggle('flex');
+      });
+
+      renderClusterButtons();
+      updateStats();
+      renderInspector();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+ALTER TABLE "sites" ADD COLUMN "next_scheduled_run_at" timestamp with time zone;

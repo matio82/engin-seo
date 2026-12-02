@@ -1,0 +1,384 @@
+import type { FindingDraft } from "../domain/types.js";
+import {
+  buildFindingFingerprint,
+  deriveImpactScope,
+  formatTechStackContextNote,
+  isHtml200Page,
+  isRootPageUrl,
+  type RuleEvaluationContext,
+  type SeoRule,
+} from "./types.js";
+
+export const indexSitemapBlockedByRobotsRule: SeoRule = {
+  id: "INDEX_SITEMAP_URL_BLOCKED_BY_ROBOTS",
+  version: "1.0.0",
+  category: "indexation",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const blockedInSitemap = ctx.pages.filter(
+      (p) => p.inSitemap && p.blockedByRobots,
+    );
+    if (blockedInSitemap.length === 0) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "sitemap-vs-robots"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "تضاد میان sitemap.xml و robots.txt (آدرس سایت‌مپ مسدود شده است)",
+        description: `تعداد ${blockedInSitemap.length} آدرس در sitemap.xml قرار دارند اما هم‌زمان توسط قوانین robots.txt مسدود شده‌اند.`,
+        diagnosticLogic:
+          "تقاطع آدرس‌های موجود در sitemap (inSitemap=true) با وضعیت مسدودشده در robots.txt (blockedByRobots=true).",
+        impactScope: deriveImpactScope(blockedInSitemap.length),
+        affectedUrls: blockedInSitemap.map((p) => p.url),
+        affectedFiles: [],
+        evidence: blockedInSitemap.slice(0, 12).map((p) => ({
+          kind: "robots",
+          location: p.url,
+          summary: `قانون مسدودکننده: ${p.robotsMatchedRule ?? "Disallow"}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "critical",
+        seoImpact:
+          "این تضاد سیگنال متناقض به موتورهای جستجو می‌فرستد: صفحه برای ایندکس معرفی شده اما اجازه خزش ندارد.",
+        remediation:
+          "اگر صفحه باید ایندکس شود، قانون Disallow متناظر را در robots.txt اصلاح کنید؛ وگرنه آدرس را از sitemap.xml حذف کنید." +
+          formatTechStackContextNote(
+            ctx.detectedTechHints,
+            "فایل‌های app/robots.ts یا app/sitemap.ts را بررسی کنید.",
+          ),
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const indexSitemapNon200OrNoindexRule: SeoRule = {
+  id: "INDEX_SITEMAP_NON_200_OR_NOINDEX",
+  version: "1.0.0",
+  category: "indexation",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const invalidInSitemap = ctx.pages.filter(
+      (p) =>
+        p.inSitemap &&
+        !p.blockedByRobots &&
+        ((p.statusCode !== null && p.statusCode >= 300) ||
+          p.redirectChain.length > 0 ||
+          p.indexability === "noindex" ||
+          p.indexability === "canonicalized"),
+    );
+    if (invalidInSitemap.length === 0) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "sitemap-unhealthy-urls"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "وجود آدرس‌های غیرقابل ایندکس، ریدایرکتی یا خطادار در sitemap.xml",
+        description: `تعداد ${invalidInSitemap.length} آدرس داخل sitemap.xml وضعیت سالم 200 و قابل ایندکس ندارند (کد 3xx/4xx/5xx، noindex یا canonical به صفحه دیگر).`,
+        diagnosticLogic:
+          "بررسی صفحات دارای inSitemap=true که دارای کد غیر ۲۰۰، ریدایرکت، noindex یا canonical غیرخودارجاع هستند.",
+        impactScope: deriveImpactScope(invalidInSitemap.length),
+        affectedUrls: invalidInSitemap.map((p) => p.url),
+        affectedFiles: [],
+        evidence: invalidInSitemap.slice(0, 12).map((p) => ({
+          kind: "sitemap",
+          location: p.requestedUrl,
+          summary: `کد: ${p.statusCode ?? "خطا"} | ریدایرکت: ${p.redirectChain.length} | وضعیت: ${p.indexability}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "high",
+        seoImpact:
+          "sitemap.xml باید فقط شامل آدرس‌های canonical و قابل ایندکس (200) باشد؛ وجود آدرس‌های ناسالم بودجه خزش و اعتبار sitemap را کاهش می‌دهد.",
+        remediation:
+          "آدرس‌های ریدایرکتی، خطادار یا دارای noindex را از تولیدکننده sitemap حذف کرده و فقط URL نهایی canonical را قرار دهید.",
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const indexMissingOrMalformedSitemapRobotsRule: SeoRule = {
+  id: "INDEX_MISSING_OR_MALFORMED_SITEMAP_OR_ROBOTS",
+  version: "1.0.0",
+  category: "indexation",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const findings: FindingDraft[] = [];
+
+    if (!ctx.crawlMetadata.robotsFound) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "missing-robots"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "عدم وجود فایل robots.txt معتبر",
+        description:
+          "در مسیر /robots.txt فایل معتبری با وضعیت 2xx یافت نشد.",
+        diagnosticLogic:
+          "درخواست GET به /robots.txt وضعیت موفق 2xx برنگرداند.",
+        impactScope: "multi_page",
+        affectedUrls: [`${ctx.siteBaseUrl}/robots.txt`],
+        affectedFiles: [],
+        evidence: [
+          {
+            kind: "robots",
+            location: `${ctx.siteBaseUrl}/robots.txt`,
+            summary:
+              ctx.crawlMetadata.robotsFetchError ??
+              "فایل robots.txt در دسترس نیست یا کد 200 برنگردانده است.",
+          },
+        ],
+        findingType: "probable",
+        confidence: "high",
+        severity: "low",
+        seoImpact:
+          "بدون robots.txt امکان هدایت دقیق خزنده‌ها، مسدودسازی مسیرهای غیرضروری و اعلام مسیر sitemap وجود ندارد.",
+        remediation:
+          "یک فایل استاندارد robots.txt در ریشه سایت قرار دهید و مسیر sitemap.xml را در آن معرفی کنید." +
+          formatTechStackContextNote(
+            ctx.detectedTechHints,
+            "می‌توانید از app/robots.ts استفاده کنید.",
+          ),
+        limitations: null,
+      });
+    }
+
+    if (ctx.crawlMetadata.sitemapErrors.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "malformed-sitemap"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "خطای ساختار یا آدرس نامعتبر در sitemap.xml",
+        description: `هنگام تجزیه sitemap.xml تعداد ${ctx.crawlMetadata.sitemapErrors.length} خطای ساختاری یا دامنه نامعتبر مشاهده شد.`,
+        diagnosticLogic:
+          "خطای تجزیه XML یا وجود آدرس خارج از مبدأ سایت در فایل sitemap.",
+        impactScope: "multi_page",
+        affectedUrls: [`${ctx.siteBaseUrl}/sitemap.xml`],
+        affectedFiles: [],
+        evidence: ctx.crawlMetadata.sitemapErrors.slice(0, 10).map((err) => ({
+          kind: "sitemap",
+          location: `${ctx.siteBaseUrl}/sitemap.xml`,
+          summary: err,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "high",
+        seoImpact:
+          "خطای ساختاری در sitemap ممکن است باعث نادیده‌گرفتن بخشی یا کل نقشه سایت توسط موتور جستجو شود.",
+        remediation:
+          "ساختار XML سایت‌مپ را مطابق استاندارد sitemaps.org اصلاح کنید و مطمئن شوید همه تگ‌های <loc> متعلق به همین دامنه و معتبر هستند.",
+        limitations: null,
+      });
+    } else if (ctx.crawlMetadata.sitemapUrlsFound === 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "missing-sitemap"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "عدم کشف URL معتبر در sitemap.xml",
+        description:
+          "هیچ نقشه سایت معتبری با آدرس‌های فعال در مسیر robots.txt یا /sitemap.xml یافت نشد.",
+        diagnosticLogic:
+          "تعداد URLهای استخراج‌شده از sitemap برابر صفر بوده است.",
+        impactScope: "multi_page",
+        affectedUrls: [`${ctx.siteBaseUrl}/sitemap.xml`],
+        affectedFiles: [],
+        evidence: [
+          {
+            kind: "sitemap",
+            location: `${ctx.siteBaseUrl}/sitemap.xml`,
+            summary: "sitemapUrlsFound = 0",
+          },
+        ],
+        findingType: "probable",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "نبود نقشه سایت، کشف صفحات جدید یا کم‌لینک را برای موتورهای جستجو کندتر می‌کند.",
+        remediation:
+          "یک sitemap.xml معتبر شامل صفحات اصلی و قابل ایندکس ایجاد کرده و آن را در robots.txt معرفی کنید.",
+        limitations: null,
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const indexNoindexPagesRule: SeoRule = {
+  id: "INDEX_NOINDEX_ON_PAGES",
+  version: "1.0.0",
+  category: "indexation",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const noindexPages = ctx.pages.filter((p) => p.indexability === "noindex");
+    if (noindexPages.length === 0) return [];
+
+    const rootNoindex = noindexPages.filter((p) =>
+      isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl),
+    );
+    const otherNoindex = noindexPages.filter(
+      (p) => !isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl),
+    );
+    const findings: FindingDraft[] = [];
+
+    if (rootNoindex.length > 0) {
+      const rootPage = rootNoindex[0]!;
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "root-noindex"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "مسدودسازی ایندکس صفحه اصلی سایت با دستور noindex",
+        description:
+          "صفحه اصلی وب‌سایت دارای دستور noindex است و از نتایج جستجو حذف می‌شود.",
+        diagnosticLogic:
+          "وجود meta robots یا هدر X-Robots-Tag شامل noindex در آدرس ریشه سایت.",
+        impactScope: "single_page",
+        affectedUrls: [rootPage.url],
+        affectedFiles: [],
+        evidence: [
+          {
+            kind: "html",
+            location: rootPage.url,
+            summary: `metaRobots=${rootPage.metaRobots ?? "ندارد"} | X-Robots-Tag=${rootPage.xRobotsTag ?? "ندارد"}`,
+          },
+        ],
+        findingType: "definite",
+        confidence: "high",
+        severity: "critical",
+        seoImpact:
+          "ایندکس نشدن صفحه اصلی مستقیماً حضور برند و مهم‌ترین صفحه سایت در گوگل را از بین می‌برد.",
+        remediation:
+          "تگ meta robots یا هدر X-Robots-Tag مربوط به محیط آزمایشی (staging) را در صفحه اصلی حذف یا به index تغییر دهید.",
+        limitations: null,
+      });
+    }
+
+    if (otherNoindex.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "non-root-noindex"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "صفحات غیرریشه دارای دستور noindex (نیازمند بررسی عمدی بودن)",
+        description: `تعداد ${otherNoindex.length} صفحه دارای دستور noindex هستند. اگر این صفحات عمومی و هدفمند نیستند (مثل سبد خرید یا جستجوی داخلی) مشکلی نیست، اما در غیر این صورت مانع ایندکس می‌شوند.`,
+        diagnosticLogic:
+          "شناسایی دستور noindex در صفحات غیر از صفحه اصلی؛ چون هدف صفحه از داده خزش قابل قضاوت قطعی نیست، به‌صورت نیازمند بررسی انسانی ثبت می‌شود.",
+        impactScope: deriveImpactScope(otherNoindex.length),
+        affectedUrls: otherNoindex.map((p) => p.url),
+        affectedFiles: [],
+        evidence: otherNoindex.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `metaRobots=${p.metaRobots ?? "ندارد"} | X-Robots-Tag=${p.xRobotsTag ?? "ندارد"}`,
+        })),
+        findingType: "needs_human_review",
+        confidence: "medium",
+        severity: "medium",
+        seoImpact:
+          "در صورتی که صفحات مهم یا دسته‌بندی‌ها سهواً noindex شده باشند، ترافیک ارگانیک آن‌ها از دست می‌رود.",
+        remediation:
+          "فهرست را مرور کنید: برای صفحاتی که باید در گوگل دیده شوند، noindex را بردارید؛ برای صفحات غیرعمومی/فیلترشده، این تنظیم را حفظ کرده و آن‌ها را از sitemap خارج کنید.",
+        limitations:
+          "تشخیص اینکه noindex روی صفحات غیرریشه عمدی است یا خطای پیکربندی، به بررسی هدف تجاری صفحه نیاز دارد.",
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const canonicalConflictOrMissingRule: SeoRule = {
+  id: "CANONICAL_CONFLICT_OR_MISSING",
+  version: "1.0.0",
+  category: "canonical",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const html200 = ctx.pages.filter(
+      (p) => isHtml200Page(p) && p.indexability !== "noindex",
+    );
+    if (html200.length === 0) return [];
+
+    const byNorm = new Map(ctx.pages.map((p) => [p.normalizedUrl, p]));
+    const missing = html200.filter((p) => !p.canonicalUrl);
+    const brokenTargets = html200.filter((p) => {
+      if (!p.canonicalNormalized || p.canonicalNormalized === p.normalizedUrl) {
+        return false;
+      }
+      const target = byNorm.get(p.canonicalNormalized);
+      return (
+        target !== undefined &&
+        (target.blockedByRobots ||
+          (target.statusCode !== null && target.statusCode >= 300) ||
+          target.indexability === "noindex")
+      );
+    });
+
+    const findings: FindingDraft[] = [];
+
+    if (brokenTargets.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "canonical-unhealthy-target"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "اشاره تگ Canonical به صفحه خطادار، ریدایرکتی یا noindex",
+        description: `در ${brokenTargets.length} صفحه، تگ canonical به آدرسی اشاره می‌کند که خود آن صفحه وضعیت سالم 200 و قابل ایندکس ندارد.`,
+        diagnosticLogic:
+          "تطبیق canonicalNormalized صفحه با وضعیت صفحه مقصد در داده‌های خزش‌شده.",
+        impactScope: deriveImpactScope(brokenTargets.length),
+        affectedUrls: brokenTargets.map((p) => p.url),
+        affectedFiles: [],
+        evidence: brokenTargets.slice(0, 12).map((p) => {
+          const target = byNorm.get(p.canonicalNormalized!);
+          return {
+            kind: "html",
+            location: p.url,
+            summary: `canonical=${p.canonicalUrl} | وضعیت مقصد: ${target?.statusCode ?? target?.indexability ?? "نامشخص"}`,
+          };
+        }),
+        findingType: "definite",
+        confidence: "high",
+        severity: "high",
+        seoImpact:
+          "سیگنال متناقض canonical می‌تواند باعث سردرگمی موتور جستجو یا از دست رفتن ایندکس صفحه اصلی شود.",
+        remediation:
+          "آدرس canonical را به آدرس نهایی، سالم (200) و قابل ایندکس تغییر دهید.",
+        limitations: null,
+      });
+    }
+
+    if (missing.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "canonical-missing"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نبود تگ Canonical در صفحات HTML قابل ایندکس",
+        description: `تعداد ${missing.length} صفحه HTML سالم فاقد تگ <link rel="canonical"> هستند.`,
+        diagnosticLogic:
+          "بررسی نبود canonicalUrl در صفحات HTML با وضعیت 2xx و بدون noindex.",
+        impactScope: deriveImpactScope(missing.length),
+        affectedUrls: missing.map((p) => p.url),
+        affectedFiles: [],
+        evidence: missing.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: "تگ link[rel=canonical] در <head> یافت نشد.",
+        })),
+        findingType: "probable",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "در نبود canonical صریح، پارامترهای URL یا نسخه‌های تکراری صفحه می‌توانند باعث تکه‌تکه‌شدن سیگنال سئو شوند.",
+        remediation:
+          "در قالب مشترک یا متادیتای صفحات، canonical خودارجاع (Self-referencing) با آدرس استاندارد صفحه اضافه کنید.",
+        limitations: null,
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const INDEXATION_RULES: SeoRule[] = [
+  indexSitemapBlockedByRobotsRule,
+  indexSitemapNon200OrNoindexRule,
+  indexMissingOrMalformedSitemapRobotsRule,
+  indexNoindexPagesRule,
+  canonicalConflictOrMissingRule,
+];

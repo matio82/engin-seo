@@ -1,0 +1,529 @@
+import type { FindingDraft } from "../domain/types.js";
+import { normalizePersianText } from "../persian/normalize.js";
+import {
+  buildFindingFingerprint,
+  deriveImpactScope,
+  isIndexable200HtmlPage,
+  isRootPageUrl,
+  type CrawledPageRecord,
+  type RuleEvaluationContext,
+  type SeoRule,
+} from "./types.js";
+
+function groupByNormalizedKey(
+  pages: ReadonlyArray<CrawledPageRecord>,
+  extractKey: (p: CrawledPageRecord) => string | null,
+): Array<{ key: string; pages: CrawledPageRecord[] }> {
+  const groups = new Map<string, CrawledPageRecord[]>();
+  for (const page of pages) {
+    const key = extractKey(page);
+    if (!key) continue;
+    const arr = groups.get(key);
+    if (arr) {
+      arr.push(page);
+    } else {
+      groups.set(key, [page]);
+    }
+  }
+  return Array.from(groups.entries())
+    .filter(([, list]) => list.length >= 2)
+    .map(([key, list]) => ({ key, pages: list }));
+}
+
+export const metaTitleRule: SeoRule = {
+  id: "META_MISSING_OR_DUPLICATE_TITLE",
+  version: "1.0.0",
+  category: "metadata",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const indexable = ctx.pages.filter(isIndexable200HtmlPage);
+    if (indexable.length === 0) return [];
+
+    const findings: FindingDraft[] = [];
+    const missing = indexable.filter((p) => !p.title || p.title.trim() === "");
+    if (missing.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "missing-title"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نبود تگ Title در صفحات قابل ایندکس",
+        description: `تعداد ${missing.length} صفحه قابل ایندکس فاقد تگ <title> غیرخالی هستند.`,
+        diagnosticLogic: "title خالی یا ناموجود در صفحات HTML قابل ایندکس.",
+        impactScope: deriveImpactScope(missing.length),
+        affectedUrls: missing.map((p) => p.url),
+        affectedFiles: [],
+        evidence: missing.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: "تگ <title> یافت نشد یا خالی است.",
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "high",
+        seoImpact:
+          "عنوان صفحه یکی از اصلی‌ترین سیگنال‌های رتبه‌بندی و کلیک (CTR) در نتایج جستجو است.",
+        remediation:
+          "برای هر صفحه یک عنوان یکتا، توصیفی و مرتبط با موضوع صفحه تنظیم کنید.",
+        limitations: null,
+      });
+    }
+
+    const dupClusters = groupByNormalizedKey(
+      indexable,
+      (p) => p.titleNormalized,
+    );
+    if (dupClusters.length > 0) {
+      const affectedUrls = dupClusters.flatMap((c) =>
+        c.pages.map((p) => p.url),
+      );
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "duplicate-titles"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "تکرار عنوان صفحه (Duplicate Title) میان چند صفحه",
+        description: `تعداد ${dupClusters.length} عنوان یکسان پس از نرمال‌سازی فارسی در ${affectedUrls.length} صفحه تکرار شده است.`,
+        diagnosticLogic:
+          "مقایسه titleNormalized (پس از یکسان‌سازی ی/ک و ارقام فارسی) میان صفحات قابل ایندکس با تعداد >= 2.",
+        impactScope: "multi_page",
+        affectedUrls,
+        affectedFiles: [],
+        evidence: dupClusters.slice(0, 10).map((c) => ({
+          kind: "html",
+          location: c.pages.map((p) => p.url).slice(0, 3).join(" , "),
+          summary: `عنوان تکراری (${c.pages.length} صفحه): «${c.key}»`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "عنوان‌های تکراری تفکیک موضوعی صفحات برای موتور جستجو و کاربر را تضعیف می‌کنند.",
+        remediation:
+          "در قالب داینامیک یا متادیتای صفحات، الگوهایی مثل نام محصول/مقاله + دسته‌بندی استفاده کنید تا هر صفحه عنوان منحصربه‌فرد داشته باشد.",
+        limitations: null,
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const metaDescriptionRule: SeoRule = {
+  id: "META_MISSING_OR_DUPLICATE_DESCRIPTION",
+  version: "1.0.0",
+  category: "metadata",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const indexable = ctx.pages.filter(isIndexable200HtmlPage);
+    if (indexable.length === 0) return [];
+
+    const findings: FindingDraft[] = [];
+    const missing = indexable.filter((p) => !p.metaDescription);
+    if (missing.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "missing-description"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نبود توضیحات متا (Meta Description)",
+        description: `تعداد ${missing.length} صفحه قابل ایندکس فاقد meta description هستند.`,
+        diagnosticLogic: "نبود تگ meta[name=description] در صفحات قابل ایندکس.",
+        impactScope: deriveImpactScope(missing.length),
+        affectedUrls: missing.map((p) => p.url),
+        affectedFiles: [],
+        evidence: missing.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: "meta[name=description] یافت نشد.",
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "low",
+        seoImpact:
+          "نبود meta description باعث می‌شود گوگل متن پیش‌نمایش را از بخش‌های تصادفی صفحه انتخاب کند که می‌تواند نرخ کلیک (CTR) را کاهش دهد.",
+        remediation:
+          "توضیحات متای خلاصه و جذاب (حدود ۱۲۰ تا ۱۵۵ کاراکتر) متناسب با محتوای هر صفحه اضافه کنید.",
+        limitations: null,
+      });
+    }
+
+    const dupClusters = groupByNormalizedKey(indexable, (p) =>
+      p.metaDescription ? normalizePersianText(p.metaDescription) : null,
+    );
+    if (dupClusters.length > 0) {
+      const affectedUrls = dupClusters.flatMap((c) =>
+        c.pages.map((p) => p.url),
+      );
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "duplicate-description"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "تکرار توضیحات متا (Duplicate Meta Description)",
+        description: `تعداد ${dupClusters.length} توضیح متای یکسان در ${affectedUrls.length} صفحه تکرار شده است.`,
+        diagnosticLogic:
+          "مقایسه metaDescription نرمال‌شده فارسی در صفحات قابل ایندکس.",
+        impactScope: "multi_page",
+        affectedUrls,
+        affectedFiles: [],
+        evidence: dupClusters.slice(0, 10).map((c) => ({
+          kind: "html",
+          location: c.pages.map((p) => p.url).slice(0, 3).join(" , "),
+          summary: `توضیح تکراری در ${c.pages.length} صفحه: «${c.key.slice(0, 80)}»`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "low",
+        seoImpact:
+          "توضیحات تکراری پیش‌نمایش نتایج را یکسان می‌کند و تمایز صفحات را کاهش می‌دهد.",
+        remediation:
+          "برای هر صفحه خلاصه اختصاصی تولید کنید یا فیلد توضیحات متا را از خلاصه همان محصول/مقاله بسازید.",
+        limitations: null,
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const headingH1Rule: SeoRule = {
+  id: "HEADING_MISSING_OR_MULTIPLE_H1",
+  version: "1.0.0",
+  category: "content",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const indexable = ctx.pages.filter(isIndexable200HtmlPage);
+    const missingH1 = indexable.filter((p) => p.headings.h1.length === 0);
+    const multiH1 = indexable.filter((p) => p.headings.h1.length > 1);
+    const findings: FindingDraft[] = [];
+
+    if (missingH1.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "missing-h1"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نبود تگ H1 در صفحات قابل ایندکس",
+        description: `در ${missingH1.length} صفحه قابل ایندکس هیچ تگ <h1> یافت نشد.`,
+        diagnosticLogic: "headings.h1.length === 0 در صفحات HTML قابل ایندکس.",
+        impactScope: deriveImpactScope(missingH1.length),
+        affectedUrls: missingH1.map((p) => p.url),
+        affectedFiles: [],
+        evidence: missingH1.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: "تعداد H1: 0",
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "نبود H1 ساختار معنایی موضوع اصلی صفحه را برای موتورهای جستجو و دسترسی‌پذیری تضعیف می‌کند.",
+        remediation:
+          "در هر صفحه یک تگ <h1> اصلی متناظر با موضوع صفحه قرار دهید.",
+        limitations:
+          "در صفحات کاملاً کلاینت‌ساید (SPA) بدون SSR ممکن است H1 پس از اجرای جاوااسکریپت اضافه شود.",
+      });
+    }
+
+    if (multiH1.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "multiple-h1"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "وجود بیش از یک تگ H1 در صفحه",
+        description: `تعداد ${multiH1.length} صفحه بیش از یک تگ <h1> دارند.`,
+        diagnosticLogic: "headings.h1.length > 1 در صفحات HTML قابل ایندکس.",
+        impactScope: deriveImpactScope(multiH1.length),
+        affectedUrls: multiH1.map((p) => p.url),
+        affectedFiles: [],
+        evidence: multiH1.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `تعداد H1: ${p.headings.h1.length} (${p.headings.h1.slice(0, 2).join(" | ")})`,
+        })),
+        findingType: "probable",
+        confidence: "high",
+        severity: "low",
+        seoImpact:
+          "تعدد H1 می‌تواند سلسله‌مراتب تیترها را مبهم کند (معمولاً به‌خاطر استفاده از H1 در لوگو یا کارت‌های تکرارشونده رخ می‌دهد).",
+        remediation:
+          "فقط تیتر اصلی صفحه را با <h1> نگه دارید و سایر بخش‌ها را به <h2>/<h3> یا <span> تبدیل کنید.",
+        limitations: null,
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const duplicatePersianContentRule: SeoRule = {
+  id: "CONTENT_DUPLICATE_PERSIAN",
+  version: "1.0.0",
+  category: "content",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const indexableWithContent = ctx.pages.filter(
+      (p) => isIndexable200HtmlPage(p) && p.contentHash && p.wordCount >= 30,
+    );
+    const dupClusters = groupByNormalizedKey(
+      indexableWithContent,
+      (p) => p.contentHash,
+    );
+    if (dupClusters.length === 0) return [];
+
+    const affectedUrls = dupClusters.flatMap((c) => c.pages.map((p) => p.url));
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "exact-normalized-dup"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "محتوای تکراری میان صفحات قابل ایندکس",
+        description: `تعداد ${dupClusters.length} خوشه محتوای یکسان (پس از نرمال‌سازی یونیکد فارسی) در ${affectedUrls.length} صفحه شناسایی شد.`,
+        diagnosticLogic:
+          "تطابق هش SHA-256 متن قابل مشاهده صفحه پس از نرمال‌سازی ی/ک/ارقام/نیم‌فاصله میان صفحات با >= 30 کلمه.",
+        impactScope: "multi_page",
+        affectedUrls,
+        affectedFiles: [],
+        evidence: dupClusters.slice(0, 10).map((c) => ({
+          kind: "html",
+          location: c.pages.map((p) => p.url).slice(0, 3).join(" , "),
+          summary: `${c.pages.length} صفحه با محتوای یکسان (${c.pages[0]?.wordCount ?? 0} کلمه)`,
+        })),
+        findingType: "probable",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "محتوای تکراری باعث رقابت داخلی صفحات (Cannibalization) و اتلاف بودجه خزش می‌شود.",
+        remediation:
+          "صفحات تکراری را با canonical یا ریدایرکت 301 به نسخه اصلی هدایت کنید یا محتوای اختصاصی برای هر کدام بنویسید.",
+        limitations:
+          "بررسی بر اساس متن HTML است؛ در صفحاتی که بدنه اصلی با JS لود می‌شود ممکن است فقط پوسته مشترک یکسان دیده شود.",
+      },
+    ];
+  },
+};
+
+export const thinHtmlContentRule: SeoRule = {
+  id: "CONTENT_THIN_HTML",
+  version: "1.0.0",
+  category: "content",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const thinPages = ctx.pages.filter(
+      (p) =>
+        isIndexable200HtmlPage(p) &&
+        !isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl) &&
+        p.wordCount < 150,
+    );
+    if (thinPages.length === 0) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "thin-html-under-150"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "صفحات با متن HTML کم (نیازمند بررسی انسانی)",
+        description: `تعداد ${thinPages.length} صفحه قابل ایندکس در HTML اولیه کمتر از ۱۵۰ کلمه متن دارند.`,
+        diagnosticLogic:
+          "شمارش کلمات متن قابل مشاهده HTML پس از نرمال‌سازی فارسی (< 150 کلمه).",
+        impactScope: deriveImpactScope(thinPages.length),
+        affectedUrls: thinPages.map((p) => p.url),
+        affectedFiles: [],
+        evidence: thinPages.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `تعداد کلمات HTML: ${p.wordCount}`,
+        })),
+        findingType: "needs_human_review",
+        confidence: "low",
+        severity: "low",
+        seoImpact:
+          "اگر این صفحات قرار است روی کلمات کلیدی رقابت کنند، محتوای کم می‌تواند مانع رتبه‌گیری شود.",
+        remediation:
+          "بررسی کنید که آیا محتوای صفحه عمداً کوتاه است (مثل صفحه تماس/ابزار) یا با جاوااسکریپت لود می‌شود؛ برای صفحات محتوایی یا دسته‌بندی، توضیحات مفید اضافه کنید.",
+        limitations:
+          "خزنده MVP رندر JavaScript ندارد و تحلیل معنایی محتوای فارسی در MVP انجام نمی‌شود؛ صفحات تعاملی یا CSR ممکن است در مرورگر متن بیشتری داشته باشند.",
+      },
+    ];
+  },
+};
+
+export const mediaMissingAltRule: SeoRule = {
+  id: "MEDIA_IMAGES_MISSING_ALT",
+  version: "1.0.0",
+  category: "media",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const affected = ctx.pages.filter(
+      (p) => isIndexable200HtmlPage(p) && p.imagesMissingAlt > 0,
+    );
+    if (affected.length === 0) return [];
+
+    const totalMissing = affected.reduce((sum, p) => sum + p.imagesMissingAlt, 0);
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "missing-img-alt"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "تصاویر فاقد متن جایگزین (alt)",
+        description: `در ${affected.length} صفحه، مجموعاً ${totalMissing} تصویر بدون ویژگی alt یا با alt خالی یافت شد.`,
+        diagnosticLogic: "بررسی img[alt] ناموجود یا خالی در صفحات قابل ایندکس.",
+        impactScope: deriveImpactScope(affected.length),
+        affectedUrls: affected.map((p) => p.url),
+        affectedFiles: [],
+        evidence: affected.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `${p.imagesMissingAlt} از ${p.imagesTotal} تصویر بدون alt${
+            p.imagesSampleMissing[0]
+              ? ` (نمونه: ${p.imagesSampleMissing[0]})`
+              : ""
+          }`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "low",
+        seoImpact:
+          "نبود alt دسترسی‌پذیری را کاهش می‌دهد و شانس دیده‌شدن تصاویر در جستجوی تصویری گوگل را کم می‌کند.",
+        remediation:
+          "برای تصاویر محتوایی و محصولی alt توصیفی و کوتاه بنویسید (برای تصاویر صرفاً تزئینی alt=\"\" قابل قبول است).",
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const structuredDataAndHreflangRule: SeoRule = {
+  id: "STRUCTURED_DATA_AND_HREFLANG_ISSUES",
+  version: "1.0.0",
+  category: "structured_data",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const jsonLdBroken = ctx.pages.filter(
+      (p) => isIndexable200HtmlPage(p) && p.structuredDataErrors > 0,
+    );
+    const findings: FindingDraft[] = [];
+
+    if (jsonLdBroken.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "invalid-jsonld"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "خطای نحوی JSON-LD در داده‌های ساختاریافته (Structured Data)",
+        description: `در ${jsonLdBroken.length} صفحه، اسکریپت application/ld+json معتبر نیست و با خطای JSON.parse مواجه شد.`,
+        diagnosticLogic:
+          "اجرای JSON.parse روی محتوای script[type='application/ld+json'] در صفحات قابل ایندکس.",
+        impactScope: deriveImpactScope(jsonLdBroken.length),
+        affectedUrls: jsonLdBroken.map((p) => p.url),
+        affectedFiles: [],
+        evidence: jsonLdBroken.slice(0, 10).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `${p.structuredDataErrors} بلوک JSON-LD نامعتبر`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "high",
+        seoImpact:
+          "خطای نحوی JSON-LD باعث نادیده‌گرفتن کامل Schema و از دست رفتن Rich Results می‌شود.",
+        remediation:
+          "اسکریپت JSON-LD را اصلاح و با Schema Validator بررسی کنید (از کامای اضافی یا کاراکترهای کنترل نشده داخل رشته جلوگیری کنید).",
+        limitations: null,
+      });
+    }
+
+    const dupHreflang = ctx.pages.filter((p) => {
+      if (!isIndexable200HtmlPage(p) || p.hreflangLinks.length === 0) return false;
+      const seenCodes = new Set<string>();
+      for (const item of p.hreflangLinks) {
+        const code = item.hreflang.toLowerCase();
+        if (seenCodes.has(code)) return true;
+        seenCodes.add(code);
+      }
+      return false;
+    });
+
+    if (dupHreflang.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "duplicate-hreflang"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "کدهای تکراری hreflang در یک صفحه",
+        description: `در ${dupHreflang.length} صفحه بیش از یک تگ alternate با کد زبان/منطقه hreflang یکسان وجود دارد.`,
+        diagnosticLogic:
+          "بررسی تکراری‌بودن مقدار hreflang در link[rel='alternate'][hreflang].",
+        impactScope: deriveImpactScope(dupHreflang.length),
+        affectedUrls: dupHreflang.map((p) => p.url),
+        affectedFiles: [],
+        evidence: dupHreflang.slice(0, 10).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `کدهای hreflang: ${p.hreflangLinks.map((h) => h.hreflang).join(", ")}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "تگ‌های hreflang متعارض می‌توانند توسط موتورهای جستجو نادیده گرفته شوند.",
+        remediation:
+          "برای هر زبان/منطقه فقط یک آدرس دقیق در هر صفحه تعریف کنید.",
+        limitations: null,
+      });
+    }
+
+    return findings;
+  },
+};
+
+export const orphanSitemapPagesRule: SeoRule = {
+  id: "ORPHAN_SITEMAP_PAGES",
+  version: "1.1.0",
+  category: "architecture",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    // Avoid false positives when crawl stopped early due to page cap before traversing internal links
+    if (ctx.crawlMetadata.crawlTruncated) {
+      return [];
+    }
+    const orphans = ctx.pages.filter(
+      (p) =>
+        p.inSitemap &&
+        !p.blockedByRobots &&
+        p.statusCode !== null &&
+        p.statusCode >= 200 &&
+        p.statusCode < 300 &&
+        p.inlinksCount === 0 &&
+        !isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl),
+    );
+    if (orphans.length === 0) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "orphan-in-sitemap"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "صفحات یتیم (Orphan Pages) در sitemap بدون لینک داخلی",
+        description: `تعداد ${orphans.length} صفحه موجود در sitemap.xml از هیچ‌کدام از صفحات خزش‌شده لینک داخلی دریافت نکرده‌اند.`,
+        diagnosticLogic:
+          "صفحات دارای inSitemap=true و وضعیت 2xx (غیر از صفحه اصلی) که inlinksCount === 0 دارند.",
+        impactScope: deriveImpactScope(orphans.length),
+        affectedUrls: orphans.map((p) => p.url),
+        affectedFiles: [],
+        evidence: orphans.slice(0, 12).map((p) => ({
+          kind: "sitemap",
+          location: p.url,
+          summary: "در sitemap.xml هست ولی لینک داخلی ورودی در صفحات خزش‌شده یافت نشد.",
+        })),
+        findingType: "probable",
+        confidence: "medium",
+        severity: "medium",
+        seoImpact:
+          "صفحات بدون لینک داخلی اعتبار داخلی (PageRank) کمی دریافت می‌کنند و کمتر خزش می‌شوند.",
+        remediation:
+          "از دسته‌بندی‌ها، منوها یا مقالات مرتبط به این صفحات لینک داخلی بدهید.",
+        limitations:
+          "اگر سایت بسیار بزرگ است و به سقف صفحات خزش رسیده، ممکن است لینک ورودی در صفحاتی باشد که هنوز خزش نشده‌اند یا با JS ساخته می‌شوند.",
+      },
+    ];
+  },
+};
+
+export const CONTENT_AND_ONPAGE_RULES: SeoRule[] = [
+  metaTitleRule,
+  metaDescriptionRule,
+  headingH1Rule,
+  duplicatePersianContentRule,
+  thinHtmlContentRule,
+  mediaMissingAltRule,
+  structuredDataAndHreflangRule,
+  orphanSitemapPagesRule,
+];

@@ -1,0 +1,71 @@
+import {
+  AnalyzeZipService,
+  AuditAnalysisService,
+  AuthService,
+  createDatabaseConnection,
+  DomainVerificationService,
+  GscOAuthService,
+  GscSyncService,
+  GuardedAiService,
+  JobQueueService,
+  loadWorkspaceEnvOnce,
+  runMigrations,
+  SiteOnboardingService,
+  TenantRepository,
+  type DatabaseConnection,
+} from "@seo-engine/core";
+
+loadWorkspaceEnvOnce();
+
+interface GlobalRuntime {
+  connPromise?: Promise<DatabaseConnection>;
+}
+
+const globalForRuntime = globalThis as typeof globalThis & {
+  __seoEngineRuntime?: GlobalRuntime;
+};
+
+function getSessionSecret(): string {
+  const envSecret = process.env.SESSION_SECRET;
+  if (envSecret && envSecret.trim().length >= 32) {
+    return envSecret.trim();
+  }
+  throw new Error(
+    "SESSION_SECRET is missing or shorter than 32 characters. Copy .env.example to .env and set a strong SESSION_SECRET.",
+  );
+}
+
+export async function getDbConnection(): Promise<DatabaseConnection> {
+  if (!globalForRuntime.__seoEngineRuntime) {
+    globalForRuntime.__seoEngineRuntime = {};
+  }
+
+  if (!globalForRuntime.__seoEngineRuntime.connPromise) {
+    globalForRuntime.__seoEngineRuntime.connPromise = (async () => {
+      const conn = await createDatabaseConnection();
+      await runMigrations(conn);
+      return conn;
+    })();
+  }
+
+  return globalForRuntime.__seoEngineRuntime.connPromise;
+}
+
+export async function getServices() {
+  const conn = await getDbConnection();
+  const sessionSecret = getSessionSecret();
+  const gscOAuthService = new GscOAuthService(conn.db);
+  return {
+    conn,
+    authService: new AuthService(conn.db, { sessionSecret }),
+    tenantRepo: new TenantRepository(conn.db),
+    jobQueue: new JobQueueService(conn),
+    verificationService: new DomainVerificationService(conn.db),
+    analysisService: new AuditAnalysisService(conn.db),
+    analyzeZipService: new AnalyzeZipService(conn.db),
+    guardedAiService: new GuardedAiService(conn.db),
+    gscOAuthService,
+    gscSyncService: new GscSyncService(conn.db, gscOAuthService),
+    siteOnboardingService: new SiteOnboardingService(conn.db, gscOAuthService),
+  };
+}
