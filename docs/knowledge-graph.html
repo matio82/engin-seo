@@ -1,128 +1,1002 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>گراف دانش زنده عصبی — SEO Engine</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>نقشه معماری و گراف دانش — SEO Engine</title>
   <style>
+    :root, [data-theme="dark"] {
+      --bg-void: #050811;
+      --bg-canvas: #070b15;
+      --bg-surface: #0c1222;
+      --bg-elevated: #121b30;
+      --bg-hover: #192542;
+      --border-hairline: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-primary: #eef2f9;
+      --text-secondary: #9aa9c1;
+      --text-muted: #64748b;
+      --accent-primary: #2dd4bf;
+      --accent-cyan: #38bdf8;
+      --accent-blue: #60a5fa;
+      --accent-violet: #a78bfa;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f472b6;
+      --accent-emerald: #34d399;
+      --grid-dot: rgba(148, 163, 184, 0.13);
+      --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.65);
+      --glass-bg: rgba(12, 18, 34, 0.84);
+      --badge-bg: rgba(148, 163, 184, 0.08);
+    }
+
+    [data-theme="light"] {
+      --bg-void: #eef2f7;
+      --bg-canvas: #f5f7fb;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f8fafc;
+      --bg-hover: #edf2f7;
+      --border-hairline: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.22);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-primary: #0d9488;
+      --accent-cyan: #0284c7;
+      --accent-blue: #2563eb;
+      --accent-violet: #7c3aed;
+      --accent-amber: #d97706;
+      --accent-rose: #db2777;
+      --accent-emerald: #059669;
+      --grid-dot: rgba(15, 23, 42, 0.1);
+      --card-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.15);
+      --glass-bg: rgba(255, 255, 255, 0.88);
+      --badge-bg: rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
     html, body {
       height: 100%;
       margin: 0;
       padding: 0;
       overflow: hidden;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: "Vazirmatn", "IRANSansX", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    canvas {
-      touch-action: none;
+
+    .mono {
+      font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, monospace;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 30;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.22), rgba(56, 189, 248, 0.16));
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--accent-primary);
+      flex-shrink: 0;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      border: 1px solid var(--border-hairline);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Command Search Trigger */
+    .cmd-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 175px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .cmd-trigger:hover {
+      border-color: var(--accent-primary);
+      color: var(--text-primary);
+    }
+    .kbd {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      direction: ltr;
+    }
+
+    /* Segmented Control */
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--accent-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .icon-btn {
+      height: 32px;
+      min-width: 32px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+    .icon-btn.active {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+      background: rgba(45, 212, 191, 0.1);
+    }
+
+    /* Filter & Scenario Strip */
+    .filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding-bottom: 1px;
+    }
+
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .strip-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-left: 2px;
+      white-space: nowrap;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+    .filter-pill.active {
+      background: rgba(45, 212, 191, 0.12);
+      border-color: var(--accent-primary);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .flow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px dashed var(--border-strong);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .flow-pill:hover {
+      border-style: solid;
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .flow-pill.active {
+      border-style: solid;
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent-cyan);
+      font-weight: 600;
+    }
+
+    .dot-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, rgba(45, 212, 191, 0.05), transparent 60%), var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    canvas#graphCanvas {
+      width: 100%;
+      height: 100%;
       display: block;
+      touch-action: none;
     }
-    .no-scrollbar::-webkit-scrollbar {
+
+    /* Floating HUD Overlays */
+    .hud-bottom-right {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 10px;
+      background: var(--glass-bg);
+      border: 1px solid var(--border-hairline);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--card-shadow);
+      z-index: 15;
+    }
+
+    .hud-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+    .hud-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .hud-btn.active {
+      background: rgba(45, 212, 191, 0.14);
+      border-color: rgba(45, 212, 191, 0.35);
+      color: var(--accent-primary);
+    }
+    .hud-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-hairline);
+    }
+    .zoom-readout {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 6px;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    /* Legend Floating Top-Right */
+    .hud-legend {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--glass-bg);
+      border: 1px solid var(--border-hairline);
+      backdrop-filter: blur(8px);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      z-index: 14;
+      pointer-events: none;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Minimap HUD */
+    .minimap-wrap {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      width: 176px;
+      height: 112px;
+      border-radius: 10px;
+      background: var(--glass-bg);
+      border: 1px solid var(--border-hairline);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--card-shadow);
+      overflow: hidden;
+      z-index: 15;
+    }
+    .minimap-label {
+      position: absolute;
+      top: 4px;
+      right: 7px;
+      font-size: 9.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+      letter-spacing: 0.02em;
+    }
+    canvas#minimapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Right Engineering Drawer */
+    .drawer {
+      width: 390px;
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 20;
+      transition: width 0.2s ease;
+    }
+    .drawer.collapsed {
+      width: 0;
+      border-right: 0;
+    }
+
+    .drawer-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      flex-shrink: 0;
+    }
+
+    .drawer-tab {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 10px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+    .drawer-tab:hover { color: var(--text-primary); }
+    .drawer-tab.active {
+      color: var(--accent-primary);
+      border-bottom-color: var(--accent-primary);
+      background: var(--bg-surface);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .drawer-body::-webkit-scrollbar { width: 6px; }
+    .drawer-body::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    /* Drawer Cards & Details */
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+
+    .node-hero {
+      border-radius: 10px;
+      padding: 12px;
+      background: linear-gradient(160deg, var(--bg-elevated), var(--bg-surface));
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cluster-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--badge-bg);
+    }
+
+    .hero-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+      direction: ltr;
+      text-align: right;
+      unicode-bidi: plaintext;
+    }
+
+    .hero-summary {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.65;
+    }
+
+    .path-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+    }
+    .path-text {
+      font-size: 11px;
+      color: var(--accent-cyan);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .mini-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border-radius: 5px;
+      padding: 3px 7px;
+      font-size: 10.5px;
+      font-family: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s;
+    }
+    .chip-btn:hover {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .section-heading {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 0 0 6px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .symbol-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .symbol-pill {
+      font-size: 10.5px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .symbol-pill:hover {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .conn-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .conn-item {
+      width: 100%;
+      text-align: right;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      border-radius: 7px;
+      padding: 6px 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 11.5px;
+      transition: all 0.15s;
+    }
+    .conn-item:hover {
+      border-color: var(--accent-cyan);
+      background: var(--bg-hover);
+    }
+
+    .invariant-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border-right: 3px solid var(--accent-amber);
+      background: rgba(245, 158, 11, 0.08);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* Search inside Rules / DB tabs */
+    .drawer-search {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+    .drawer-search:focus { border-color: var(--accent-primary); }
+
+    .catalog-item {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .catalog-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .rule-id {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-amber);
+      word-break: break-all;
+    }
+    .table-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent-rose);
+    }
+
+    /* Command Palette Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(4px);
       display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 10vh;
+      z-index: 60;
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
+    .modal-backdrop.open { display: flex; }
+
+    .cmd-modal {
+      width: min(620px, calc(100vw - 24px));
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cmd-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .cmd-input {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .cmd-results {
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .cmd-row {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      text-align: right;
+    }
+    .cmd-row:hover, .cmd-row.selected {
+      background: var(--bg-hover);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--bg-elevated);
+      border: 1px solid var(--accent-primary);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: var(--card-shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 80;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 1160px) {
+      .minimap-wrap { display: none; }
+    }
+
+    @media (max-width: 900px) {
+      .workspace { flex-direction: column; }
+      .drawer {
+        width: 100%;
+        height: 44vh;
+        border-right: 0;
+        border-top: 1px solid var(--border-hairline);
+      }
+      .drawer.collapsed {
+        height: 0;
+        width: 100%;
+        border-top: 0;
+      }
+      .hud-legend { display: none; }
+      .cmd-trigger { min-width: 140px; }
     }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased h-full flex flex-col overflow-hidden">
-  <!-- Top Compact Control Bar -->
-  <header class="shrink-0 border-b border-[var(--border)] bg-[var(--card)] px-3 py-2 flex flex-col gap-2 z-20">
-    <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-[var(--primary)] shadow-sm"></span>
-        <h1 class="text-sm font-semibold truncate">گراف دانش عصبی پروژه SEO Engine</h1>
-        <span id="statsBadge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-mono tabular-nums"></span>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="2.5"></circle>
+              <circle cx="5" cy="19" r="2.5"></circle>
+              <circle cx="19" cy="19" r="2.5"></circle>
+              <path d="M10.8 7.2 6.2 16.8M13.2 7.2l4.6 9.6M7.5 19h9"></path>
+            </svg>
+          </div>
+          <div class="brand-title-wrap">
+            <h1 class="brand-title">مرکز معماری و گراف دانش SEO Engine</h1>
+            <div class="brand-sub">
+              <span id="statsNodes" class="stat-pill tabular"></span>
+              <span id="statsEdges" class="stat-pill tabular"></span>
+              <span class="stat-pill tabular">۶۱ قانون SEO/AST</span>
+              <span class="stat-pill tabular">۲۳ جدول PostgreSQL</span>
+              <span class="stat-pill tabular">۲۲ فایل / ۶۱ تست</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <button id="openCmdBtn" type="button" class="cmd-trigger" title="جستجوی سریع گره، قانون، جدول یا فایل (Ctrl+K)">
+            <span>جستجوی سریع...</span>
+            <span class="kbd">Ctrl+K</span>
+          </button>
+
+          <div class="seg-group" role="group" aria-label="حالت چیدمان">
+            <button type="button" class="seg-btn active" data-layout="pipeline" title="کلید 1">معماری لایه‌ای</button>
+            <button type="button" class="seg-btn" data-layout="orbit" title="کلید 2">مدار خوشه‌ای</button>
+            <button type="button" class="seg-btn" data-layout="force" title="کلید 3">فیزیک زنده</button>
+          </div>
+
+          <button id="themeToggleBtn" type="button" class="icon-btn" title="تغییر تم روشن/تاریک">تم: تاریک</button>
+          <button id="drawerToggleBtn" type="button" class="icon-btn active" title="بستن/بازکردن پنل بازرس">پنل مهندسی</button>
+        </div>
       </div>
 
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <div class="relative">
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="جستجوی فایل، قانون، جدول یا مسیر..."
-            class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] w-44 sm:w-64 focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-          />
-        </div>
-        <button id="toggleControlsBtn" type="button" class="sm:hidden text-xs px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">ابزار</button>
-        <div id="toolbarActions" class="hidden sm:flex items-center gap-1.5">
-          <button id="togglePhysicsBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">فیزیک: روشن</button>
-          <button id="togglePulsesBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">پالس عصبی: روشن</button>
-          <button id="zoomInBtn" type="button" title="بزرگ‌نمایی" class="text-xs px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">+</button>
-          <button id="zoomOutBtn" type="button" title="کوچک‌نمایی" class="text-xs px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)]">-</button>
-          <button id="resetViewBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">نمای کامل</button>
+      <!-- Filter & E2E Flow Presets -->
+      <div class="filter-strip">
+        <div id="clusterBar" class="pill-row"></div>
+        <div id="flowBar" class="pill-row">
+          <span class="strip-label">ردیابی جریان:</span>
         </div>
       </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <main class="stage">
+        <canvas id="graphCanvas"></canvas>
+
+        <!-- Impact Legend -->
+        <div class="hud-legend">
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-cyan);"></span> فراخوانی‌کننده (Upstream)</span>
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-primary);"></span> وابستگی (Downstream)</span>
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-amber);"></span> قانون / هشدار</span>
+        </div>
+
+        <!-- Minimap -->
+        <div class="minimap-wrap" title="برای جابه‌جایی دوربین روی مینی‌مپ کلیک کنید">
+          <span class="minimap-label">MINIMAP</span>
+          <canvas id="minimapCanvas"></canvas>
+        </div>
+
+        <!-- Bottom Floating Controls -->
+        <div class="hud-bottom-right">
+          <button id="impactDepthBtn" type="button" class="hud-btn active" title="تغییر عمق تحلیل تاثیر بین ۱ هاپ و کل زنجیره">عمق تاثیر: کل زنجیره</button>
+          <div class="hud-sep"></div>
+          <button id="toggleMotionBtn" type="button" class="hud-btn active" title="توقف/ادامه پالس و حرکت">پالس زنده</button>
+          <div class="hud-sep"></div>
+          <button id="zoomInBtn" type="button" class="hud-btn" title="بزرگ‌نمایی">+</button>
+          <span id="zoomReadout" class="zoom-readout mono tabular">100%</span>
+          <button id="zoomOutBtn" type="button" class="hud-btn" title="کوچک‌نمایی">-</button>
+          <button id="fitViewBtn" type="button" class="hud-btn" title="نمای کامل (کلید F)">نمای کامل</button>
+        </div>
+      </main>
+
+      <!-- Engineering Reference & Inspector Drawer -->
+      <aside id="drawer" class="drawer">
+        <div class="drawer-tabs">
+          <button type="button" class="drawer-tab active" data-tab="inspector">بازرس گره</button>
+          <button type="button" class="drawer-tab" data-tab="rules">قوانین (۶۱)</button>
+          <button type="button" class="drawer-tab" data-tab="db">دیتابیس (۲۳)</button>
+        </div>
+        <div id="drawerBody" class="drawer-body"></div>
+      </aside>
     </div>
-
-    <!-- Cluster Filter Strip -->
-    <div id="clusterBar" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar pb-0.5 text-xs"></div>
-  </header>
-
-  <!-- Main Workspace: Neural Canvas + Inspector Drawer -->
-  <div class="relative flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
-    <!-- Neural Canvas Stage -->
-    <main class="relative flex-1 min-w-0 min-h-0 overflow-hidden bg-[var(--background)]">
-      <canvas id="neuralCanvas" class="w-full h-full"></canvas>
-
-      <!-- Floating Hint -->
-      <div class="pointer-events-none absolute bottom-3 right-3 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 text-[var(--muted-foreground)] backdrop-blur-sm">
-        گره‌ها را بکشید، با اسکرول زوم کنید، و برای دیدن مسیر فایل و اتصالات روی هر گره کلیک کنید.
-      </div>
-    </main>
-
-    <!-- Node Inspector Panel -->
-    <aside
-      id="inspectorPanel"
-      class="w-full sm:w-80 md:w-96 max-h-[52vh] sm:max-h-none shrink-0 border-t sm:border-t-0 sm:border-r border-[var(--border)] bg-[var(--card)] flex flex-col overflow-hidden z-10"
-    >
-      <div class="px-3.5 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
-        <span class="text-xs font-semibold text-[var(--muted-foreground)]">بازرس گره عصبی</span>
-        <button id="clearSelectionBtn" type="button" class="hidden text-xs text-[var(--link)] hover:underline">پاک کردن انتخاب</button>
-      </div>
-      <div id="inspectorBody" class="p-3.5 overflow-y-auto space-y-3 text-xs flex-1"></div>
-    </aside>
   </div>
+
+  <!-- Command Palette Modal -->
+  <div id="cmdBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="جستجوی سریع معماری">
+    <div class="cmd-modal">
+      <div class="cmd-input-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);flex-shrink:0;">
+          <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input id="cmdInput" class="cmd-input" type="text" placeholder="نام فایل، کلاس، قانون (WP_ / ARCH_ / GSC_)، جدول DB یا مسیر API..." autocomplete="off" />
+        <span class="kbd">ESC</span>
+      </div>
+      <div id="cmdResults" class="cmd-results"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
     (function () {
-      // Apply clean standalone dark palette only if host theme CSS variables are absent (e.g. opened directly outside Antigravity)
-      const rootStyle = getComputedStyle(document.documentElement);
-      if (!rootStyle.getPropertyValue('--background').trim()) {
-        const fallback = {
-          '--background': '#070b14',
-          '--card': '#0f1626',
-          '--border': '#1f2b45',
-          '--card-border': '#1f2b45',
-          '--foreground': '#e6edf7',
-          '--muted-foreground': '#94a3b8',
-          '--placeholder': '#64748b',
-          '--primary': '#2dd4bf',
-          '--link': '#38bdf8',
-          '--chart-1': '#2dd4bf',
-          '--chart-2': '#60a5fa',
-          '--chart-3': '#a78bfa',
-          '--chart-4': '#f59e0b',
-          '--chart-5': '#f472b6',
-          '--chart-6': '#34d399',
-        };
-        for (const [k, v] of Object.entries(fallback)) {
-          document.documentElement.style.setProperty(k, v);
-        }
-      }
+      'use strict';
+
+      const REPO_ROOT = 'd:/SEO/';
 
       const CLUSTERS = [
-        { id: 'all', label: 'همه گره‌ها', token: '--primary' },
-        { id: 'ui', label: 'رابط کاربری (Web UI)', token: '--chart-2' },
-        { id: 'api', label: 'مسیرهای API', token: '--chart-1' },
-        { id: 'core', label: 'سرویس‌ها و امنیت (Core)', token: '--chart-3' },
-        { id: 'rules', label: 'موتور قوانین و AST', token: '--chart-4' },
-        { id: 'db', label: 'دیتابیس و جداول (23)', token: '--chart-5' },
-        { id: 'infra', label: 'Vercel و Worker', token: '--chart-6' },
+        { id: 'all', label: 'همه گره‌ها', short: 'ALL', colorDark: '#2dd4bf', colorLight: '#0d9488', col: -1 },
+        { id: 'ui', label: 'رابط کاربری (Web UI)', short: 'UI', colorDark: '#60a5fa', colorLight: '#2563eb', col: 0 },
+        { id: 'api', label: 'مسیرهای API', short: 'API', colorDark: '#2dd4bf', colorLight: '#0d9488', col: 1 },
+        { id: 'core', label: 'سرویس‌ها و امنیت (Core)', short: 'CORE', colorDark: '#a78bfa', colorLight: '#7c3aed', col: 2 },
+        { id: 'rules', label: 'موتور قوانین و AST', short: 'RULE', colorDark: '#f59e0b', colorLight: '#d97706', col: 3 },
+        { id: 'db', label: 'دیتابیس و جداول (23)', short: 'DB', colorDark: '#f472b6', colorLight: '#db2777', col: 4 },
+        { id: 'infra', label: 'Vercel و Worker', short: 'INFRA', colorDark: '#34d399', colorLight: '#059669', col: 5 },
       ];
 
       const NODES = [
-        // UI
+        // UI (14)
         { id: 'ui-auth', label: 'AuthForm / Login / Register', cluster: 'ui', weight: 1.1, path: 'apps/web/src/components/AuthForm.tsx', summary: 'فرم ورود و ثبت‌نام چندمشتری همراه با کنترل نشست سرور.', symbols: ['AuthForm', 'LoginPage', 'RegisterPage'], note: 'از /api/auth/login و /api/auth/register استفاده می‌کند.' },
         { id: 'ui-dash', label: 'DashboardClient', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/DashboardClient.tsx', summary: 'داشبورد اصلی فضای کاری: ثبت سایت، تغییر workspace، حذف فضای کاری و اعلان‌ها.', symbols: ['DashboardClient', 'DashboardPage'], note: 'در apps/web/src/app/dashboard/page.tsx رندر می‌شود.' },
         { id: 'ui-site', label: 'SiteDetailClient', cluster: 'ui', weight: 1.45, path: 'apps/web/src/components/SiteDetailClient.tsx', summary: 'کنترل سایت: تایید دامنه، شروع خزش + رفرش خودکار ۳ثانیه‌ای، زمان‌بند و آپلود ZIP.', symbols: ['SiteDetailClient', 'SiteDetailPage'], note: 'خطای 413 حجم بالای ZIP را مدیریت می‌کند.' },
@@ -138,7 +1012,7 @@
         { id: 'ui-findings', label: 'AuditFindingsList', cluster: 'ui', weight: 1.15, path: 'apps/web/src/components/AuditFindingsList.tsx', summary: 'لیست یافته‌های فنی، کد و GSC با اولویت‌بندی هوشمند ترافیک، فیلتر تطبیق چندلایه و تغییر وضعیت.', symbols: ['AuditFindingsList'], note: 'نمایش شواهد دقیق URL، خط فایل کد و ریسک کلیک/ایمپرشن GSC.' },
         { id: 'ui-notif', label: 'NotificationCenter', cluster: 'ui', weight: 0.95, path: 'apps/web/src/components/NotificationCenter.tsx', summary: 'مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.', symbols: ['NotificationCenter'], note: 'متصل به /api/notifications.' },
 
-        // API
+        // API (12)
         { id: 'api-http', label: 'http.ts & runtime.ts', cluster: 'api', weight: 1.4, path: 'apps/web/src/lib/http.ts', summary: 'لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.', symbols: ['getServerSession', 'verifySameOrigin', 'getServices', 'getDbConnection'], note: 'runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند.' },
         { id: 'api-auth', label: '/api/auth/* & /api/me', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/auth/register/route.ts', summary: 'ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.', symbols: ['POST /register', 'POST /login', 'POST /logout', 'GET /me'], note: 'کوکی HttpOnly + SameSite=Lax صادر می‌کند.' },
         { id: 'api-sites', label: '/api/sites/* & verify & report & cwv', cluster: 'api', weight: 1.25, path: 'apps/web/src/app/api/sites/[siteId]/report/route.ts', summary: 'ثبت و حذف سایت، تایید دامنه، زمان‌بندی، خروجی گزارش Markdown/CSV/JSON و سنجش PageSpeed/CWV.', symbols: ['/api/sites', '/verify', '/schedule', '/report', '/pagespeed'], note: 'maxDuration=300 روی /pagespeed و CSV دارای محافظ CSV Injection.' },
@@ -152,7 +1026,7 @@
         { id: 'api-ai', label: '/api/audits/[id]/ai & findings', cluster: 'api', weight: 1.2, path: 'apps/web/src/app/api/audits/[auditId]/ai/route.ts', summary: 'اجرای وظایف دستیار هوشمند، تحلیل مجدد قوانین و تغییر وضعیت یافته‌ها.', symbols: ['/audits/[id]/ai', '/reanalyze', '/findings/[id]/status'], note: 'maxDuration=300 روی /ai.' },
         { id: 'api-health', label: '/api/health', cluster: 'api', weight: 0.95, path: 'apps/web/src/app/api/health/route.ts', summary: 'بررسی زنده اتصال دیتابیس (SELECT 1) و فلگ‌های قابلیت MVP.', symbols: ['GET /api/health', 'MVP_CAPABILITY_FLAGS'], note: 'برای مانیتور Production استفاده می‌شود.' },
 
-        // CORE
+        // CORE (13)
         { id: 'core-auth', label: 'AuthService & TenantRepository', cluster: 'core', weight: 1.45, path: 'packages/core/src/tenants/repository.ts', summary: 'ایزوله‌سازی کامل چندمشتری (workspaceId)، مدیریت نقش، سهمیه‌ها، scrypt و پاک‌سازی داده‌ها.', symbols: ['AuthService', 'TenantRepository', 'hashPassword', 'deleteWorkspace'], note: 'Role viewer همیشه از تغییرات مسدود است.' },
         { id: 'core-verify', label: 'DomainVerificationService', cluster: 'core', weight: 1.05, path: 'packages/core/src/sites/verification.ts', summary: 'تایید اجباری مالکیت دامنه از طریق _seo-engine-verify TXT یا فایل well-known.', symbols: ['DomainVerificationService'], note: 'خزش قبل از تایید مالکیت مسدود است.' },
         { id: 'core-ssrf', label: 'safeFetch & SSRF Policy', cluster: 'core', weight: 1.3, path: 'packages/core/src/security/safe-fetch.ts', summary: 'مسدودسازی IPهای خصوصی/لوکال/Metadata و تثبیت IP در تک‌تک Redirectها.', symbols: ['safeFetch', 'assertPublicHttpUrl', 'isBlockedIpAddress'], note: 'ضد DNS Rebinding و محدودکننده حجم پاسخ.' },
@@ -167,7 +1041,7 @@
         { id: 'core-ai', label: 'GuardedAiService & 7-Layer Guard', cluster: 'core', weight: 1.45, path: 'packages/core/src/ai/guard.ts', summary: 'گارد ۷ لایه: فهرست سفید مدل Gemini 4، قرنطینه داده نامطمئن، راستی‌آزمایی خروجی JSON و کش DB.', symbols: ['GuardedAiService', 'GeminiAIProvider', 'buildSanitizedAiInput', 'parseAndFactCheckAiOutput'], note: 'همبستگی هم‌زمان کد + خزش + GSC در حالت seo_strategist.' },
         { id: 'core-queue', label: 'JobQueueService & Scheduler', cluster: 'core', weight: 1.3, path: 'packages/core/src/jobs/queue.ts', summary: 'صف مبتنی بر PostgreSQL (FOR UPDATE SKIP LOCKED)، dedupKey، claimById اتمیک و بازیابی Lease.', symbols: ['JobQueueService', 'SchedulerService', 'claimNext', 'claimById'], note: 'هم با apps/worker و هم با Vercel after() بدون تداخل کار می‌کند.' },
 
-        // RULES
+        // RULES (9)
         { id: 'rule-engine', label: 'RuleEngine & AuditAnalysisService', cluster: 'rules', weight: 1.35, path: 'packages/core/src/rules/audit-diff.ts', summary: 'ارزیابی قوانین نسخه‌دار و مقایسه هوشمند یافته‌ها بین بررسی‌های متوالی (new/recurring/resolved).', symbols: ['RuleEngine', 'AuditAnalysisService', 'BUILTIN_SEO_RULES', 'sortFindingsByPriority'], note: 'وضعیت ignored و done را بین خزش‌ها حفظ می‌کند.' },
         { id: 'rule-tech', label: 'قوانین فنی و ایندکس (۱۰ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/technical-rules.ts', summary: 'خطاهای 5xx/TLS/4xx، زنجیره ریدایرکت، بلاک شدن Sitemap در robots و تداخل Canonical/noindex.', symbols: ['TECHNICAL_RULES', 'INDEXATION_RULES'], note: 'شامل TECH_* و INDEX_* و CANONICAL_CONFLICT_OR_MISSING.' },
         { id: 'rule-onpage', label: 'قوانین محتوا و فارسی (۸ قانون)', cluster: 'rules', weight: 1.05, path: 'packages/core/src/rules/content-and-onpage-rules.ts', summary: 'Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.', symbols: ['CONTENT_AND_ONPAGE_RULES', 'normalizePersianText'], note: 'نرمال‌سازی متن و URL فارسی در persian/normalize.ts.' },
@@ -178,8 +1052,8 @@
         { id: 'rule-wp', label: 'WordPress & WooCommerce (۱۲ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/wordpress-adapter.ts', summary: 'تحلیل ایستا و ایمن قالب‌ها و افزونه‌های وردپرس و ووکامرس (noindex ثابت، wp_head، title-tag، canonical، H1 حلقه محصول و لینک‌های سبد/فیلتر).', symbols: ['WordPressCodeAnalyzerAdapter', 'WP_HEADER_HARDCODED_NOINDEX', 'WOO_LOOP_MULTIPLE_H1', 'WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS'], note: 'فایل‌های آپلود، کش و هسته wp-admin/wp-includes را به‌صورت ایمن نادیده می‌گیرد.' },
         { id: 'rule-health', label: 'Health Score, Correlation & Reports', cluster: 'rules', weight: 1.3, path: 'packages/core/src/rules/health-and-report.ts', summary: 'امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.', symbols: ['computeAuditHealthScore', 'prioritizeFindingsWithTrafficCorrelation', 'formatSiteReportMarkdown', 'formatSiteReportCsv'], note: 'مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند.' },
 
-        // DB
-        { id: 'db-client', label: 'db/client.ts & migrate.ts', cluster: 'db', weight: 1.4, path: 'packages/core/src/db/client.ts', summary: 'مدیریت اتصال Postgres (`DATABASE_URL` یا `POSTGRES_URL` سوپابیس با SSL) + PGlite تنبل در dev/test.', symbols: ['createDatabaseConnection', 'buildPgPoolConfig', 'runMigrations', 'resolveDefaultMigrationsFolder'], note: 'در Production بدون دیتابیس خارجی خطا می‌دهد.' },
+        // DB (10)
+        { id: 'db-client', label: 'db/client.ts & migrate.ts', cluster: 'db', weight: 1.4, path: 'packages/core/src/db/client.ts', summary: 'مدیریت اتصال Postgres (DATABASE_URL یا POSTGRES_URL سوپابیس با SSL) + PGlite تنبل در dev/test.', symbols: ['createDatabaseConnection', 'buildPgPoolConfig', 'runMigrations', 'resolveDefaultMigrationsFolder'], note: 'در Production بدون دیتابیس خارجی خطا می‌دهد.' },
         { id: 'db-core-tbl', label: 'Auth & Tenant Tables (5)', cluster: 'db', weight: 1.2, path: 'packages/core/src/db/schema.ts', summary: 'users, workspaces, workspace_members, sessions, sites (مرکز ایزوله‌سازی چندمشتری).', symbols: ['users', 'workspaces', 'workspaceMembers', 'sessions', 'sites'], note: 'دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth.' },
         { id: 'db-audit-tbl', label: 'Crawl, Code & AI Tables (5)', cluster: 'db', weight: 1.3, path: 'packages/core/src/db/schema.ts', summary: 'audits, crawled_pages, findings, code_snapshots, ai_analyses.', symbols: ['audits', 'crawledPages', 'findings', 'codeSnapshots', 'aiAnalyses'], note: 'ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد.' },
         { id: 'db-gsc-tbl', label: 'GSC Tables (4)', cluster: 'db', weight: 1.15, path: 'packages/core/src/db/schema.ts', summary: 'gsc_connections, site_onboarding_invites, gsc_search_metrics, gsc_url_inspections.', symbols: ['gscConnections', 'siteOnboardingInvites', 'gscSearchMetrics', 'gscUrlInspections'], note: 'توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند.' },
@@ -190,7 +1064,7 @@
         { id: 'db-comp-tbl', label: 'competitor_benchmarks (1)', cluster: 'db', weight: 1.1, path: 'packages/core/src/db/schema.ts', summary: 'ذخیره اسنپ‌شات متریک‌های صفحه رقیب، JSON-LD و گزارش شکاف سئو.', symbols: ['competitorBenchmarks', 'CompetitorBenchmarkRow'], note: 'با migration 0010 اضافه شده است.' },
         { id: 'db-ops-tbl', label: 'Ops & Security Tables (3)', cluster: 'db', weight: 1.05, path: 'packages/core/src/db/schema.ts', summary: 'jobs, notifications, security_audit_logs + فایل‌های migration در packages/core/drizzle/0000..0010.', symbols: ['jobs', 'notifications', 'securityAuditLogs'], note: '۲۳ جدول کامل در PostgreSQL.' },
 
-        // INFRA
+        // INFRA (4)
         { id: 'infra-worker', label: 'apps/worker (runWorker)', cluster: 'infra', weight: 1.15, path: 'apps/worker/src/index.ts', summary: 'پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.', symbols: ['runWorker', 'createDefaultJobHandlers'], note: 'برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود.' },
         { id: 'infra-vercel', label: 'Vercel Production & Tracing', cluster: 'infra', weight: 1.4, path: 'apps/web/next.config.ts', summary: 'پروژه seo-engine روی Vercel (seo-engine-gamma.vercel.app) با Fluid Compute 300s و trace شدن drizzle/.', symbols: ['outputFileTracingIncludes', 'apps/web/vercel.json', '.vercelignore'], note: 'ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است.' },
         { id: 'infra-supa', label: 'Supabase Postgres (seo-engine-db)', cluster: 'infra', weight: 1.2, path: 'packages/core/drizzle/meta/_journal.json', summary: 'دیتابیس رایگان PostgreSQL متصل روی Vercel با ۲۳ جدول مایگریت‌شده (0000 تا 0010).', symbols: ['POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'store_GVFvEigfwFpYGETW'], note: 'پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند.' },
@@ -321,6 +1195,130 @@
         ['infra-docs', 'core-auth'],
       ];
 
+      const FLOW_PRESETS = [
+        { id: 'auth', label: 'احراز هویت و نشست', nodes: ['ui-auth', 'api-auth', 'api-http', 'core-auth', 'db-core-tbl', 'db-client'] },
+        { id: 'crawl', label: 'خزش + عمق کلیک + Schema', nodes: ['ui-site', 'api-audits', 'core-queue', 'core-crawl', 'core-ssrf', 'rule-engine', 'rule-tech', 'rule-onpage', 'rule-arch', 'db-audit-tbl'] },
+        { id: 'github', label: 'تحلیل کد + Draft PR', nodes: ['ui-gh', 'api-gh', 'core-gh', 'core-zip', 'rule-ast', 'rule-wp', 'core-fix', 'ui-fix', 'api-fix', 'db-fix-tbl', 'db-gh-tbl'] },
+        { id: 'wp', label: 'ادغام زنده WordPress', nodes: ['ui-wp', 'api-wp', 'core-wp', 'core-ssrf', 'db-wp-tbl', 'db-ops-tbl', 'db-client'] },
+        { id: 'gsc-ai', label: 'GSC + گارد ۷لایه AI', nodes: ['ui-gsc', 'api-gsc', 'core-gsc', 'rule-gsc', 'ui-ai', 'api-ai', 'core-ai', 'rule-health', 'db-gsc-tbl', 'db-audit-tbl'] },
+        { id: 'comp-cwv', label: 'بنچمارک رقبا و CWV', nodes: ['ui-comp', 'api-comp', 'core-comp', 'ui-cwv', 'api-sites', 'core-cwv', 'rule-cwv', 'core-ssrf', 'db-comp-tbl', 'db-cwv-tbl'] },
+      ];
+
+      // Exact 61 rules verified against KNOWLEDGE_GRAPH.md
+      const RULES_CATALOG = [
+        { id: 'TECH_5XX_ERRORS', cat: 'Technical', nodeId: 'rule-tech' },
+        { id: 'TECH_CONNECTION_OR_TLS_ERRORS', cat: 'Technical', nodeId: 'rule-tech' },
+        { id: 'TECH_BROKEN_INTERNAL_LINKS', cat: 'Technical', nodeId: 'rule-tech' },
+        { id: 'TECH_REDIRECT_LOOP_OR_LONG_CHAIN', cat: 'Technical', nodeId: 'rule-tech' },
+        { id: 'TECH_INTERNAL_REDIRECT_LINKS', cat: 'Technical', nodeId: 'rule-tech' },
+        { id: 'INDEX_SITEMAP_URL_BLOCKED_BY_ROBOTS', cat: 'Indexation', nodeId: 'rule-tech' },
+        { id: 'INDEX_SITEMAP_NON_200_OR_NOINDEX', cat: 'Indexation', nodeId: 'rule-tech' },
+        { id: 'INDEX_MISSING_OR_MALFORMED_SITEMAP_OR_ROBOTS', cat: 'Indexation', nodeId: 'rule-tech' },
+        { id: 'INDEX_NOINDEX_ON_PAGES', cat: 'Indexation', nodeId: 'rule-tech' },
+        { id: 'CANONICAL_CONFLICT_OR_MISSING', cat: 'Indexation', nodeId: 'rule-tech' },
+        { id: 'META_MISSING_OR_DUPLICATE_TITLE', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'META_MISSING_OR_DUPLICATE_DESCRIPTION', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'HEADING_MISSING_OR_MULTIPLE_H1', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'CONTENT_DUPLICATE_PERSIAN', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'CONTENT_THIN_HTML', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'MEDIA_IMAGES_MISSING_ALT', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'STRUCTURED_DATA_AND_HREFLANG_ISSUES', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'ORPHAN_SITEMAP_PAGES', cat: 'On-Page', nodeId: 'rule-onpage' },
+        { id: 'ARCH_DEEP_CLICK_DEPTH', cat: 'Architecture', nodeId: 'rule-arch' },
+        { id: 'ARCH_LOW_INTERNAL_INLINKS_BOTTLENECK', cat: 'Architecture', nodeId: 'rule-arch' },
+        { id: 'ARCH_PARAMETERIZED_CRAWL_BUDGET_WASTE', cat: 'Architecture', nodeId: 'rule-arch' },
+        { id: 'ARCH_NON_CANONICAL_INTERNAL_LINKS', cat: 'Architecture', nodeId: 'rule-arch' },
+        { id: 'SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES', cat: 'Schema', nodeId: 'rule-arch' },
+        { id: 'SCHEMA_MISSING_HOMEPAGE_ENTITY', cat: 'Schema', nodeId: 'rule-arch' },
+        { id: 'GSC_HIGH_IMPRESSION_LOW_CTR', cat: 'GSC', nodeId: 'rule-gsc' },
+        { id: 'GSC_STRIKING_DISTANCE_OPPORTUNITY', cat: 'GSC', nodeId: 'rule-gsc' },
+        { id: 'GSC_INDEXABILITY_MISMATCH', cat: 'GSC', nodeId: 'rule-gsc' },
+        { id: 'GSC_CANONICAL_DIVERGENCE', cat: 'GSC', nodeId: 'rule-gsc' },
+        { id: 'GSC_KEYWORD_CANNIBALIZATION', cat: 'GSC', nodeId: 'rule-gsc' },
+        { id: 'CWV_POOR_LCP', cat: 'CWV', nodeId: 'rule-cwv' },
+        { id: 'CWV_HIGH_CLS', cat: 'CWV', nodeId: 'rule-cwv' },
+        { id: 'CWV_SLOW_INP_OR_TBT', cat: 'CWV', nodeId: 'rule-cwv' },
+        { id: 'CWV_SLOW_TTFB', cat: 'CWV', nodeId: 'rule-cwv' },
+        { id: 'CWV_RENDERED_SEO_DIVERGENCE', cat: 'CWV', nodeId: 'rule-cwv' },
+        { id: 'NEXTJS_USE_CLIENT_PAGE_NO_METADATA', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_DYNAMIC_ROUTE_STATIC_METADATA', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_PAGE_MISSING_METADATA', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_PAGE_NOINDEX_IN_CODE', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_LAYOUT_SHARED_NOINDEX', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_LAYOUT_HARDCODED_CANONICAL', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_ROOT_LAYOUT_MISSING_HTML_LANG', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_DOCUMENT_MISSING_HTML_LANG', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_PAGES_HEAD_NOINDEX', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_CODE_ROBOTS_DISALLOW_ALL', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_CODE_MISSING_ROBOTS', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_CODE_MISSING_SITEMAP', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_CONFIG_X_ROBOTS_NOINDEX', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_CONFIG_TEMPORARY_REDIRECT', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'NEXTJS_MISSING_CUSTOM_NOT_FOUND', cat: 'Next.js AST', nodeId: 'rule-ast' },
+        { id: 'WP_HEADER_HARDCODED_NOINDEX', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_ROBOTS_DISALLOW_ALL', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_HARDCODED_CANONICAL_IN_TEMPLATE', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_MISSING_WP_HEAD_OR_FOOTER', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_THEME_MISSING_TITLE_TAG_SUPPORT', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_THEME_MISSING_HTML_LANG', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_HEADER_LOGO_USES_H1', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_HTACCESS_TEMPORARY_REDIRECT', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WP_CONFIG_LOCALHOST_URL', cat: 'WordPress', nodeId: 'rule-wp' },
+        { id: 'WOO_LOOP_MULTIPLE_H1', cat: 'WooCommerce', nodeId: 'rule-wp' },
+        { id: 'WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS', cat: 'WooCommerce', nodeId: 'rule-wp' },
+        { id: 'WOO_REMOVED_STRUCTURED_DATA_HOOK', cat: 'WooCommerce', nodeId: 'rule-wp' },
+      ];
+
+      // Exact 23 PostgreSQL tables + 11 migrations
+      const DB_TABLES_CATALOG = [
+        { name: 'users', nodeId: 'db-core-tbl', desc: 'حساب‌های کاربری و هش رمز عبور scrypt' },
+        { name: 'workspaces', nodeId: 'db-core-tbl', desc: 'فضاهای کاری ایزوله + سهمیه maxSites / maxPagesPerCrawl / maxAiCallsPerMonth' },
+        { name: 'workspace_members', nodeId: 'db-core-tbl', desc: 'عضویت و نقش‌های owner / admin / member / viewer' },
+        { name: 'sessions', nodeId: 'db-core-tbl', desc: 'نشست‌های سرور و workspace فعال هر نشست' },
+        { name: 'sites', nodeId: 'db-core-tbl', desc: 'سایت‌های ثبت‌شده، توکن تایید دامنه و تنظیمات زمان‌بندی' },
+        { name: 'audits', nodeId: 'db-audit-tbl', desc: 'اجراهای خزش و تحلیل کد به همراه Health Score' },
+        { name: 'crawled_pages', nodeId: 'db-audit-tbl', desc: 'صفحات خزش‌شده، عمق کلیک BFS و structured_data_issues' },
+        { name: 'findings', nodeId: 'db-audit-tbl', desc: 'یافته‌های سئو، وضعیت open/ignored/done و مقایسه diff' },
+        { name: 'code_snapshots', nodeId: 'db-audit-tbl', desc: 'اسنپ‌شات تحلیل ایستا از ZIP یا مخزن GitHub' },
+        { name: 'ai_analyses', nodeId: 'db-audit-tbl', desc: 'خروجی کش‌شده و راستی‌آزمایی‌شده دستیار هوشمند (inputHash)' },
+        { name: 'gsc_connections', nodeId: 'db-gsc-tbl', desc: 'اتصال OAuth سرچ کنسول با رمزگذاری AES-256-GCM' },
+        { name: 'site_onboarding_invites', nodeId: 'db-gsc-tbl', desc: 'توکن‌های دعوت ۷۲ ساعته /connect/[token]' },
+        { name: 'gsc_search_metrics', nodeId: 'db-gsc-tbl', desc: 'داده‌های Search Analytics (کلیک، ایمپرشن، CTR، جایگاه)' },
+        { name: 'gsc_url_inspections', nodeId: 'db-gsc-tbl', desc: 'وضعیت ایندکس و کنونیکال از URL Inspection API' },
+        { name: 'github_connections', nodeId: 'db-gh-tbl', desc: 'اتصال فقط‌خواندنی GitHub App و مخزن/شاخه انتخابی' },
+        { name: 'page_speed_metrics', nodeId: 'db-cwv-tbl', desc: 'متریک‌های CrUX/Lighthouse موبایل و دسکتاپ (LCP/CLS/INP/TTFB)' },
+        { name: 'code_fix_proposals', nodeId: 'db-fix-tbl', desc: 'پیشنهادهای اصلاح AST، Unified Diff، تایید انسانی و لینک Draft PR' },
+        { name: 'wp_cms_connections', nodeId: 'db-wp-tbl', desc: 'اتصال REST وردپرس و Application Password رمزگذاری‌شده' },
+        { name: 'wp_cms_change_proposals', nodeId: 'db-wp-tbl', desc: 'پیشنهاد تغییرات متا/سئو روی برگه‌ها و محصولات با چک هم‌زمانی' },
+        { name: 'competitor_benchmarks', nodeId: 'db-comp-tbl', desc: 'اسنپ‌شات متریک رقیب، Schema.org و گزارش شکاف رقابتی' },
+        { name: 'jobs', nodeId: 'db-ops-tbl', desc: 'صف کارها با FOR UPDATE SKIP LOCKED و dedupKey' },
+        { name: 'notifications', nodeId: 'db-ops-tbl', desc: 'اعلان‌های درون‌برنامه‌ای اتمام خزش و خطاها' },
+        { name: 'security_audit_logs', nodeId: 'db-ops-tbl', desc: 'ثبت رویدادهای امنیتی با سانسور خودکار داده‌های حساس' },
+      ];
+
+      const MIGRATIONS_LIST = [
+        '0000_silly_felicia_hardy.sql',
+        '0001_easy_killraven.sql',
+        '0002_old_the_stranger.sql',
+        '0003_white_next_avengers.sql',
+        '0004_nostalgic_ink.sql',
+        '0005_slow_sugar_man.sql',
+        '0006_stiff_scrambler.sql',
+        '0007_fresh_scorpion.sql',
+        '0008_stiff_unus.sql',
+        '0009_daily_scourge.sql',
+        '0010_absurd_johnny_blaze.sql',
+      ];
+
+      const INVARIANTS = [
+        { title: 'ایزوله‌سازی چندمشتری (Tenant Isolation)', body: 'تمام کوئری‌ها و سرویس‌ها TenantScope (workspaceId, userId, role) می‌گیرند و نقش viewer از هرگونه تغییر مسدود است.' },
+        { title: 'محافظ Production DB & Tracing', body: 'در NODE_ENV=production نبود DATABASE_URL/POSTGRES_URL خطای صریح می‌دهد و next.config.ts فایل‌های drizzle را در خروجی Trace می‌کند.' },
+        { title: 'مقابله با SSRF و نشت توکن', body: 'تمام درخواست‌های خروجی از safeFetch (مسدودسازی IP خصوصی + چک ریدایرکت) عبور می‌کنند و توکن‌ها با AES-256-GCM رمزگذاری می‌شوند.' },
+        { title: 'گارد ۷ لایه هوش مصنوعی', body: 'فقط مدل‌های مجاز Gemini 4 و ۴ مد وظیفه مجاز اجرا می‌شوند؛ داده سایت قرنطینه شده و خروجی JSON با URL و RuleId واقعی راستی‌آزمایی می‌شود.' },
+        { title: 'اجرای دوگانه Worker + Vercel after()', body: 'در Vercel از after() + claimById تا سقف 220s و در سرور اختصاصی از apps/worker با SKIP LOCKED استفاده می‌شود.' },
+        { title: 'کنترل انسانی اصلاح کد و Draft PR', body: 'پیشنهادهای AST با TypeScript بررسی نحوی می‌شوند، فایل‌های "use client" دستکاری نمی‌شوند و Draft PR فقط پس از تایید دستی ساخته می‌شود.' },
+      ];
+
       // Build adjacency maps
       const nodeById = new Map();
       const outgoing = new Map();
@@ -337,628 +1335,1321 @@
         }
       }
 
-      // Initialize positions smoothly arranged by cluster ring so layout opens readable immediately
-      const CLUSTER_ANGLES = {
-        ui: 0,
-        api: Math.PI / 3,
-        core: (2 * Math.PI) / 3,
-        rules: Math.PI,
-        db: (4 * Math.PI) / 3,
-        infra: (5 * Math.PI) / 3,
+      // Structured Pipeline coordinates (domain-aligned rows so arrows flow cleanly L->R)
+      const PIPELINE_ORDER = {
+        ui: ['ui-auth', 'ui-dash', 'ui-notif', 'ui-site', 'ui-health', 'ui-findings', 'ui-ai', 'ui-cwv', 'ui-gsc', 'ui-invite', 'ui-gh', 'ui-fix', 'ui-wp', 'ui-comp'],
+        api: ['api-auth', 'api-http', 'api-health', 'api-sites', 'api-audits', 'api-ai', 'api-gsc', 'api-gh', 'api-zip', 'api-fix', 'api-wp', 'api-comp'],
+        core: ['core-auth', 'core-verify', 'core-queue', 'core-crawl', 'core-ssrf', 'core-ai', 'core-cwv', 'core-gsc', 'core-gh', 'core-zip', 'core-fix', 'core-wp', 'core-comp'],
+        rules: ['rule-engine', 'rule-tech', 'rule-onpage', 'rule-arch', 'rule-health', 'rule-cwv', 'rule-gsc', 'rule-ast', 'rule-wp'],
+        db: ['db-core-tbl', 'db-ops-tbl', 'db-audit-tbl', 'db-cwv-tbl', 'db-gsc-tbl', 'db-gh-tbl', 'db-fix-tbl', 'db-wp-tbl', 'db-comp-tbl', 'db-client'],
+        infra: ['infra-docs', 'infra-worker', 'infra-vercel', 'infra-supa'],
       };
-      const clusterCounters = {};
+
+      const LANE_X = {
+        ui: -1020,
+        api: -610,
+        core: -200,
+        rules: 210,
+        db: 620,
+        infra: 1010,
+      };
+
+      function computePipelineTargets() {
+        const targets = new Map();
+        const rowPitch = 78;
+        for (const [cluster, ids] of Object.entries(PIPELINE_ORDER)) {
+          const totalH = (ids.length - 1) * rowPitch;
+          ids.forEach((id, idx) => {
+            // Slight stagger for db-client and rule-engine so converging edges stay crystal-clear
+            let x = LANE_X[cluster];
+            if (id === 'db-client') x += 48;
+            if (id === 'rule-engine') x -= 32;
+            const y = -totalH / 2 + idx * rowPitch;
+            targets.set(id, { x, y });
+          });
+        }
+        return targets;
+      }
+
+      function computeOrbitTargets() {
+        const targets = new Map();
+        const clusterAngles = {
+          ui: -Math.PI * 0.82,
+          api: -Math.PI * 0.42,
+          core: 0,
+          rules: Math.PI * 0.42,
+          db: Math.PI * 0.82,
+          infra: Math.PI,
+        };
+        const grouped = new Map();
+        for (const n of NODES) {
+          if (!grouped.has(n.cluster)) grouped.set(n.cluster, []);
+          grouped.get(n.cluster).push(n);
+        }
+        for (const [cluster, list] of grouped.entries()) {
+          if (cluster === 'core') {
+            // Central hub ring
+            list.forEach((n, i) => {
+              const a = (i / list.length) * Math.PI * 2 - Math.PI / 2;
+              const r = i % 2 === 0 ? 150 : 255;
+              targets.set(n.id, { x: Math.cos(a) * r, y: Math.sin(a) * r });
+            });
+          } else {
+            const baseAngle = clusterAngles[cluster] || 0;
+            const cx = Math.cos(baseAngle) * 580;
+            const cy = Math.sin(baseAngle) * 440;
+            list.forEach((n, i) => {
+              const cols = list.length > 8 ? 2 : 1;
+              const row = Math.floor(i / cols);
+              const col = i % cols;
+              const totalRows = Math.ceil(list.length / cols);
+              const x = cx + (col - (cols - 1) / 2) * 230;
+              const y = cy + (row - (totalRows - 1) / 2) * 72;
+              targets.set(n.id, { x, y });
+            });
+          }
+        }
+        return targets;
+      }
+
+      const pipelineTargets = computePipelineTargets();
+      const orbitTargets = computeOrbitTargets();
+
+      // Initialize node spatial state directly in Pipeline layout
       for (const n of NODES) {
-        clusterCounters[n.cluster] = (clusterCounters[n.cluster] || 0) + 1;
-        const idx = clusterCounters[n.cluster];
-        const baseAngle = CLUSTER_ANGLES[n.cluster] || 0;
-        const spread = (idx - 3.5) * 0.16;
-        const radius = 190 + (idx % 3) * 70;
-        n.x = Math.cos(baseAngle + spread) * radius;
-        n.y = Math.sin(baseAngle + spread) * radius;
+        const p = pipelineTargets.get(n.id) || { x: 0, y: 0 };
+        n.x = p.x;
+        n.y = p.y;
+        n.tx = p.x;
+        n.ty = p.y;
         n.vx = 0;
         n.vy = 0;
+        n.inDeg = incoming.get(n.id).length;
+        n.outDeg = outgoing.get(n.id).length;
+        n.cardW = 206;
+        n.cardH = 54;
       }
 
-      // Synaptic pulses traveling along neural edges
-      const PULSES = EDGES.map(([s, t], i) => ({
-        s,
-        t,
-        progress: (i * 0.23) % 1,
-        speed: 0.0028 + (i % 5) * 0.0007,
-      }));
+      // App State
+      const state = {
+        theme: localStorage.getItem('seo_kg_theme') || 'dark',
+        layout: 'pipeline', // 'pipeline' | 'orbit' | 'force'
+        activeCluster: 'all',
+        activeFlow: null, // flow preset id
+        selectedId: null,
+        hoveredId: null,
+        impactDepth: 'full', // '1hop' | 'full'
+        motionOn: true,
+        drawerTab: 'inspector', // 'inspector' | 'rules' | 'db'
+        drawerOpen: true,
+        rulesFilter: '',
+        dbFilter: '',
+        cmdOpen: false,
+        cmdSelectedIdx: 0,
+      };
 
-      // State
-      let activeCluster = 'all';
-      let searchQuery = '';
-      let selectedId = 'core-crawl';
-      let hoveredId = null;
-      let physicsEnabled = true;
-      let pulsesEnabled = true;
-      let cam = { x: 0, y: 0, zoom: 0.85 };
-      let dragState = null; // { type: 'node'|'pan', node?, startX, startY, camX, camY, moved }
+      // Camera with smooth interpolation
+      const cam = {
+        x: 0, y: 0, zoom: 0.56,
+        tx: 0, ty: 0, tzoom: 0.56,
+      };
 
-      const canvas = document.getElementById('neuralCanvas');
+      // Pulse particles along active/all edges
+      const pulses = [];
+      for (let i = 0; i < 42; i++) {
+        pulses.push({
+          edgeIdx: i % EDGES.length,
+          t: (i * 0.23) % 1,
+          speed: 0.22 + (i % 5) * 0.045,
+        });
+      }
+
+      // DOM Refs
+      const canvas = document.getElementById('graphCanvas');
       const ctx = canvas.getContext('2d');
+      const minimapCanvas = document.getElementById('minimapCanvas');
+      const mctx = minimapCanvas.getContext('2d');
       const clusterBar = document.getElementById('clusterBar');
-      const statsBadge = document.getElementById('statsBadge');
-      const searchInput = document.getElementById('searchInput');
-      const inspectorBody = document.getElementById('inspectorBody');
-      const clearSelectionBtn = document.getElementById('clearSelectionBtn');
-      const togglePhysicsBtn = document.getElementById('togglePhysicsBtn');
-      const togglePulsesBtn = document.getElementById('togglePulsesBtn');
-      const toggleControlsBtn = document.getElementById('toggleControlsBtn');
-      const toolbarActions = document.getElementById('toolbarActions');
+      const flowBar = document.getElementById('flowBar');
+      const drawer = document.getElementById('drawer');
+      const drawerBody = document.getElementById('drawerBody');
+      const zoomReadout = document.getElementById('zoomReadout');
+      const cmdBackdrop = document.getElementById('cmdBackdrop');
+      const cmdInput = document.getElementById('cmdInput');
+      const cmdResults = document.getElementById('cmdResults');
+      const toastEl = document.getElementById('toast');
 
-      let palette = {};
-      function refreshPalette() {
-        const cs = getComputedStyle(document.documentElement);
-        const readVar = (name, def) => cs.getPropertyValue(name).trim() || def;
-        const isLight = document.documentElement.classList.contains('light');
-        palette = {
-          bg: readVar('--background', isLight ? '#f8fafc' : '#070b14'),
-          card: readVar('--card', isLight ? '#ffffff' : '#0f1626'),
-          border: readVar('--border', isLight ? '#cbd5e1' : '#1f2b45'),
-          fg: readVar('--foreground', isLight ? '#0f172a' : '#e6edf7'),
-          muted: readVar('--muted-foreground', isLight ? '#475569' : '#94a3b8'),
-          primary: readVar('--primary', '#0d9488'),
-          clusters: {
-            all: readVar('--primary', '#0d9488'),
-            ui: readVar('--chart-2', '#3b82f6'),
-            api: readVar('--chart-1', '#14b8a6'),
-            core: readVar('--chart-3', '#8b5cf6'),
-            rules: readVar('--chart-4', '#f59e0b'),
-            db: readVar('--chart-5', '#ec4899'),
-            infra: readVar('--chart-6', '#10b981'),
-          },
-          isLight,
-        };
-      }
-      refreshPalette();
-      window.addEventListener('themechange', () => {
-        refreshPalette();
-        renderClusterButtons();
-        draw();
-      });
+      document.getElementById('statsNodes').textContent = `${NODES.length} گره`;
+      document.getElementById('statsEdges').textContent = `${EDGES.length} اتصال`;
 
-      function nodeMatchesFilter(n) {
-        const clusterOk = activeCluster === 'all' || n.cluster === activeCluster;
-        if (!searchQuery) return clusterOk;
-        const q = searchQuery.toLowerCase();
-        const text = `${n.label} ${n.path} ${n.summary} ${n.symbols.join(' ')} ${n.note}`.toLowerCase();
-        return clusterOk && text.includes(q);
+      // Helpers
+      function isRtlText(str) {
+        return /[\u0600-\u06FF]/.test(str);
       }
 
-      function renderClusterButtons() {
+      function getClusterMeta(clusterId) {
+        return CLUSTERS.find((c) => c.id === clusterId) || CLUSTERS[0];
+      }
+
+      function getClusterColor(clusterId) {
+        const meta = getClusterMeta(clusterId);
+        return state.theme === 'light' ? meta.colorLight : meta.colorDark;
+      }
+
+      function getThemeColor(varName) {
+        return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(`کپی شد: ${label || text}`)).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(`کپی شد: ${label || text}`); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // Compute Upstream & Downstream sets (1-hop or Full BFS)
+      function computeImpactSets(rootId) {
+        const upstream = new Set();
+        const downstream = new Set();
+        if (!rootId || !nodeById.has(rootId)) return { upstream, downstream };
+
+        if (state.impactDepth === '1hop') {
+          for (const p of incoming.get(rootId)) upstream.add(p);
+          for (const c of outgoing.get(rootId)) downstream.add(c);
+          return { upstream, downstream };
+        }
+
+        // Full BFS Upstream
+        const upQueue = [...incoming.get(rootId)];
+        while (upQueue.length) {
+          const cur = upQueue.shift();
+          if (cur === rootId || upstream.has(cur)) continue;
+          upstream.add(cur);
+          for (const p of incoming.get(cur)) {
+            if (!upstream.has(p) && p !== rootId) upQueue.push(p);
+          }
+        }
+
+        // Full BFS Downstream
+        const downQueue = [...outgoing.get(rootId)];
+        while (downQueue.length) {
+          const cur = downQueue.shift();
+          if (cur === rootId || downstream.has(cur)) continue;
+          downstream.add(cur);
+          for (const c of outgoing.get(cur)) {
+            if (!downstream.has(c) && c !== rootId) downQueue.push(c);
+          }
+        }
+
+        return { upstream, downstream };
+      }
+
+      function getActiveFlowSet() {
+        if (!state.activeFlow) return null;
+        const f = FLOW_PRESETS.find((x) => x.id === state.activeFlow);
+        return f ? new Set(f.nodes) : null;
+      }
+
+      function isNodeVisible(n) {
+        if (state.activeCluster !== 'all' && n.cluster !== state.activeCluster) return false;
+        return true;
+      }
+
+      // Theme Apply
+      function applyTheme(theme) {
+        state.theme = theme;
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('seo_kg_theme', theme);
+        document.getElementById('themeToggleBtn').textContent = theme === 'dark' ? 'تم: تاریک' : 'تم: روشن';
+        renderClusterBar();
+      }
+
+      // Render Filter Bars
+      function renderClusterBar() {
         clusterBar.innerHTML = '';
         for (const c of CLUSTERS) {
+          const count = c.id === 'all' ? NODES.length : NODES.filter((n) => n.cluster === c.id).length;
           const btn = document.createElement('button');
           btn.type = 'button';
-          const isActive = activeCluster === c.id;
-          btn.className = `px-2.5 py-1 rounded-full border text-xs flex items-center gap-1.5 transition shrink-0 ${
-            isActive
-              ? 'border-[var(--primary)] bg-[var(--primary)]/15 font-semibold text-[var(--foreground)]'
-              : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-          }`;
-          const dot = document.createElement('span');
-          dot.className = 'inline-block w-2 h-2 rounded-full';
-          dot.style.backgroundColor = palette.clusters[c.id] || palette.primary;
-          const lbl = document.createElement('span');
-          lbl.textContent = c.label;
-          btn.appendChild(dot);
-          btn.appendChild(lbl);
+          btn.className = 'filter-pill' + (state.activeCluster === c.id ? ' active' : '');
+          const color = getClusterColor(c.id);
+          btn.innerHTML = `<span class="dot-swatch" style="background:${color}"></span><span>${c.label}</span><span class="mono tabular" style="opacity:0.65">(${count})</span>`;
           btn.addEventListener('click', () => {
-            activeCluster = c.id;
-            renderClusterButtons();
-            updateStats();
+            state.activeCluster = c.id;
+            state.activeFlow = null;
+            renderClusterBar();
+            renderFlowBar();
+            fitToVisible();
           });
           clusterBar.appendChild(btn);
         }
       }
 
-      function updateStats() {
-        const visible = NODES.filter(nodeMatchesFilter).length;
-        statsBadge.textContent = `${visible}/${NODES.length} گره · ${EDGES.length} سیناپس`;
+      function renderFlowBar() {
+        const label = flowBar.querySelector('.strip-label');
+        flowBar.innerHTML = '';
+        flowBar.appendChild(label);
+        for (const f of FLOW_PRESETS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'flow-pill' + (state.activeFlow === f.id ? ' active' : '');
+          btn.textContent = f.label;
+          btn.addEventListener('click', () => {
+            state.activeFlow = state.activeFlow === f.id ? null : f.id;
+            state.activeCluster = 'all';
+            state.selectedId = null;
+            renderClusterBar();
+            renderFlowBar();
+            if (state.activeFlow) {
+              fitToSet(new Set(f.nodes));
+            } else {
+              fitToVisible();
+            }
+            renderDrawer();
+          });
+          flowBar.appendChild(btn);
+        }
       }
 
-      function focusNode(id) {
-        const n = nodeById.get(id);
-        if (!n) return;
-        selectedId = id;
-        cam.x = -n.x;
-        cam.y = -n.y;
-        renderInspector();
+      // Fit Camera to Nodes
+      function fitToNodes(list) {
+        if (!list.length) return;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const n of list) {
+          const hw = n.cardW / 2 + 24;
+          const hh = n.cardH / 2 + 28;
+          minX = Math.min(minX, n.tx - hw);
+          maxX = Math.max(maxX, n.tx + hw);
+          minY = Math.min(minY, n.ty - hh);
+          maxY = Math.max(maxY, n.ty + hh);
+        }
+        const rect = canvas.getBoundingClientRect();
+        const spanX = Math.max(200, maxX - minX);
+        const spanY = Math.max(200, maxY - minY);
+        const zoom = Math.min(1.15, Math.max(0.28, Math.min((rect.width - 70) / spanX, (rect.height - 90) / spanY)));
+        cam.tx = (minX + maxX) / 2;
+        cam.ty = (minY + maxY) / 2;
+        cam.tzoom = zoom;
       }
 
-      function renderInspector() {
-        const n = selectedId ? nodeById.get(selectedId) : null;
-        if (!n) {
-          clearSelectionBtn.classList.add('hidden');
-          inspectorBody.innerHTML = `
-            <div class="space-y-3">
-              <p class="text-[var(--muted-foreground)] leading-relaxed">
-                روی هر گره در فضای عصبی کلیک کنید تا مسیر فایل، نمادهای کلیدی، قوانین و اتصالات ورودی/خروجی آن را ببینید.
+      function fitToVisible() {
+        const list = NODES.filter(isNodeVisible);
+        fitToNodes(list);
+      }
+
+      function fitToSet(idSet) {
+        const list = NODES.filter((n) => idSet.has(n.id));
+        if (list.length) fitToNodes(list);
+      }
+
+      function selectNode(id, fly = true) {
+        state.selectedId = id;
+        state.activeFlow = null;
+        renderFlowBar();
+        if (id && !state.drawerOpen) {
+          toggleDrawer(true);
+        }
+        state.drawerTab = 'inspector';
+        updateDrawerTabButtons();
+        renderDrawer();
+        if (fly && id && nodeById.has(id)) {
+          const n = nodeById.get(id);
+          cam.tx = n.x;
+          cam.ty = n.y;
+          cam.tzoom = Math.max(cam.tzoom, 0.88);
+        }
+      }
+
+      function switchLayout(nextLayout) {
+        state.layout = nextLayout;
+        document.querySelectorAll('.seg-btn[data-layout]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.layout === nextLayout);
+        });
+        if (nextLayout === 'pipeline') {
+          for (const n of NODES) {
+            const p = pipelineTargets.get(n.id);
+            if (p) { n.tx = p.x; n.ty = p.y; }
+          }
+          fitToVisible();
+        } else if (nextLayout === 'orbit') {
+          for (const n of NODES) {
+            const p = orbitTargets.get(n.id);
+            if (p) { n.tx = p.x; n.ty = p.y; }
+          }
+          fitToVisible();
+        } else if (nextLayout === 'force') {
+          // Seed velocities gently from current positions
+          fitToVisible();
+        }
+      }
+
+      // Drawer Rendering
+      function updateDrawerTabButtons() {
+        document.querySelectorAll('.drawer-tab').forEach((t) => {
+          t.classList.toggle('active', t.dataset.tab === state.drawerTab);
+        });
+      }
+
+      function renderDrawer() {
+        if (state.drawerTab === 'rules') {
+          renderRulesTab();
+          return;
+        }
+        if (state.drawerTab === 'db') {
+          renderDbTab();
+          return;
+        }
+        renderInspectorTab();
+      }
+
+      function renderInspectorTab() {
+        if (!state.selectedId || !nodeById.has(state.selectedId)) {
+          const flowObj = state.activeFlow ? FLOW_PRESETS.find((f) => f.id === state.activeFlow) : null;
+          drawerBody.innerHTML = `
+            <div class="card">
+              <div class="section-heading"><span>راهنمای استفاده سریع</span><span class="mono" style="color:var(--accent-primary)">v2.0</span></div>
+              <p class="hero-summary">
+                روی هر گره کلیک کنید تا <strong>شعاع تاثیر (Blast Radius)</strong>، مسیر دقیق فایل، نمادهای خروجی و وابستگی‌های بالادست و پایین‌دست آن را ببینید.
               </p>
-              <div class="grid grid-cols-2 gap-2">
-                <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-                  <div class="text-[var(--muted-foreground)]">کل گره‌ها</div>
-                  <div class="text-base font-semibold mt-0.5 tabular-nums">${NODES.length}</div>
+              ${flowObj ? `
+                <div style="margin-top:8px;padding:7px 9px;border-radius:7px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);font-size:11.5px;">
+                  <strong>جریان فعال:</strong> ${flowObj.label} (${flowObj.nodes.length} گره)
                 </div>
-                <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
-                  <div class="text-[var(--muted-foreground)]">اتصالات عصبی</div>
-                  <div class="text-base font-semibold mt-0.5 tabular-nums">${EDGES.length}</div>
-                </div>
-              </div>
-              <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1">
-                <div class="font-semibold">مسیرهای شروع سریع:</div>
-                <div class="flex flex-wrap gap-1.5 pt-1">
-                  ${['core-crawl', 'core-gsc', 'core-ai', 'rule-ast', 'db-client', 'infra-vercel']
-                    .map((id) => `<button data-jump="${id}" class="px-2 py-1 rounded border border-[var(--border)] hover:border-[var(--primary)] text-xs">${nodeById.get(id).label}</button>`)
-                    .join('')}
-                </div>
+              ` : ''}
+            </div>
+
+            <div class="card">
+              <div class="section-heading"><span>میانبرهای صفحه‌کلید</span></div>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:11.5px;color:var(--text-secondary);">
+                <span>جستجوی سریع گره، قانون و جدول</span><span class="kbd">Ctrl + K</span>
+                <span>چیدمان معماری لایه‌ای</span><span class="kbd">1</span>
+                <span>چیدمان مدار خوشه‌ای</span><span class="kbd">2</span>
+                <span>چیدمان فیزیک زنده</span><span class="kbd">3</span>
+                <span>نمای کامل روی تمام گره‌ها</span><span class="kbd">F</span>
+                <span>پاک کردن انتخاب</span><span class="kbd">Esc</span>
               </div>
             </div>
+
+            <div class="section-heading" style="margin-top:4px;"><span>اصول ثابت امنیتی و معماری (${INVARIANTS.length})</span></div>
+            ${INVARIANTS.map((inv) => `
+              <div class="invariant-box">
+                <strong style="color:var(--text-primary);display:block;margin-bottom:2px;">${inv.title}</strong>
+                ${inv.body}
+              </div>
+            `).join('')}
           `;
-          inspectorBody.querySelectorAll('[data-jump]').forEach((el) => {
-            el.addEventListener('click', () => focusNode(el.getAttribute('data-jump')));
-          });
           return;
         }
 
-        clearSelectionBtn.classList.remove('hidden');
-        const clusterObj = CLUSTERS.find((c) => c.id === n.cluster);
-        const outIds = outgoing.get(n.id) || [];
-        const inIds = incoming.get(n.id) || [];
+        const n = nodeById.get(state.selectedId);
+        const clusterMeta = getClusterMeta(n.cluster);
+        const color = getClusterColor(n.cluster);
+        const impact = computeImpactSets(n.id);
+        const directIn = incoming.get(n.id).map((id) => nodeById.get(id)).filter(Boolean);
+        const directOut = outgoing.get(n.id).map((id) => nodeById.get(id)).filter(Boolean);
+        const vscodeUri = `vscode://file/${REPO_ROOT}${n.path}`;
 
-        const renderBadges = (ids, dirLabel) => {
-          if (ids.length === 0) {
-            return `<div class="text-[var(--muted-foreground)]">موردی ثبت نشده</div>`;
-          }
-          return `<div class="flex flex-wrap gap-1.5">${ids
-            .map((cid) => {
-              const cn = nodeById.get(cid);
-              const cColor = palette.clusters[cn.cluster] || palette.primary;
-              return `<button type="button" data-jump="${cid}" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs flex items-center gap-1.5 transition">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background:${cColor}"></span>
-                <span>${cn.label}</span>
-              </button>`;
-            })
-            .join('')}</div>`;
-        };
-
-        inspectorBody.innerHTML = `
-          <div class="space-y-3">
-            <div>
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[var(--border)] text-xs mb-1.5">
-                <span class="w-2 h-2 rounded-full" style="background:${palette.clusters[n.cluster]}"></span>
-                <span>${clusterObj ? clusterObj.label : n.cluster}</span>
+        drawerBody.innerHTML = `
+          <div class="node-hero">
+            <div class="hero-top">
+              <span class="cluster-tag" style="color:${color};border-color:${color}44;">
+                <span class="dot-swatch" style="background:${color}"></span>
+                ${clusterMeta.label}
               </span>
-              <h2 class="text-sm font-semibold">${n.label}</h2>
-              <div class="mt-1.5 p-2 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono text-xs break-all select-all" dir="ltr">${n.path}</div>
+              <button id="clearNodeBtn" type="button" class="chip-btn">پاک کردن انتخاب</button>
             </div>
-
-            <p class="leading-relaxed text-[var(--foreground)]">${n.summary}</p>
-
-            <div class="p-2.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] leading-relaxed">
-              <strong class="text-[var(--foreground)]">نکته کلیدی:</strong> ${n.note}
-            </div>
-
-            <div>
-              <div class="font-semibold text-[var(--muted-foreground)] mb-1">نمادها و نقاط ورود:</div>
-              <div class="flex flex-wrap gap-1" dir="ltr">
-                ${n.symbols.map((s) => `<code class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs">${s}</code>`).join('')}
+            <h2 class="hero-title">${n.label}</h2>
+            <p class="hero-summary">${n.summary}</p>
+            <div class="path-bar">
+              <span class="path-text mono" title="${n.path}">${n.path}</span>
+              <div class="mini-actions">
+                <button id="copyPathBtn" type="button" class="chip-btn" title="کپی مسیر نسبی فایل">کپی مسیر</button>
+                <a href="${vscodeUri}" class="chip-btn" title="باز کردن در VS Code">VS Code</a>
               </div>
             </div>
-
-            <div>
-              <div class="font-semibold text-[var(--muted-foreground)] mb-1.5">فراخوانی‌کننده‌ها / ورودی‌ها (${inIds.length}):</div>
-              ${renderBadges(inIds, 'in')}
+            <div style="display:flex;gap:8px;font-size:11px;color:var(--text-muted);">
+              <span>شعاع تاثیر (${state.impactDepth === 'full' ? 'کل زنجیره' : '۱ هاپ'}):</span>
+              <span style="color:var(--accent-cyan);" class="tabular">${impact.upstream.size} بالادست</span>
+              <span>•</span>
+              <span style="color:var(--accent-primary);" class="tabular">${impact.downstream.size} پایین‌دست</span>
             </div>
+          </div>
 
-            <div>
-              <div class="font-semibold text-[var(--muted-foreground)] mb-1.5">وابستگی‌ها / خروجی‌ها (${outIds.length}):</div>
-              ${renderBadges(outIds, 'out')}
+          ${n.note ? `
+            <div class="invariant-box">
+              <strong style="color:var(--text-primary);">نکته کلیدی و قید اجرایی:</strong> ${n.note}
+            </div>
+          ` : ''}
+
+          <div class="card">
+            <div class="section-heading"><span>نمادها و مسیرهای کلیدی (کلیک برای کپی)</span><span class="mono">${n.symbols.length}</span></div>
+            <div class="symbol-grid">
+              ${n.symbols.map((s) => `<button type="button" class="symbol-pill mono" data-copy="${s}">${s}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-heading">
+              <span style="color:var(--accent-cyan);">فراخوانی‌کننده‌ها (Upstream)</span>
+              <span class="mono">${directIn.length}</span>
+            </div>
+            <div class="conn-list">
+              ${directIn.length ? directIn.map((p) => `
+                <button type="button" class="conn-item" data-jump="${p.id}">
+                  <span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.label}</span>
+                  <span class="dot-swatch" style="background:${getClusterColor(p.cluster)}"></span>
+                </button>
+              `).join('') : '<span style="color:var(--text-muted);font-size:11px;">ورودی مستقیم ندارد (نقطه شروع جریان)</span>'}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-heading">
+              <span style="color:var(--accent-primary);">وابستگی‌ها (Downstream)</span>
+              <span class="mono">${directOut.length}</span>
+            </div>
+            <div class="conn-list">
+              ${directOut.length ? directOut.map((c) => `
+                <button type="button" class="conn-item" data-jump="${c.id}">
+                  <span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.label}</span>
+                  <span class="dot-swatch" style="background:${getClusterColor(c.cluster)}"></span>
+                </button>
+              `).join('') : '<span style="color:var(--text-muted);font-size:11px;">خروجی مستقیم ندارد (لایه انتهایی)</span>'}
             </div>
           </div>
         `;
 
-        inspectorBody.querySelectorAll('[data-jump]').forEach((el) => {
-          el.addEventListener('click', () => focusNode(el.getAttribute('data-jump')));
+        document.getElementById('clearNodeBtn').addEventListener('click', () => selectNode(null, false));
+        document.getElementById('copyPathBtn').addEventListener('click', () => copyText(n.path, 'مسیر فایل'));
+        drawerBody.querySelectorAll('[data-copy]').forEach((el) => {
+          el.addEventListener('click', () => copyText(el.dataset.copy, el.dataset.copy));
+        });
+        drawerBody.querySelectorAll('[data-jump]').forEach((el) => {
+          el.addEventListener('click', () => selectNode(el.dataset.jump, true));
         });
       }
 
-      // Canvas resize handling
-      let width = 800;
-      let height = 600;
-      function resizeCanvas() {
-        const rect = canvas.parentElement.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        width = Math.max(300, rect.width);
-        height = Math.max(240, rect.height);
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      function renderRulesTab() {
+        const q = state.rulesFilter.trim().toLowerCase();
+        const filtered = RULES_CATALOG.filter((r) => !q || r.id.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q));
+        drawerBody.innerHTML = `
+          <input id="rulesSearchInput" class="drawer-search" type="search" placeholder="فیلتر ۶۱ قانون (مثلاً WP_, ARCH_, GSC_, NEXTJS_)..." value="${state.rulesFilter.replace(/"/g, '&quot;')}" />
+          <div class="section-heading" style="margin:2px 0;">
+            <span>نمایش ${filtered.length} از ${RULES_CATALOG.length} قانون</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${filtered.map((r) => `
+              <div class="catalog-item">
+                <div class="catalog-top">
+                  <span class="stat-pill">${r.cat}</span>
+                  <div class="mini-actions">
+                    <button type="button" class="chip-btn" data-copy-rule="${r.id}">کپی ID</button>
+                    <button type="button" class="chip-btn" data-jump-rule="${r.nodeId}">روی گراف</button>
+                  </div>
+                </div>
+                <span class="rule-id mono">${r.id}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        const inp = document.getElementById('rulesSearchInput');
+        inp.addEventListener('input', (e) => {
+          state.rulesFilter = e.target.value;
+          const pos = inp.selectionStart;
+          renderRulesTab();
+          const newInp = document.getElementById('rulesSearchInput');
+          newInp.focus();
+          newInp.setSelectionRange(pos, pos);
+        });
+        drawerBody.querySelectorAll('[data-copy-rule]').forEach((b) => {
+          b.addEventListener('click', () => copyText(b.dataset.copyRule, b.dataset.copyRule));
+        });
+        drawerBody.querySelectorAll('[data-jump-rule]').forEach((b) => {
+          b.addEventListener('click', () => selectNode(b.dataset.jumpRule, true));
+        });
       }
-      window.addEventListener('resize', resizeCanvas);
-      resizeCanvas();
 
-      function screenToWorld(sx, sy) {
+      function renderDbTab() {
+        const q = state.dbFilter.trim().toLowerCase();
+        const filtered = DB_TABLES_CATALOG.filter((t) => !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q));
+        drawerBody.innerHTML = `
+          <input id="dbSearchInput" class="drawer-search" type="search" placeholder="جستجوی جدول (مثلاً crawled_pages, wp_cms)..." value="${state.dbFilter.replace(/"/g, '&quot;')}" />
+          <div class="section-heading" style="margin:2px 0;">
+            <span>جداول PostgreSQL (${filtered.length} / ${DB_TABLES_CATALOG.length})</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${filtered.map((t) => `
+              <div class="catalog-item">
+                <div class="catalog-top">
+                  <span class="table-name mono">${t.name}</span>
+                  <div class="mini-actions">
+                    <button type="button" class="chip-btn" data-copy-tbl="${t.name}">کپی نام</button>
+                    <button type="button" class="chip-btn" data-jump-tbl="${t.nodeId}">روی گراف</button>
+                  </div>
+                </div>
+                <span style="font-size:11.5px;color:var(--text-secondary);">${t.desc}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="card" style="margin-top:6px;">
+            <div class="section-heading"><span>زنجیره مایگریشن‌ها (0000 تا 0010)</span><span class="mono">${MIGRATIONS_LIST.length}</span></div>
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              ${MIGRATIONS_LIST.map((m) => `<span class="mono" style="font-size:10.5px;color:var(--text-secondary);">${m}</span>`).join('')}
+            </div>
+          </div>
+        `;
+        const inp = document.getElementById('dbSearchInput');
+        inp.addEventListener('input', (e) => {
+          state.dbFilter = e.target.value;
+          const pos = inp.selectionStart;
+          renderDbTab();
+          const newInp = document.getElementById('dbSearchInput');
+          newInp.focus();
+          newInp.setSelectionRange(pos, pos);
+        });
+        drawerBody.querySelectorAll('[data-copy-tbl]').forEach((b) => {
+          b.addEventListener('click', () => copyText(b.dataset.copyTbl, b.dataset.copyTbl));
+        });
+        drawerBody.querySelectorAll('[data-jump-tbl]').forEach((b) => {
+          b.addEventListener('click', () => selectNode(b.dataset.jumpTbl, true));
+        });
+      }
+
+      // Command Palette
+      function buildCmdMatches(query) {
+        const q = query.trim().toLowerCase();
+        const items = [];
+        for (const n of NODES) {
+          const hay = `${n.label} ${n.path} ${n.summary} ${n.symbols.join(' ')}`.toLowerCase();
+          if (!q || hay.includes(q)) {
+            items.push({ kind: 'NODE', title: n.label, sub: n.path, color: getClusterColor(n.cluster), action: () => selectNode(n.id, true) });
+          }
+        }
+        for (const f of FLOW_PRESETS) {
+          if (!q || f.label.toLowerCase().includes(q)) {
+            items.push({ kind: 'FLOW', title: f.label, sub: `${f.nodes.length} گره مرتبط`, color: getThemeColor('--accent-cyan'), action: () => {
+              state.activeFlow = f.id; state.activeCluster = 'all'; state.selectedId = null;
+              renderClusterBar(); renderFlowBar(); fitToSet(new Set(f.nodes)); renderDrawer();
+            }});
+          }
+        }
+        for (const r of RULES_CATALOG) {
+          if (q && (r.id.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q))) {
+            items.push({ kind: 'RULE', title: r.id, sub: r.cat, color: getThemeColor('--accent-amber'), action: () => selectNode(r.nodeId, true) });
+          }
+        }
+        for (const t of DB_TABLES_CATALOG) {
+          if (q && (t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q))) {
+            items.push({ kind: 'TABLE', title: t.name, sub: t.desc, color: getThemeColor('--accent-rose'), action: () => selectNode(t.nodeId, true) });
+          }
+        }
+        return items.slice(0, 18);
+      }
+
+      let currentCmdItems = [];
+      function renderCmdResults() {
+        currentCmdItems = buildCmdMatches(cmdInput.value);
+        if (state.cmdSelectedIdx >= currentCmdItems.length) state.cmdSelectedIdx = 0;
+        if (!currentCmdItems.length) {
+          cmdResults.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">نتیجه‌ای یافت نشد.</div>`;
+          return;
+        }
+        cmdResults.innerHTML = currentCmdItems.map((it, idx) => `
+          <button type="button" class="cmd-row ${idx === state.cmdSelectedIdx ? 'selected' : ''}" data-cmd-idx="${idx}">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="dot-swatch" style="background:${it.color}"></span>
+              <span class="mono" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.title}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <span style="font-size:10.5px;color:var(--text-muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono">${it.sub}</span>
+              <span class="kbd">${it.kind}</span>
+            </div>
+          </button>
+        `).join('');
+        cmdResults.querySelectorAll('[data-cmd-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = currentCmdItems[Number(btn.dataset.cmdIdx)];
+            if (item) { closeCmd(); item.action(); }
+          });
+        });
+      }
+
+      function openCmd() {
+        state.cmdOpen = true;
+        state.cmdSelectedIdx = 0;
+        cmdBackdrop.classList.add('open');
+        cmdInput.value = '';
+        renderCmdResults();
+        setTimeout(() => cmdInput.focus(), 20);
+      }
+
+      function closeCmd() {
+        state.cmdOpen = false;
+        cmdBackdrop.classList.remove('open');
+      }
+
+      function toggleDrawer(force) {
+        state.drawerOpen = typeof force === 'boolean' ? force : !state.drawerOpen;
+        drawer.classList.toggle('collapsed', !state.drawerOpen);
+        document.getElementById('drawerToggleBtn').classList.toggle('active', state.drawerOpen);
+        setTimeout(resizeCanvases, 220);
+      }
+
+      // Physics Engine (for 'force' mode only)
+      function stepForcePhysics() {
+        if (state.layout !== 'force') return;
+        const visible = NODES.filter(isNodeVisible);
+        const kRepel = 26000;
+        for (let i = 0; i < visible.length; i++) {
+          const a = visible[i];
+          if (a === dragState.node) continue;
+          // Gentle cluster center pull
+          const ot = orbitTargets.get(a.id) || { x: 0, y: 0 };
+          a.vx += (ot.x - a.x) * 0.0045;
+          a.vy += (ot.y - a.y) * 0.0045;
+
+          for (let j = i + 1; j < visible.length; j++) {
+            const b = visible[j];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let distSq = dx * dx + dy * dy;
+            if (distSq < 1) { dx = 1; dy = 1; distSq = 2; }
+            const dist = Math.sqrt(distSq);
+            // Elliptical repulsion to prevent wide card overlaps
+            const minX = (a.cardW + b.cardW) * 0.56;
+            const minY = (a.cardH + b.cardH) * 0.72;
+            if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+              const push = 0.22;
+              const fx = (dx / dist) * push * 8;
+              const fy = (dy / dist) * push * 8;
+              a.vx -= fx; a.vy -= fy;
+              if (b !== dragState.node) { b.vx += fx; b.vy += fy; }
+            } else if (dist < 420) {
+              const f = kRepel / (distSq + 400);
+              const fx = (dx / dist) * f * 0.06;
+              const fy = (dy / dist) * f * 0.06;
+              a.vx -= fx; a.vy -= fy;
+              if (b !== dragState.node) { b.vx += fx; b.vy += fy; }
+            }
+          }
+        }
+
+        // Spring attraction along edges
+        for (const [sId, tId] of EDGES) {
+          const s = nodeById.get(sId);
+          const t = nodeById.get(tId);
+          if (!s || !t || !isNodeVisible(s) || !isNodeVisible(t)) continue;
+          const dx = t.x - s.x;
+          const dy = t.y - s.y;
+          const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+          const targetLen = 240;
+          const pull = (dist - targetLen) * 0.0022;
+          const fx = (dx / dist) * pull;
+          const fy = (dy / dist) * pull;
+          if (s !== dragState.node) { s.vx += fx; s.vy += fy; }
+          if (t !== dragState.node) { t.vx -= fx; t.vy -= fy; }
+        }
+
+        for (const n of visible) {
+          if (n === dragState.node) continue;
+          n.vx *= 0.84;
+          n.vy *= 0.84;
+          n.x += n.vx;
+          n.y += n.vy;
+        }
+      }
+
+      // Bezier Edge Geometry Helper
+      function getEdgeCurve(s, t) {
+        if (state.layout === 'pipeline') {
+          const sameCol = Math.abs(s.x - t.x) < 120;
+          if (sameCol) {
+            const side = s.y < t.y ? -1 : 1;
+            const arc = Math.min(180, 68 + Math.abs(t.y - s.y) * 0.22);
+            const sx = s.x + (side < 0 ? -s.cardW * 0.42 : s.cardW * 0.42);
+            const tx = t.x + (side < 0 ? -t.cardW * 0.42 : t.cardW * 0.42);
+            return {
+              sx, sy: s.y,
+              cp1x: sx + side * arc, cp1y: s.y,
+              cp2x: tx + side * arc, cp2y: t.y,
+              tx, ty: t.y,
+            };
+          }
+          const dir = t.x >= s.x ? 1 : -1;
+          const sx = s.x + dir * (s.cardW / 2);
+          const tx = t.x - dir * (t.cardW / 2);
+          const dx = Math.abs(tx - sx) * 0.52;
+          return {
+            sx, sy: s.y,
+            cp1x: sx + dir * dx, cp1y: s.y,
+            cp2x: tx - dir * dx, cp2y: t.y,
+            tx, ty: t.y,
+          };
+        }
+
+        // Orbit / Force curved quad-like cubic
+        const dx = t.x - s.x;
+        const dy = t.y - s.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const bend = Math.min(44, len * 0.12);
+        const mx = (s.x + t.x) / 2 + nx * bend;
+        const my = (s.y + t.y) / 2 + ny * bend;
         return {
-          x: (sx - width / 2) / cam.zoom - cam.x,
-          y: (sy - height / 2) / cam.zoom - cam.y,
+          sx: s.x, sy: s.y,
+          cp1x: mx, cp1y: my,
+          cp2x: mx, cp2y: my,
+          tx: t.x, ty: t.y,
         };
       }
 
-      function worldToScreen(wx, wy) {
+      function evalCubic(c, t) {
+        const u = 1 - t;
+        const tt = t * t;
+        const uu = u * u;
+        const uuu = uu * u;
+        const ttt = tt * t;
+        const x = uuu * c.sx + 3 * uu * t * c.cp1x + 3 * u * tt * c.cp2x + ttt * c.tx;
+        const y = uuu * c.sy + 3 * uu * t * c.cp1y + 3 * u * tt * c.cp2y + ttt * c.ty;
+        const dxdt = 3 * uu * (c.cp1x - c.sx) + 6 * u * t * (c.cp2x - c.cp1x) + 3 * tt * (c.tx - c.cp2x);
+        const dydt = 3 * uu * (c.cp1y - c.sy) + 6 * u * t * (c.cp2y - c.cp1y) + 3 * tt * (c.ty - c.cp2y);
+        return { x, y, angle: Math.atan2(dydt, dxdt) };
+      }
+
+      // Draw Rounded Rect Helper
+      function roundRectPath(c2d, x, y, w, h, r) {
+        c2d.beginPath();
+        c2d.roundRect(x, y, w, h, r);
+      }
+
+      // Main Canvas Render Loop
+      let lastTime = performance.now();
+      function renderFrame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Smooth camera easing
+        cam.x += (cam.tx - cam.x) * 0.16;
+        cam.y += (cam.ty - cam.y) * 0.16;
+        cam.zoom += (cam.tzoom - cam.zoom) * 0.18;
+        zoomReadout.textContent = `${Math.round(cam.zoom * 100)}%`;
+
+        // Smooth morph to target positions in structured modes
+        if (state.layout !== 'force') {
+          for (const n of NODES) {
+            if (n !== dragState.node) {
+              n.x += (n.tx - n.x) * 0.16;
+              n.y += (n.ty - n.y) * 0.16;
+            }
+          }
+        } else {
+          stepForcePhysics();
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        const isLight = state.theme === 'light';
+        const gridColor = getThemeColor('--grid-dot');
+        const surfaceColor = getThemeColor('--bg-surface');
+        const elevatedColor = getThemeColor('--bg-elevated');
+        const textPrimary = getThemeColor('--text-primary');
+        const textMuted = getThemeColor('--text-muted');
+        const cyanColor = getThemeColor('--accent-cyan');
+        const primaryColor = getThemeColor('--accent-primary');
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Adaptive World Dot Grid
+        const spacing = 44 * cam.zoom;
+        if (spacing >= 12) {
+          const offsetX = ((w / 2 - cam.x * cam.zoom) % spacing + spacing) % spacing;
+          const offsetY = ((h / 2 - cam.y * cam.zoom) % spacing + spacing) % spacing;
+          ctx.fillStyle = gridColor;
+          for (let gx = offsetX; gx < w; gx += spacing) {
+            for (let gy = offsetY; gy < h; gy += spacing) {
+              ctx.fillRect(gx - 0.75, gy - 0.75, 1.5, 1.5);
+            }
+          }
+        }
+
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.scale(cam.zoom, cam.zoom);
+        ctx.translate(-cam.x, -cam.y);
+
+        // Architectural Swimlane Backdrops in Pipeline Mode
+        if (state.layout === 'pipeline') {
+          const lanes = CLUSTERS.filter((c) => c.id !== 'all');
+          for (const c of lanes) {
+            if (state.activeCluster !== 'all' && state.activeCluster !== c.id) continue;
+            const list = PIPELINE_ORDER[c.id] || [];
+            const laneH = Math.max(460, list.length * 78 + 90);
+            const lx = LANE_X[c.id] - 132;
+            const ly = -laneH / 2 - 20;
+            const lw = 264;
+            const colColor = getClusterColor(c.id);
+
+            ctx.save();
+            ctx.fillStyle = isLight ? 'rgba(255,255,255,0.62)' : 'rgba(12, 18, 34, 0.56)';
+            ctx.strokeStyle = `${colColor}33`;
+            ctx.lineWidth = 1.2;
+            roundRectPath(ctx, lx, ly, lw, laneH, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            // Lane Header
+            ctx.fillStyle = colColor;
+            ctx.font = '700 12px "Vazirmatn", "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.direction = 'rtl';
+            ctx.fillText(c.label, LANE_X[c.id], ly + 22);
+            ctx.restore();
+          }
+        }
+
+        const focusId = state.hoveredId || state.selectedId;
+        const impact = computeImpactSets(focusId);
+        const flowSet = getActiveFlowSet();
+        const hasFocus = Boolean(focusId) || Boolean(flowSet);
+
+        // Draw Edges
+        for (let i = 0; i < EDGES.length; i++) {
+          const [sId, tId] = EDGES[i];
+          const s = nodeById.get(sId);
+          const t = nodeById.get(tId);
+          if (!s || !t || !isNodeVisible(s) || !isNodeVisible(t)) continue;
+
+          const curve = getEdgeCurve(s, t);
+          let edgeMode = 'normal'; // 'normal' | 'upstream' | 'downstream' | 'flow' | 'dim'
+
+          if (focusId) {
+            const touchesFocus = sId === focusId || tId === focusId;
+            const inUp = (sId === focusId || impact.upstream.has(sId)) && (tId === focusId || impact.upstream.has(tId));
+            const inDown = (sId === focusId || impact.downstream.has(sId)) && (tId === focusId || impact.downstream.has(tId));
+            if (inUp && (tId === focusId || state.impactDepth === 'full')) edgeMode = 'upstream';
+            else if (inDown && (sId === focusId || state.impactDepth === 'full')) edgeMode = 'downstream';
+            else if (touchesFocus) edgeMode = tId === focusId ? 'upstream' : 'downstream';
+            else edgeMode = 'dim';
+          } else if (flowSet) {
+            edgeMode = flowSet.has(sId) && flowSet.has(tId) ? 'flow' : 'dim';
+          }
+
+          ctx.save();
+          if (edgeMode === 'dim') {
+            ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.08)';
+            ctx.lineWidth = 1;
+          } else if (edgeMode === 'upstream') {
+            ctx.strokeStyle = cyanColor;
+            ctx.lineWidth = 2.1;
+          } else if (edgeMode === 'downstream') {
+            ctx.strokeStyle = primaryColor;
+            ctx.lineWidth = 2.1;
+          } else if (edgeMode === 'flow') {
+            ctx.strokeStyle = cyanColor;
+            ctx.lineWidth = 2.2;
+          } else {
+            ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.22)' : 'rgba(148, 163, 184, 0.22)';
+            ctx.lineWidth = 1.2;
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(curve.sx, curve.sy);
+          ctx.bezierCurveTo(curve.cp1x, curve.cp1y, curve.cp2x, curve.cp2y, curve.tx, curve.ty);
+          ctx.stroke();
+
+          // Vector Arrowhead on active/highlighted or pipeline edges
+          if (edgeMode !== 'dim' && (edgeMode !== 'normal' || cam.zoom > 0.52)) {
+            const endPos = evalCubic(curve, state.layout === 'pipeline' ? 0.99 : 0.72);
+            const arrowLen = edgeMode === 'normal' ? 6 : 8;
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.beginPath();
+            ctx.translate(endPos.x, endPos.y);
+            ctx.rotate(endPos.angle);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-arrowLen, -arrowLen * 0.48);
+            ctx.lineTo(-arrowLen, arrowLen * 0.48);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Animated Telemetry Signal Pulses
+        if (state.motionOn) {
+          for (const p of pulses) {
+            p.t = (p.t + dt * p.speed) % 1;
+            const [sId, tId] = EDGES[p.edgeIdx];
+            const s = nodeById.get(sId);
+            const t = nodeById.get(tId);
+            if (!s || !t || !isNodeVisible(s) || !isNodeVisible(t)) continue;
+
+            let active = !hasFocus;
+            let pColor = getClusterColor(s.cluster);
+            if (focusId) {
+              const inUp = (sId === focusId || impact.upstream.has(sId)) && (tId === focusId || impact.upstream.has(tId));
+              const inDown = (sId === focusId || impact.downstream.has(sId)) && (tId === focusId || impact.downstream.has(tId));
+              if (inUp) { active = true; pColor = cyanColor; }
+              else if (inDown) { active = true; pColor = primaryColor; }
+            } else if (flowSet) {
+              if (flowSet.has(sId) && flowSet.has(tId)) { active = true; pColor = cyanColor; }
+            }
+            if (!active) continue;
+
+            const curve = getEdgeCurve(s, t);
+            const pos = evalCubic(curve, p.t);
+            ctx.save();
+            ctx.fillStyle = pColor;
+            ctx.shadowColor = pColor;
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, hasFocus ? 3.2 : 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Draw Nodes (Architectural Capsules)
+        for (const n of NODES) {
+          if (!isNodeVisible(n)) continue;
+          const color = getClusterColor(n.cluster);
+          const meta = getClusterMeta(n.cluster);
+          const isSelected = n.id === state.selectedId;
+          const isHovered = n.id === state.hoveredId;
+          const isUp = impact.upstream.has(n.id);
+          const isDown = impact.downstream.has(n.id);
+          const isInFlow = flowSet ? flowSet.has(n.id) : false;
+
+          let alpha = 1;
+          if (focusId && !isSelected && !isHovered && !isUp && !isDown) alpha = 0.2;
+          else if (!focusId && flowSet && !isInFlow) alpha = 0.2;
+
+          const x = n.x - n.cardW / 2;
+          const y = n.y - n.cardH / 2;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+
+          // Glow Halo for Selected / Impact / Flow
+          if (isSelected || isHovered || isUp || isDown || isInFlow) {
+            const haloColor = isUp ? cyanColor : isDown ? primaryColor : color;
+            ctx.shadowColor = haloColor;
+            ctx.shadowBlur = isSelected ? 18 : 11;
+          }
+
+          // Card Background
+          ctx.fillStyle = isSelected ? elevatedColor : surfaceColor;
+          roundRectPath(ctx, x, y, n.cardW, n.cardH, 9);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Card Border
+          ctx.strokeStyle = isSelected ? color : isUp ? cyanColor : isDown ? primaryColor : isHovered ? color : (isLight ? 'rgba(15,23,42,0.16)' : 'rgba(148,163,184,0.22)');
+          ctx.lineWidth = isSelected || isHovered ? 2 : 1.1;
+          ctx.stroke();
+
+          // Left Accent Strip
+          ctx.fillStyle = isUp ? cyanColor : isDown ? primaryColor : color;
+          roundRectPath(ctx, x, y, 4.5, n.cardH, [9, 0, 0, 9]);
+          ctx.fill();
+
+          if (cam.zoom >= 0.34) {
+            // Top Tag Pill (UI / API / CORE / RULE / DB / INFRA)
+            ctx.fillStyle = color;
+            ctx.font = '700 9px "JetBrains Mono", Consolas, monospace';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.direction = 'ltr';
+            ctx.fillText(meta.short, x + 11, y + 13);
+
+            // Degree telemetry (in->out)
+            ctx.fillStyle = textMuted;
+            ctx.textAlign = 'right';
+            ctx.fillText(`${n.inDeg}→${n.outDeg}`, x + n.cardW - 9, y + 13);
+
+            // Node Title
+            const titleRtl = isRtlText(n.label);
+            ctx.fillStyle = textPrimary;
+            ctx.font = titleRtl ? '600 11px "Vazirmatn", "Segoe UI", sans-serif' : '600 10.5px "JetBrains Mono", Consolas, sans-serif';
+            ctx.direction = titleRtl ? 'rtl' : 'ltr';
+            ctx.textAlign = 'left';
+            let displayLabel = n.label;
+            if (displayLabel.length > 26) displayLabel = displayLabel.slice(0, 25) + '…';
+            ctx.fillText(displayLabel, x + 11, y + 30);
+
+            // Short filename sublabel
+            const shortPath = n.path.split('/').slice(-2).join('/');
+            ctx.fillStyle = textMuted;
+            ctx.font = '400 9.5px "JetBrains Mono", Consolas, monospace';
+            ctx.direction = 'ltr';
+            ctx.textAlign = 'left';
+            const cleanSub = shortPath.length > 29 ? '…' + shortPath.slice(-28) : shortPath;
+            ctx.fillText(cleanSub, x + 11, y + 44);
+          }
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+        renderMinimap();
+        requestAnimationFrame(renderFrame);
+      }
+
+      // Minimap Renderer
+      function renderMinimap() {
+        const mw = minimapCanvas.clientWidth;
+        const mh = minimapCanvas.clientHeight;
+        if (!mw || !mh) return;
+        mctx.clearRect(0, 0, mw, mh);
+
+        const minX = -1200, maxX = 1200, minY = -650, maxY = 650;
+        const scale = Math.min((mw - 14) / (maxX - minX), (mh - 14) / (maxY - minY));
+        const ox = mw / 2;
+        const oy = mh / 2;
+
+        for (const n of NODES) {
+          if (!isNodeVisible(n)) continue;
+          const mx = ox + n.x * scale;
+          const my = oy + n.y * scale;
+          mctx.fillStyle = n.id === state.selectedId ? '#ffffff' : getClusterColor(n.cluster);
+          mctx.fillRect(mx - 2, my - 1.5, 4, 3);
+        }
+
+        // Viewport Rect
+        const rect = canvas.getBoundingClientRect();
+        const vw = (rect.width / cam.zoom) * scale;
+        const vh = (rect.height / cam.zoom) * scale;
+        const vx = ox + cam.x * scale - vw / 2;
+        const vy = oy + cam.y * scale - vh / 2;
+
+        mctx.strokeStyle = getThemeColor('--accent-primary');
+        mctx.lineWidth = 1.2;
+        mctx.strokeRect(vx, vy, vw, vh);
+      }
+
+      // Pointer & Zoom Interaction
+      const dragState = { mode: null, node: null, startX: 0, startY: 0, camX: 0, camY: 0, moved: false };
+
+      function screenToWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
         return {
-          x: (wx + cam.x) * cam.zoom + width / 2,
-          y: (wy + cam.y) * cam.zoom + height / 2,
+          x: (sx - rect.width / 2) / cam.zoom + cam.x,
+          y: (sy - rect.height / 2) / cam.zoom + cam.y,
         };
       }
 
-      function findNodeAt(sx, sy) {
-        const w = screenToWorld(sx, sy);
+      function hitTestNode(wx, wy) {
         for (let i = NODES.length - 1; i >= 0; i--) {
           const n = NODES[i];
-          const r = (10 + n.weight * 5) / Math.max(0.65, Math.min(1.2, cam.zoom));
-          const dx = w.x - n.x;
-          const dy = w.y - n.y;
-          if (dx * dx + dy * dy <= (r + 8) * (r + 8)) {
+          if (!isNodeVisible(n)) continue;
+          if (wx >= n.x - n.cardW / 2 && wx <= n.x + n.cardW / 2 && wy >= n.y - n.cardH / 2 && wy <= n.y + n.cardH / 2) {
             return n;
           }
         }
         return null;
       }
 
-      // Physics step (force-directed neural network)
-      function stepPhysics() {
-        if (!physicsEnabled) return;
-        const repulsion = 3400;
-        const springLen = 128;
-        const springK = 0.012;
-        const gravity = 0.0045;
-        const damping = 0.84;
-
-        for (let i = 0; i < NODES.length; i++) {
-          const a = NODES[i];
-          if (dragState && dragState.type === 'node' && dragState.node === a) continue;
-          a.vx -= a.x * gravity;
-          a.vy -= a.y * gravity;
-
-          for (let j = i + 1; j < NODES.length; j++) {
-            const b = NODES[j];
-            let dx = a.x - b.x;
-            let dy = a.y - b.y;
-            let d2 = dx * dx + dy * dy;
-            if (d2 < 36) d2 = 36;
-            const d = Math.sqrt(d2);
-            const force = repulsion / d2;
-            const fx = (dx / d) * force;
-            const fy = (dy / d) * force;
-            a.vx += fx;
-            a.vy += fy;
-            if (!(dragState && dragState.type === 'node' && dragState.node === b)) {
-              b.vx -= fx;
-              b.vy -= fy;
-            }
-          }
-        }
-
-        for (const [sId, tId] of EDGES) {
-          const a = nodeById.get(sId);
-          const b = nodeById.get(tId);
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-          const diff = (dist - springLen) * springK;
-          const fx = (dx / dist) * diff;
-          const fy = (dy / dist) * diff;
-          if (!(dragState && dragState.type === 'node' && dragState.node === a)) {
-            a.vx += fx;
-            a.vy += fy;
-          }
-          if (!(dragState && dragState.type === 'node' && dragState.node === b)) {
-            b.vx -= fx;
-            b.vy -= fy;
-          }
-        }
-
-        for (const n of NODES) {
-          if (dragState && dragState.type === 'node' && dragState.node === n) {
-            n.vx = 0;
-            n.vy = 0;
-            continue;
-          }
-          n.vx *= damping;
-          n.vy *= damping;
-          n.x += Math.max(-14, Math.min(14, n.vx));
-          n.y += Math.max(-14, Math.min(14, n.vy));
-        }
-      }
-
-      function isConnectedToFocus(nodeId, focusId) {
-        if (!focusId) return true;
-        if (nodeId === focusId) return true;
-        return (outgoing.get(focusId) || []).includes(nodeId) || (incoming.get(focusId) || []).includes(nodeId);
-      }
-
-      function draw() {
-        ctx.clearRect(0, 0, width, height);
-
-        const focusId = hoveredId || selectedId;
-        const visibleSet = new Set(NODES.filter(nodeMatchesFilter).map((n) => n.id));
-
-        // Subtle neural grid backdrop
-        ctx.save();
-        ctx.strokeStyle = palette.border;
-        ctx.globalAlpha = palette.isLight ? 0.28 : 0.22;
-        ctx.lineWidth = 1;
-        const gridStep = 48 * cam.zoom;
-        if (gridStep >= 16) {
-          const ox = ((cam.x * cam.zoom + width / 2) % gridStep + gridStep) % gridStep;
-          const oy = ((cam.y * cam.zoom + height / 2) % gridStep + gridStep) % gridStep;
-          for (let x = ox; x < width; x += gridStep) {
-            ctx.beginPath();
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x, height);
-            ctx.stroke();
-          }
-          for (let y = oy; y < height; y += gridStep) {
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(width, y);
-            ctx.stroke();
-          }
-        }
-        ctx.restore();
-
-        // Edges
-        for (const [sId, tId] of EDGES) {
-          const a = nodeById.get(sId);
-          const b = nodeById.get(tId);
-          const pa = worldToScreen(a.x, a.y);
-          const pb = worldToScreen(b.x, b.y);
-          const bothVisible = visibleSet.has(sId) && visibleSet.has(tId);
-          const activeEdge = !focusId || sId === focusId || tId === focusId;
-
-          ctx.save();
-          ctx.beginPath();
-          const mx = (pa.x + pb.x) / 2;
-          const my = (pa.y + pb.y) / 2 - 14 * cam.zoom;
-          ctx.moveTo(pa.x, pa.y);
-          ctx.quadraticCurveTo(mx, my, pb.x, pb.y);
-          if (!bothVisible) {
-            ctx.strokeStyle = palette.border;
-            ctx.globalAlpha = 0.08;
-            ctx.lineWidth = 1;
-          } else if (focusId && activeEdge) {
-            const edgeColor = sId === focusId ? palette.clusters[a.cluster] : palette.clusters[b.cluster];
-            ctx.strokeStyle = edgeColor;
-            ctx.globalAlpha = 0.78;
-            ctx.lineWidth = 1.9;
-          } else {
-            ctx.strokeStyle = palette.border;
-            ctx.globalAlpha = focusId ? 0.14 : 0.42;
-            ctx.lineWidth = 1.1;
-          }
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Synaptic neural pulses
-        if (pulsesEnabled) {
-          for (const p of PULSES) {
-            p.progress = (p.progress + p.speed) % 1;
-            const bothVisible = visibleSet.has(p.s) && visibleSet.has(p.t);
-            if (!bothVisible) continue;
-            const activePulse = !focusId || p.s === focusId || p.t === focusId;
-            if (focusId && !activePulse) continue;
-
-            const a = nodeById.get(p.s);
-            const b = nodeById.get(p.t);
-            const pa = worldToScreen(a.x, a.y);
-            const pb = worldToScreen(b.x, b.y);
-            const mx = (pa.x + pb.x) / 2;
-            const my = (pa.y + pb.y) / 2 - 14 * cam.zoom;
-            const t = p.progress;
-            const inv = 1 - t;
-            const px = inv * inv * pa.x + 2 * inv * t * mx + t * t * pb.x;
-            const py = inv * inv * pa.y + 2 * inv * t * my + t * t * pb.y;
-
-            ctx.save();
-            ctx.fillStyle = palette.clusters[a.cluster] || palette.primary;
-            ctx.shadowColor = ctx.fillStyle;
-            ctx.shadowBlur = activePulse && focusId ? 10 : 6;
-            ctx.globalAlpha = activePulse && focusId ? 0.95 : 0.7;
-            ctx.beginPath();
-            ctx.arc(px, py, activePulse && focusId ? 3.2 : 2.3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-
-        // Nodes
-        for (const n of NODES) {
-          const p = worldToScreen(n.x, n.y);
-          const color = palette.clusters[n.cluster] || palette.primary;
-          const isVisible = visibleSet.has(n.id);
-          const isSelected = n.id === selectedId;
-          const isHovered = n.id === hoveredId;
-          const isNeighbor = isConnectedToFocus(n.id, focusId);
-          const baseRadius = (7.5 + n.weight * 3.8) * Math.max(0.7, Math.min(1.3, cam.zoom));
-
-          ctx.save();
-          if (!isVisible) {
-            ctx.globalAlpha = 0.14;
-          } else if (focusId && !isNeighbor) {
-            ctx.globalAlpha = 0.25;
-          } else {
-            ctx.globalAlpha = 1;
-          }
-
-          // Outer neural aura
-          if (isSelected || isHovered || (focusId && isNeighbor && isVisible)) {
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, baseRadius + (isSelected ? 7 : 4), 0, Math.PI * 2);
-            ctx.fillStyle = color;
-            ctx.globalAlpha *= isSelected ? 0.28 : 0.16;
-            ctx.fill();
-            ctx.globalAlpha = isVisible ? (focusId && !isNeighbor ? 0.25 : 1) : 0.14;
-          }
-
-          // Node soma
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, baseRadius, 0, Math.PI * 2);
-          ctx.fillStyle = color;
-          ctx.shadowColor = color;
-          ctx.shadowBlur = isSelected || isHovered ? 16 : 6;
-          ctx.fill();
-
-          // Core highlight ring
-          ctx.shadowBlur = 0;
-          ctx.lineWidth = isSelected ? 2.5 : 1.5;
-          ctx.strokeStyle = isSelected ? palette.fg : palette.card;
-          ctx.stroke();
-
-          // Label (>= 12px)
-          const showLabel = isVisible && (cam.zoom >= 0.72 || isSelected || isHovered || (focusId && isNeighbor));
-          if (showLabel) {
-            ctx.font = `${isSelected || isHovered ? '600 ' : '500 '}12px system-ui, -apple-system, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'top';
-            const textY = p.y + baseRadius + 5;
-            const metrics = ctx.measureText(n.label);
-            const padX = 5;
-            const boxW = metrics.width + padX * 2;
-            const boxH = 17;
-            ctx.fillStyle = palette.card;
-            ctx.globalAlpha *= 0.86;
-            ctx.fillRect(p.x - boxW / 2, textY - 1, boxW, boxH);
-            ctx.globalAlpha = isVisible ? (focusId && !isNeighbor ? 0.45 : 1) : 0.18;
-            ctx.fillStyle = palette.fg;
-            ctx.fillText(n.label, p.x, textY + 1);
-          }
-
-          ctx.restore();
-        }
-      }
-
-      function animate() {
-        stepPhysics();
-        draw();
-        requestAnimationFrame(animate);
-      }
-
-      // Pointer interactions
       canvas.addEventListener('pointerdown', (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
-        const hit = findNodeAt(sx, sy);
         canvas.setPointerCapture(e.pointerId);
+        const w = screenToWorld(e.clientX, e.clientY);
+        const hit = hitTestNode(w.x, w.y);
+        dragState.startX = e.clientX;
+        dragState.startY = e.clientY;
+        dragState.moved = false;
         if (hit) {
-          dragState = { type: 'node', node: hit, startX: sx, startY: sy, moved: false };
+          dragState.mode = 'node';
+          dragState.node = hit;
         } else {
-          dragState = { type: 'pan', startX: sx, startY: sy, camX: cam.x, camY: cam.y, moved: false };
+          dragState.mode = 'pan';
+          dragState.camX = cam.tx;
+          dragState.camY = cam.ty;
         }
       });
 
       canvas.addEventListener('pointermove', (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
-        if (dragState) {
-          const dist = Math.hypot(sx - dragState.startX, sy - dragState.startY);
-          if (dist > 3) dragState.moved = true;
-          if (dragState.type === 'node') {
-            const w = screenToWorld(sx, sy);
-            dragState.node.x = w.x;
-            dragState.node.y = w.y;
-          } else {
-            cam.x = dragState.camX + (sx - dragState.startX) / cam.zoom;
-            cam.y = dragState.camY + (sy - dragState.startY) / cam.zoom;
-          }
+        const w = screenToWorld(e.clientX, e.clientY);
+        if (!dragState.mode) {
+          const hit = hitTestNode(w.x, w.y);
+          state.hoveredId = hit ? hit.id : null;
+          canvas.style.cursor = hit ? 'pointer' : 'grab';
           return;
         }
-        const hit = findNodeAt(sx, sy);
-        hoveredId = hit ? hit.id : null;
-        canvas.style.cursor = hit ? 'pointer' : 'grab';
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (Math.hypot(dx, dy) > 4) dragState.moved = true;
+
+        if (dragState.mode === 'pan') {
+          canvas.style.cursor = 'grabbing';
+          cam.tx = dragState.camX - dx / cam.zoom;
+          cam.ty = dragState.camY - dy / cam.zoom;
+        } else if (dragState.mode === 'node' && dragState.node) {
+          dragState.node.x = w.x;
+          dragState.node.y = w.y;
+          dragState.node.tx = w.x;
+          dragState.node.ty = w.y;
+        }
       });
 
       canvas.addEventListener('pointerup', (e) => {
-        if (!dragState) return;
-        const wasMoved = dragState.moved;
-        const draggedNode = dragState.node;
-        dragState = null;
-        if (!wasMoved) {
-          if (draggedNode) {
-            selectedId = draggedNode.id;
-          } else {
-            selectedId = null;
-          }
-          renderInspector();
+        if (!dragState.moved) {
+          const w = screenToWorld(e.clientX, e.clientY);
+          const hit = hitTestNode(w.x, w.y);
+          if (hit) selectNode(hit.id, false);
+          else if (dragState.mode === 'pan') selectNode(null, false);
         }
+        dragState.mode = null;
+        dragState.node = null;
+        canvas.style.cursor = 'grab';
       });
 
-      canvas.addEventListener(
-        'wheel',
-        (e) => {
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        const nextZoom = Math.min(2.1, Math.max(0.24, cam.tzoom * factor));
+        const before = screenToWorld(e.clientX, e.clientY);
+        cam.tzoom = nextZoom;
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        cam.tx = before.x - (sx - rect.width / 2) / nextZoom;
+        cam.ty = before.y - (sy - rect.height / 2) / nextZoom;
+      }, { passive: false });
+
+      // Minimap Panning
+      function panFromMinimap(e) {
+        const rect = minimapCanvas.getBoundingClientRect();
+        const scale = Math.min((rect.width - 14) / 2400, (rect.height - 14) / 1300);
+        cam.tx = (e.clientX - rect.left - rect.width / 2) / scale;
+        cam.ty = (e.clientY - rect.top - rect.height / 2) / scale;
+      }
+      let miniDragging = false;
+      minimapCanvas.addEventListener('pointerdown', (e) => { miniDragging = true; panFromMinimap(e); });
+      minimapCanvas.addEventListener('pointermove', (e) => { if (miniDragging) panFromMinimap(e); });
+      window.addEventListener('pointerup', () => { miniDragging = false; });
+
+      // Resize Handler (HiDPI crispness)
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const mr = minimapCanvas.getBoundingClientRect();
+        minimapCanvas.width = Math.max(1, Math.floor(mr.width * dpr));
+        minimapCanvas.height = Math.max(1, Math.floor(mr.height * dpr));
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // Wire Controls
+      document.querySelectorAll('.seg-btn[data-layout]').forEach((btn) => {
+        btn.addEventListener('click', () => switchLayout(btn.dataset.layout));
+      });
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+      });
+      document.getElementById('drawerToggleBtn').addEventListener('click', () => toggleDrawer());
+      document.querySelectorAll('.drawer-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.drawerTab = tab.dataset.tab;
+          updateDrawerTabButtons();
+          renderDrawer();
+        });
+      });
+
+      document.getElementById('impactDepthBtn').addEventListener('click', (e) => {
+        state.impactDepth = state.impactDepth === 'full' ? '1hop' : 'full';
+        e.currentTarget.textContent = state.impactDepth === 'full' ? 'عمق تاثیر: کل زنجیره' : 'عمق تاثیر: ۱ هاپ';
+        renderDrawer();
+      });
+      document.getElementById('toggleMotionBtn').addEventListener('click', (e) => {
+        state.motionOn = !state.motionOn;
+        e.currentTarget.classList.toggle('active', state.motionOn);
+        e.currentTarget.textContent = state.motionOn ? 'پالس زنده' : 'پالس متوقف';
+      });
+      document.getElementById('zoomInBtn').addEventListener('click', () => { cam.tzoom = Math.min(2.1, cam.tzoom * 1.2); });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => { cam.tzoom = Math.max(0.24, cam.tzoom * 0.82); });
+      document.getElementById('fitViewBtn').addEventListener('click', () => fitToVisible());
+
+      document.getElementById('openCmdBtn').addEventListener('click', openCmd);
+      cmdBackdrop.addEventListener('click', (e) => { if (e.target === cmdBackdrop) closeCmd(); });
+      cmdInput.addEventListener('input', () => { state.cmdSelectedIdx = 0; renderCmdResults(); });
+      cmdInput.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
           e.preventDefault();
-          const factor = e.deltaY < 0 ? 1.1 : 0.9;
-          cam.zoom = Math.max(0.35, Math.min(2.2, cam.zoom * factor));
-        },
-        { passive: false },
-      );
-
-      // UI controls
-      searchInput.addEventListener('input', (e) => {
-        searchQuery = e.target.value.trim();
-        updateStats();
-        const first = NODES.find(nodeMatchesFilter);
-        if (searchQuery && first) {
-          selectedId = first.id;
-          renderInspector();
+          state.cmdSelectedIdx = (state.cmdSelectedIdx + 1) % Math.max(1, currentCmdItems.length);
+          renderCmdResults();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          state.cmdSelectedIdx = (state.cmdSelectedIdx - 1 + currentCmdItems.length) % Math.max(1, currentCmdItems.length);
+          renderCmdResults();
+        } else if (e.key === 'Enter' && currentCmdItems[state.cmdSelectedIdx]) {
+          e.preventDefault();
+          const item = currentCmdItems[state.cmdSelectedIdx];
+          closeCmd();
+          item.action();
+        } else if (e.key === 'Escape') {
+          closeCmd();
         }
       });
 
-      clearSelectionBtn.addEventListener('click', () => {
-        selectedId = null;
-        renderInspector();
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          state.cmdOpen ? closeCmd() : openCmd();
+          return;
+        }
+        if (state.cmdOpen) return;
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        if (e.key === '1') switchLayout('pipeline');
+        else if (e.key === '2') switchLayout('orbit');
+        else if (e.key === '3') switchLayout('force');
+        else if (e.key.toLowerCase() === 'f') fitToVisible();
+        else if (e.key === '/') { e.preventDefault(); openCmd(); }
+        else if (e.key === 'Escape') {
+          state.selectedId = null;
+          state.activeFlow = null;
+          renderFlowBar();
+          renderDrawer();
+        }
       });
 
-      togglePhysicsBtn.addEventListener('click', () => {
-        physicsEnabled = !physicsEnabled;
-        togglePhysicsBtn.textContent = `فیزیک: ${physicsEnabled ? 'روشن' : 'خاموش'}`;
-      });
+      window.addEventListener('resize', resizeCanvases);
 
-      togglePulsesBtn.addEventListener('click', () => {
-        pulsesEnabled = !pulsesEnabled;
-        togglePulsesBtn.textContent = `پالس عصبی: ${pulsesEnabled ? 'روشن' : 'خاموش'}`;
-      });
-
-      document.getElementById('zoomInBtn').addEventListener('click', () => {
-        cam.zoom = Math.min(2.2, cam.zoom * 1.18);
-      });
-      document.getElementById('zoomOutBtn').addEventListener('click', () => {
-        cam.zoom = Math.max(0.35, cam.zoom * 0.85);
-      });
-      document.getElementById('resetViewBtn').addEventListener('click', () => {
-        cam = { x: 0, y: 0, zoom: 0.85 };
-        activeCluster = 'all';
-        searchQuery = '';
-        searchInput.value = '';
-        renderClusterButtons();
-        updateStats();
-      });
-
-      toggleControlsBtn.addEventListener('click', () => {
-        toolbarActions.classList.toggle('hidden');
-        toolbarActions.classList.toggle('flex');
-      });
-
-      renderClusterButtons();
-      updateStats();
-      renderInspector();
-      requestAnimationFrame(animate);
+      // Boot
+      applyTheme(state.theme);
+      renderClusterBar();
+      renderFlowBar();
+      renderDrawer();
+      resizeCanvases();
+      fitToVisible();
+      cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom;
+      requestAnimationFrame(renderFrame);
     })();
   </script>
 </body>
