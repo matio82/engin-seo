@@ -3,11 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { AuditFindingsList } from "@/components/AuditFindingsList";
 import { CodeFixProposalsPanel } from "@/components/CodeFixProposalsPanel";
+import { CompetitorBenchmarkPanel } from "@/components/CompetitorBenchmarkPanel";
 import { GitHubConnectionPanel } from "@/components/GitHubConnectionPanel";
 import { GscConnectionPanel } from "@/components/GscConnectionPanel";
 import { PageSpeedPanel } from "@/components/PageSpeedPanel";
 import { SiteDetailClient } from "@/components/SiteDetailClient";
 import { SiteHealthScorePanel } from "@/components/SiteHealthScorePanel";
+import { WordPressCmsPanel } from "@/components/WordPressCmsPanel";
 import { faDictionary } from "@/i18n/fa";
 import { getServerSession } from "@/lib/http";
 import { getServices } from "@/lib/runtime";
@@ -43,6 +45,8 @@ export default async function SiteDetailPage({
     githubAppService,
     pageSpeedService,
     codeFixService,
+    wpCmsService,
+    competitorService,
   } = await getServices();
 
   let report;
@@ -69,12 +73,16 @@ export default async function SiteDetailPage({
     githubOverview,
     pageSpeedOverview,
     codeFixProposals,
+    wpCmsOverview,
+    competitorBenchmarks,
   ] = await Promise.all([
     gscSyncService.getSiteGscOverview(session.scope, site.id),
     siteOnboardingService.listRecentInvites(session.scope, site.id),
     githubAppService.getSiteOverview(session.scope, site.id),
     pageSpeedService.getSiteOverview(session.scope, site.id),
     codeFixService.listFixesForSite(session.scope, site.id, 30),
+    wpCmsService.getSiteOverview(session.scope, site.id),
+    competitorService.listBenchmarks(session.scope, site.id, 15),
   ]);
 
   const topActiveFinding = prioritizedFindings.find(
@@ -291,6 +299,20 @@ export default async function SiteDetailPage({
         canManage={session.scope.role !== "viewer"}
         githubConnected={githubOverview.connection?.status === "connected"}
         initialProposals={codeFixProposals}
+      />
+
+      <WordPressCmsPanel
+        siteId={site.id}
+        baseUrl={site.baseUrl}
+        canManage={session.scope.role !== "viewer"}
+        initialOverview={wpCmsOverview}
+      />
+
+      <CompetitorBenchmarkPanel
+        siteId={site.id}
+        isVerified={site.ownershipStatus === "verified"}
+        canManage={session.scope.role !== "viewer"}
+        initialBenchmarks={competitorBenchmarks}
       />
 
       <AiInsightsPanel

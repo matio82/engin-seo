@@ -50,7 +50,7 @@ describe("Stage 7: MVP Read-Only Guarantees & Field Evaluation Tooling", () => {
   it("enforces read-only/controlled capability flags safely", () => {
     expect(MVP_CAPABILITY_FLAGS.controlledCodeEdits).toBe(true);
     expect(MVP_CAPABILITY_FLAGS.githubIntegration).toBe(true);
-    expect(MVP_CAPABILITY_FLAGS.cmsIntegration).toBe(false);
+    expect(MVP_CAPABILITY_FLAGS.cmsIntegration).toBe(true);
     expect(MVP_CAPABILITY_FLAGS.headlessRendering).toBe(true);
     expect(MVP_CAPABILITY_FLAGS.googleSearchConsole).toBe(true);
     expect(MVP_CAPABILITY_FLAGS.aiAnalysis).toBe(true);

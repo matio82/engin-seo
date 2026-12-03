@@ -943,3 +943,169 @@ export const codeFixProposals = pgTable(
 );
 
 export type CodeFixProposalRow = typeof codeFixProposals.$inferSelect;
+
+export type WpSeoPlugin = "yoast" | "rankmath" | "native" | "unknown";
+export type WpCmsConnectionStatus = "connected" | "error" | "disconnected";
+export type WpCmsResourceType = "post" | "page" | "product";
+export type WpCmsFieldKey = "seo_title" | "seo_description" | "excerpt" | "title";
+export type WpCmsProposalStatus =
+  | "pending_review"
+  | "approved"
+  | "rejected"
+  | "applied"
+  | "failed";
+
+export const wpCmsConnections = pgTable(
+  "wp_cms_connections",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    wpSiteUrl: text("wp_site_url").notNull(),
+    username: text("username").notNull(),
+    encryptedAppPassword: text("encrypted_app_password").notNull(),
+    seoPlugin: text("seo_plugin").$type<WpSeoPlugin>().notNull().default("unknown"),
+    woocommerceActive: boolean("woocommerce_active").notNull().default(false),
+    status: text("status")
+      .$type<WpCmsConnectionStatus>()
+      .notNull()
+      .default("connected"),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("wp_cms_connections_site_idx").on(table.siteId),
+    index("wp_cms_connections_workspace_idx").on(table.workspaceId, table.siteId),
+  ],
+);
+
+export type WpCmsConnectionRow = typeof wpCmsConnections.$inferSelect;
+
+export const wpCmsChangeProposals = pgTable(
+  "wp_cms_change_proposals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => wpCmsConnections.id, { onDelete: "cascade" }),
+    resourceType: text("resource_type").$type<WpCmsResourceType>().notNull(),
+    wpObjectId: integer("wp_object_id").notNull(),
+    resourceUrl: text("resource_url").notNull(),
+    resourceTitle: text("resource_title").notNull(),
+    fieldKey: text("field_key").$type<WpCmsFieldKey>().notNull(),
+    originalValue: text("original_value"),
+    proposedValue: text("proposed_value").notNull(),
+    rationale: text("rationale").notNull(),
+    status: text("status")
+      .$type<WpCmsProposalStatus>()
+      .notNull()
+      .default("pending_review"),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    appliedByUserId: uuid("applied_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("wp_cms_proposals_site_created_idx").on(
+      table.workspaceId,
+      table.siteId,
+      table.createdAt,
+    ),
+    index("wp_cms_proposals_conn_idx").on(table.connectionId),
+  ],
+);
+
+export type WpCmsChangeProposalRow = typeof wpCmsChangeProposals.$inferSelect;
+
+export interface CompetitorGapItem {
+  dimension: "content" | "schema" | "headings" | "meta" | "links" | "speed";
+  severity: "high" | "medium" | "low";
+  title: string;
+  summary: string;
+  actionFa: string;
+}
+
+export interface CompetitorGapReport {
+  ownPageUrl: string;
+  overallParityScore: number;
+  gaps: CompetitorGapItem[];
+  advantages: string[];
+  missingSchemaTypes: string[];
+}
+
+export const competitorBenchmarks = pgTable(
+  "competitor_benchmarks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    competitorUrl: text("competitor_url").notNull(),
+    competitorDomain: text("competitor_domain").notNull(),
+    statusCode: integer("status_code"),
+    title: text("title"),
+    metaDescription: text("meta_description"),
+    wordCount: integer("word_count").notNull().default(0),
+    h1Count: integer("h1_count").notNull().default(0),
+    h2Count: integer("h2_count").notNull().default(0),
+    imagesCount: integer("images_count").notNull().default(0),
+    imagesMissingAlt: integer("images_missing_alt").notNull().default(0),
+    internalLinksCount: integer("internal_links_count").notNull().default(0),
+    externalLinksCount: integer("external_links_count").notNull().default(0),
+    structuredDataTypes: jsonb("structured_data_types")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    structuredDataErrors: integer("structured_data_errors").notNull().default(0),
+    structuredDataIssues: jsonb("structured_data_issues")
+      .$type<StructuredDataIssue[]>()
+      .notNull()
+      .default([]),
+    responseTimeMs: integer("response_time_ms"),
+    comparisonSummary: jsonb("comparison_summary")
+      .$type<CompetitorGapReport>()
+      .notNull(),
+    measuredAt: timestamp("measured_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("competitor_benchmarks_site_idx").on(
+      table.workspaceId,
+      table.siteId,
+      table.measuredAt,
+    ),
+  ],
+);
+
+export type CompetitorBenchmarkRow = typeof competitorBenchmarks.$inferSelect;

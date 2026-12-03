@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   AiGuardError,
   AuthError,
+  CompetitorError,
   GitHubError,
   GscError,
   PageSpeedError,
@@ -10,6 +11,7 @@ import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
   TenantError,
+  WordPressCmsError,
   type AuthenticatedSessionContext,
 } from "@seo-engine/core";
 import { getServices } from "./runtime";
@@ -134,7 +136,9 @@ export function errorResponse(err: unknown): NextResponse {
     err instanceof TenantError ||
     err instanceof GscError ||
     err instanceof GitHubError ||
-    err instanceof PageSpeedError
+    err instanceof PageSpeedError ||
+    err instanceof WordPressCmsError ||
+    err instanceof CompetitorError
   ) {
     return NextResponse.json(
       { error: err.message, code: err.code },

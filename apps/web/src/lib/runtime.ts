@@ -3,6 +3,7 @@ import {
   AuditAnalysisService,
   AuthService,
   CodeFixService,
+  CompetitorBenchmarkService,
   createDatabaseConnection,
   DomainVerificationService,
   GitHubAppService,
@@ -15,6 +16,7 @@ import {
   runMigrations,
   SiteOnboardingService,
   TenantRepository,
+  WordPressCmsService,
   type DatabaseConnection,
 } from "@seo-engine/core";
 
@@ -74,5 +76,7 @@ export async function getServices() {
     githubAppService: new GitHubAppService(conn.db, { analyzeZipService }),
     pageSpeedService: new PageSpeedService(conn.db),
     codeFixService: new CodeFixService(conn.db),
+    wpCmsService: new WordPressCmsService(conn.db),
+    competitorService: new CompetitorBenchmarkService(conn.db),
   };
 }

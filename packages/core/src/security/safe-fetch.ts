@@ -18,6 +18,9 @@ export interface SafeFetchOptions {
   maxBytes?: number;
   maxRedirects?: number;
   maxRetries?: number;
+  method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
+  headers?: Record<string, string>;
+  body?: string | Buffer | undefined;
   userAgent?: string;
   accept?: string;
   dnsLookup?: DnsResolverFn;
@@ -67,6 +70,9 @@ function performPinnedRequest(
   options: {
     timeoutMs: number;
     maxBytes: number;
+    method: string;
+    headers: Record<string, string>;
+    body?: string | Buffer | undefined;
     userAgent: string;
     accept: string;
     isBlockedIp: IpBlockedFn;
@@ -99,7 +105,7 @@ function performPinnedRequest(
         hostname: targetUrl.hostname.replace(/^\[|\]$/g, ""),
         port,
         path: `${targetUrl.pathname}${targetUrl.search}`,
-        method: "GET",
+        method: options.method,
         servername: isHttps
           ? targetUrl.hostname.replace(/^\[|\]$/g, "")
           : undefined,
@@ -119,6 +125,16 @@ function performPinnedRequest(
           "User-Agent": options.userAgent,
           Accept: options.accept,
           "Accept-Encoding": "identity",
+          ...options.headers,
+          ...(options.body !== undefined
+            ? {
+                "Content-Length": String(
+                  Buffer.isBuffer(options.body)
+                    ? options.body.length
+                    : Buffer.byteLength(options.body, "utf8"),
+                ),
+              }
+            : {}),
         },
         timeout: options.timeoutMs,
       },
@@ -184,6 +200,9 @@ function performPinnedRequest(
     });
 
     req.on("error", (err) => finishError(err));
+    if (options.body !== undefined) {
+      req.write(options.body);
+    }
     req.end();
   });
 }
@@ -232,12 +251,15 @@ export async function safeFetch(
   const dnsLookup = options.dnsLookup ?? defaultDnsLookup;
   const isBlockedIp = options.isBlockedIp ?? isBlockedIpAddress;
   const validateUrl = options.validateInitialUrl ?? assertPublicHttpUrl;
+  const requestMethod = options.method ?? "GET";
+  const initialHeaders = options.headers ?? {};
 
   const startedAt = Date.now();
   const redirectChain: RedirectHop[] = [];
   const seenHops = new Set<string>();
 
   let currentUrl = validateUrl(rawUrl);
+  const initialOrigin = currentUrl.origin;
   let redirectLoopDetected = false;
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
@@ -254,6 +276,16 @@ export async function safeFetch(
       isBlockedIp,
     );
 
+    const safeHopHeaders: Record<string, string> = {};
+    const sameOriginAsInitial = currentUrl.origin === initialOrigin;
+    for (const [k, v] of Object.entries(initialHeaders)) {
+      const lowerKey = k.toLowerCase();
+      if (!sameOriginAsInitial && (lowerKey === "authorization" || lowerKey === "cookie")) {
+        continue;
+      }
+      safeHopHeaders[k] = v;
+    }
+
     let response:
       | { statusCode: number; headers: Record<string, string>; body: Buffer }
       | undefined;
@@ -264,6 +296,9 @@ export async function safeFetch(
         response = await performPinnedRequest(currentUrl, pinned, {
           timeoutMs,
           maxBytes,
+          method: hop === 0 ? requestMethod : "GET",
+          headers: safeHopHeaders,
+          body: hop === 0 ? options.body : undefined,
           userAgent,
           accept,
           isBlockedIp,

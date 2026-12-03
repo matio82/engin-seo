@@ -107,7 +107,7 @@ export const MVP_CAPABILITY_FLAGS = {
   aiAnalysis: true,
   controlledCodeEdits: true,
   githubIntegration: true,
-  cmsIntegration: false,
+  cmsIntegration: true,
 } as const;
 
 export interface WorkspaceQuotas {

@@ -17,6 +17,8 @@ flowchart LR
     GhUI["GitHubConnectionPanel.tsx"]
     CwvUI["PageSpeedPanel.tsx"]
     FixUI["CodeFixProposalsPanel.tsx"]
+    WpUI["WordPressCmsPanel.tsx"]
+    CompUI["CompetitorBenchmarkPanel.tsx"]
     InviteUI["ConnectInviteClient.tsx (/connect/[token])"]
     AiUI["AiInsightsPanel.tsx"]
     HealthUI["SiteHealthScorePanel.tsx"]
@@ -26,7 +28,7 @@ flowchart LR
   subgraph Api["Next.js App Router API (apps/web/src/app/api)"]
     AuthAPI["/api/auth/* & /api/me"]
     WsAPI["/api/workspaces/*"]
-    SiteAPI["/api/sites/* (audits, verify, schedule, code-snapshots, code-fixes*, report, pagespeed)"]
+    SiteAPI["/api/sites/* (audits, verify, schedule, code-snapshots, code-fixes*, wp-cms*, competitors*, report, pagespeed)"]
     GscAPI["/api/sites/[id]/gsc*, /invites, /api/integrations/gsc/callback, /api/connect/[token]"]
     GhAPI["/api/sites/[id]/github*, /api/integrations/github/callback"]
     AuditAPI["/api/audits/[id]/* (reanalyze, ai), /api/findings/[id]/status"]
@@ -39,11 +41,13 @@ flowchart LR
     CrawlSvc["SeoCrawlerService + RuleEngine + AuditAnalysisService + rules/health-and-report.ts"]
     ZipSvc["AnalyzeZipService + NextJsCodeAnalyzerAdapter + WordPressCodeAnalyzerAdapter + fix-generator.ts + CodeFixService"]
     GhSvc["GitHubAppService (Repo AST + Draft PR) + security/oauth-state.ts"]
+    CmsSvc["WordPressCmsService (REST API + App Password AES-256-GCM)"]
+    CompSvc["CompetitorBenchmarkService"]
     GscSvc["GscOAuthService + SiteOnboardingService + GscSyncService"]
     CwvSvc["PageSpeedService + rules/cwv-rules.ts"]
     AiSvc["GuardedAiService + ai/guard.ts + GeminiAIProvider"]
     QueueSvc["JobQueueService + SchedulerService"]
-    DbLayer["db/client.ts + db/migrate.ts + db/schema.ts (20 tables)"]
+    DbLayer["db/client.ts + db/migrate.ts + db/schema.ts (23 tables)"]
   end
 
   subgraph Runtime["Execution & Storage"]
@@ -61,6 +65,8 @@ flowchart LR
   GhUI --> GhAPI --> GhSvc
   CwvUI --> SiteAPI --> CwvSvc
   FixUI --> SiteAPI --> ZipSvc
+  WpUI --> SiteAPI --> CmsSvc
+  CompUI --> SiteAPI --> CompSvc
   SiteAPI -->|Draft PR| GhSvc
   InviteUI --> GscAPI
   AiUI --> AuditAPI --> AiSvc
@@ -71,7 +77,7 @@ flowchart LR
   GhSvc -->|GitHub zipball| ZipSvc
   Worker -->|claimNext| QueueSvc --> CrawlSvc
   VercelAfter -->|claimById| QueueSvc
-  AuthSvc & VerifySvc & CrawlSvc & ZipSvc & GhSvc & GscSvc & CwvSvc & AiSvc & QueueSvc --> DbLayer
+  AuthSvc & VerifySvc & CrawlSvc & ZipSvc & GhSvc & CmsSvc & CompSvc & GscSvc & CwvSvc & AiSvc & QueueSvc --> DbLayer
   DbLayer -->|NODE_ENV=production| PgProd
   DbLayer -->|dev/test fallback| PgLocal
 ```
@@ -93,18 +99,20 @@ flowchart LR
 | **ZIP Upload, Next.js & WordPress/WooCommerce AST** | `SiteDetailClient.tsx` (`handleZipUpload`, `preferredFramework: "auto"`) | `/api/sites/[siteId]/code-snapshots` | `code-analysis/analyze-zip-service.ts` (`AnalyzeZipService`), `code-analysis/nextjs-adapter.ts` (`NextJsCodeAnalyzerAdapter`, `resolveNextJsProjectRoot`), `code-analysis/wordpress-adapter.ts` (`WordPressCodeAnalyzerAdapter`, `resolveWordPressProjectRoot`), `code-analysis/registry.ts`, `security/safe-zip.ts` | `code_snapshots`, `code_fix_proposals`, `audits`, `findings` | `stage6-zip-and-ast.test.ts`, `stage7-security-hardening.test.ts`, `stage14-wordpress-woocommerce.test.ts` |
 | **Controlled Code Fix Proposals & Draft PRs** | `CodeFixProposalsPanel.tsx` | `/api/sites/[siteId]/code-fixes`, `/api/sites/[siteId]/code-fixes/[fixId]`, `/api/sites/[siteId]/code-fixes/draft-pr` | `code-analysis/fix-generator.ts` (`generateNextJsFixProposals`, `generateWordPressFixProposals`, `buildUnifiedDiff`, `isSafeRelativeRepoPath`), `code-analysis/fix-service.ts` (`CodeFixService`), `github/github-service.ts` (`createDraftPullRequestForFixes`) | `code_fix_proposals`, `findings`, `notifications`, `security_audit_logs` | `stage13-code-fixes-and-draft-pr.test.ts`, `stage14-wordpress-woocommerce.test.ts` |
 | **GitHub App Repo Analysis & Draft PRs** | `GitHubConnectionPanel.tsx`, `CodeFixProposalsPanel.tsx`, `SiteDetailClient.tsx` | `/api/sites/[siteId]/github`, `/api/sites/[siteId]/github/analyze`, `/api/sites/[siteId]/code-fixes/draft-pr`, `/api/integrations/github/callback` | `github/github-service.ts` (`GitHubAppService`), `security/oauth-state.ts`, `security/token-crypto.ts`, `code-analysis/analyze-zip-service.ts` | `github_connections`, `code_snapshots`, `code_fix_proposals`, `audits`, `findings`, `security_audit_logs` | `stage10-github-readonly.test.ts`, `stage13-code-fixes-and-draft-pr.test.ts` |
+| **Live WordPress REST API & Controlled CMS** | `WordPressCmsPanel.tsx` | `/api/sites/[siteId]/wp-cms`, `/api/sites/[siteId]/wp-cms/sync`, `/api/sites/[siteId]/wp-cms/proposals/[proposalId]` | `cms/wordpress-cms-service.ts` (`WordPressCmsService`), `security/safe-fetch.ts`, `security/token-crypto.ts` | `wp_cms_connections`, `wp_cms_change_proposals`, `notifications`, `security_audit_logs` | `stage16-wordpress-live-cms.test.ts` |
+| **Competitor Intelligence & SERP Gap** | `CompetitorBenchmarkPanel.tsx` | `/api/sites/[siteId]/competitors`, `/api/sites/[siteId]/competitors/[benchmarkId]` | `competitors/competitor-service.ts` (`CompetitorBenchmarkService`), `crawler/html-extractor.ts`, `security/safe-fetch.ts` | `competitor_benchmarks`, `crawled_pages`, `security_audit_logs` | `stage17-competitor-benchmark.test.ts` |
 | **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts`, `security/oauth-state.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts` |
 | **PageSpeed Insights, Core Web Vitals & JS Render** | `PageSpeedPanel.tsx`, `SiteHealthScorePanel.tsx` | `/api/sites/[siteId]/pagespeed` | `pagespeed/pagespeed-service.ts` (`PageSpeedService`, `parsePageSpeedInsightsPayload`), `rules/cwv-rules.ts` (`evaluateCwvDiagnosticRules`) | `page_speed_metrics`, `audits`, `findings`, `notifications`, `security_audit_logs` | `stage12-pagespeed-cwv.test.ts` |
 | **7-Layer AI Guard & Gemini 4 Strategist** | `AiInsightsPanel.tsx` | `/api/audits/[auditId]/ai` | `ai/schemas.ts` (`AI_TASK_TYPES`, `ALLOWED_GEMINI_MODELS`), `ai/guard.ts` (`buildSanitizedAiInput`, `parseAndFactCheckAiOutput`), `ai/gemini-provider.ts` (`GeminiAIProvider`), `ai/service.ts` (`GuardedAiService`) | `ai_analyses`, `workspaces`, `security_audit_logs` | `stage8-ai-guard.test.ts`, `stage9-gsc-and-strategist.test.ts` |
-| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (20 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0009` | All DB-backed tests (`npm test`) |
+| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (23 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0010` | All DB-backed tests (`npm test`) |
 | **Vercel / Build / Monorepo Config** | — | All heavy routes export `maxDuration = 300` | `apps/web/next.config.ts` (`outputFileTracingIncludes`), `apps/web/package.json`, `apps/web/vercel.json`, `.vercelignore`, `package.json` | — | `job-queue.test.ts`, `npm run build` |
 | **Field Eval CLI & Persian Normalization** | — | — | `audit-cli/field-eval.ts` (`npm run eval:field`), `persian/normalize.ts` (`normalizePersianText`, `normalizeUrlForComparison`) | — | `security-and-persian.test.ts` |
 
 ---
 
-## 3. Database Schema Entity Graph (20 PostgreSQL Tables)
+## 3. Database Schema Entity Graph (23 PostgreSQL Tables)
 
-Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0009`):
+Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0010`):
 
 ```mermaid
 erDiagram
@@ -118,6 +126,9 @@ erDiagram
   sites ||--o{ code_fix_proposals : ast_fixes
   sites ||--o{ gsc_connections : oauth_link
   sites ||--o{ github_connections : repo_integration
+  sites ||--o{ wp_cms_connections : live_wp_rest
+  wp_cms_connections ||--o{ wp_cms_change_proposals : cms_edits
+  sites ||--o{ competitor_benchmarks : rival_benchmarks
   sites ||--o{ site_onboarding_invites : client_invites
   sites ||--o{ gsc_search_metrics : search_analytics
   sites ||--o{ gsc_url_inspections : url_inspection
@@ -187,7 +198,7 @@ erDiagram
 
 ## 7. Quick Commands & Related Docs
 
-- **Build & Verify:** `npm run build:core` · `npm test` (20 files, 59 tests) · `npm run type-check` · `npm run lint` · `npm run build`
+- **Build & Verify:** `npm run build:core` · `npm test` (22 files, 61 tests) · `npm run type-check` · `npm run lint` · `npm run build`
 - **DB:** `npm run db:generate` · `npm run db:migrate`
 - **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `apps/web` on Vercel)
 - **Logs / Health:** `vercel logs --deployment https://seo-engine-gamma.vercel.app --since 30m` · `GET /api/health`
