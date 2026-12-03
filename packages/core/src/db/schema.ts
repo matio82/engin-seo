@@ -437,6 +437,12 @@ export interface PageHeadingsSummary {
   h3Count: number;
 }
 
+export interface StructuredDataIssue {
+  schemaType: string;
+  missingFields: string[];
+  severity: "high" | "medium";
+}
+
 export type PageIndexability =
   | "indexable"
   | "noindex"
@@ -513,6 +519,10 @@ export const crawledPages = pgTable(
       .notNull()
       .default([]),
     structuredDataErrors: integer("structured_data_errors").notNull().default(0),
+    structuredDataIssues: jsonb("structured_data_issues")
+      .$type<StructuredDataIssue[]>()
+      .notNull()
+      .default([]),
     htmlLang: text("html_lang"),
     htmlDir: text("html_dir"),
     hasViewport: boolean("has_viewport").notNull().default(false),

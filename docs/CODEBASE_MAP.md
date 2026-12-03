@@ -21,7 +21,7 @@
 * **پایگاه‌داده و Migrationها (`packages/core/drizzle/`):**
   * [db/schema.ts](file:///d:/SEO/packages/core/src/db/schema.ts) — ۲۰ جدول PostgreSQL: `users`, `workspaces`, `workspace_members`, `sessions`, `sites`, `audits`, `findings`, `crawled_pages`, `code_snapshots`, `code_fix_proposals`, `ai_analyses`, `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `github_connections`, `page_speed_metrics`, `jobs`, `notifications`, `security_audit_logs`
   * [db/client.ts](file:///d:/SEO/packages/core/src/db/client.ts) — اتصال `node-postgres` (`DATABASE_URL` اجباری در `production`) و `PGlite` (فقط در `test` یا توسعه با `PGLITE_DATA_DIR`)
-  * [db/migrate.ts](file:///d:/SEO/packages/core/src/db/migrate.ts) — اجرای migrationها (`0000` تا `0008`)
+  * [db/migrate.ts](file:///d:/SEO/packages/core/src/db/migrate.ts) — اجرای migrationها (`0000` تا `0009`)
 * **احراز هویت و چندمشتری:**
   * [auth/password.ts](file:///d:/SEO/packages/core/src/auth/password.ts) — `hashPassword`, `verifyPassword`, `performDummyPasswordCheck` (`scrypt` + `timingSafeEqual`)
   * [auth/session.ts](file:///d:/SEO/packages/core/src/auth/session.ts) — `generateSessionToken`, `hashSessionToken` (`HMAC-SHA256`)
@@ -44,12 +44,13 @@
   * [sites/verification.ts](file:///d:/SEO/packages/core/src/sites/verification.ts) — `DomainVerificationService` (DNS TXT و `/.well-known/seo-engine-verify.txt`)
   * [crawler/robots.ts](file:///d:/SEO/packages/core/src/crawler/robots.ts) — `parseRobotsTxt` (RFC 9309)
   * [crawler/sitemap.ts](file:///d:/SEO/packages/core/src/crawler/sitemap.ts) — `parseSitemapXml` (`urlset` و `sitemapindex`)
-  * [crawler/html-extractor.ts](file:///d:/SEO/packages/core/src/crawler/html-extractor.ts) — `extractHtmlSignals`, `computePageIndexability`
-  * [crawler/crawl-service.ts](file:///d:/SEO/packages/core/src/crawler/crawl-service.ts) — `SeoCrawlerService`
+  * [crawler/html-extractor.ts](file:///d:/SEO/packages/core/src/crawler/html-extractor.ts) — `extractHtmlSignals` (همراه با اعتبارسنجی عمیق JSON-LD و `structuredDataIssues`)، `computePageIndexability`
+  * [crawler/crawl-service.ts](file:///d:/SEO/packages/core/src/crawler/crawl-service.ts) — `SeoCrawlerService`، `recomputeShortestClickDepths` (محاسبه کوتاه‌ترین فاصله کلیک BFS روی گراف داخلی)
   * [rules/types.ts](file:///d:/SEO/packages/core/src/rules/types.ts) — قرارداد `SeoRule`, `buildFindingFingerprint`
   * [rules/technical-rules.ts](file:///d:/SEO/packages/core/src/rules/technical-rules.ts) — ۴ قانون فنی (`5xx`, `4xx`, redirect loop/chain, internal redirects)
   * [rules/indexation-rules.ts](file:///d:/SEO/packages/core/src/rules/indexation-rules.ts) — ۵ قانون ایندکس و canonical
   * [rules/content-and-onpage-rules.ts](file:///d:/SEO/packages/core/src/rules/content-and-onpage-rules.ts) — ۸ قانون متا، H1، محتوای فارسی، `alt`, JSON-LD/hreflang، صفحات یتیم
+  * [rules/architecture-and-schema-rules.ts](file:///d:/SEO/packages/core/src/rules/architecture-and-schema-rules.ts) — ۶ قانون معماری کلیک/لینک داخلی، اتلاف پارامتری بودجه خزش و اعتبارسنجی عمیق Schema.org (`ARCH_*` و `SCHEMA_*`)
   * [rules/engine.ts](file:///d:/SEO/packages/core/src/rules/engine.ts) — `RuleEngine` (`BUILTIN_SEO_RULES`, `withExtraRules`, `sortFindingsByPriority`)
   * [rules/gsc-rules.ts](file:///d:/SEO/packages/core/src/rules/gsc-rules.ts) — ۵ قانون همبستگی Search Console (`GSC_*`: CTR پایین، Striking Distance، عدم ایندکس، Canonical متناقض، Cannibalization)
   * [rules/cwv-rules.ts](file:///d:/SEO/packages/core/src/rules/cwv-rules.ts) — ۵ قانون Core Web Vitals و رندر JS (`CWV_POOR_LCP`, `CWV_HIGH_CLS`, `CWV_SLOW_INP_OR_TBT`, `CWV_SLOW_TTFB`, `CWV_RENDERED_SEO_DIVERGENCE`)

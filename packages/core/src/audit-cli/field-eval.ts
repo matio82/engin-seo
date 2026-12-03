@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AuditCrawlMetadata } from "../db/schema.js";
+import { recomputeShortestClickDepths } from "../crawler/crawl-service.js";
 import {
   computePageIndexability,
   extractHtmlSignals,
@@ -334,6 +335,7 @@ export async function runFieldEvaluation(
           contentHash: extracted.contentHash,
           structuredDataTypes: extracted.structuredDataTypes,
           structuredDataErrors: extracted.structuredDataErrors,
+          structuredDataIssues: extracted.structuredDataIssues,
           htmlLang: extracted.htmlLang,
           htmlDir: extracted.htmlDir,
           hasViewport: extracted.hasViewport,
@@ -355,6 +357,7 @@ export async function runFieldEvaluation(
     }
   }
 
+  recomputeShortestClickDepths(pages, origin);
   for (const p of pages) {
     p.inlinksCount = inlinks.get(p.normalizedUrl) ?? 0;
   }
@@ -439,6 +442,7 @@ function makeEvalPageRecord(
     contentHash: null,
     structuredDataTypes: [],
     structuredDataErrors: 0,
+    structuredDataIssues: [],
     htmlLang: null,
     htmlDir: null,
     hasViewport: false,

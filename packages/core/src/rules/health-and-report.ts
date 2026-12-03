@@ -143,7 +143,7 @@ export function classifyDiagnosticLayer(ruleId: string): SeoDiagnosticLayer {
 }
 
 export function classifyHealthCategory(ruleId: string): SeoHealthCategoryKey {
-  if (ruleId.startsWith("TECH_")) return "technical";
+  if (ruleId.startsWith("TECH_") || ruleId.startsWith("ARCH_")) return "technical";
   if (ruleId.startsWith("INDEX_") || ruleId.startsWith("CANONICAL_")) {
     return "indexation";
   }

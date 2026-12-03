@@ -1,0 +1,428 @@
+import type { FindingDraft } from "../domain/types.js";
+import {
+  buildFindingFingerprint,
+  buildInlinkSourceMap,
+  deriveImpactScope,
+  isHtml200Page,
+  isIndexable200HtmlPage,
+  isRootPageUrl,
+  type CrawledPageRecord,
+  type RuleEvaluationContext,
+  type SeoRule,
+} from "./types.js";
+
+const DEEP_CLICK_THRESHOLD = 4;
+
+const TRACKING_QUERY_PARAMS = new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "fbclid",
+  "gclid",
+  "yclid",
+  "_ga",
+]);
+
+const FACETED_QUERY_PARAM_EXACT = new Set([
+  "sort",
+  "order",
+  "orderby",
+  "min_price",
+  "max_price",
+  "add-to-cart",
+  "replytocom",
+]);
+
+const CORE_SITE_ENTITY_TYPES = new Set([
+  "Organization",
+  "LocalBusiness",
+  "WebSite",
+  "Store",
+  "Corporation",
+  "NewsMediaOrganization",
+  "OnlineStore",
+]);
+
+function classifyDirtyQueryParams(rawUrl: string): {
+  tracking: string[];
+  faceted: string[];
+} {
+  try {
+    const u = new URL(rawUrl);
+    const tracking: string[] = [];
+    const faceted: string[] = [];
+    for (const key of u.searchParams.keys()) {
+      const lower = key.toLowerCase();
+      if (TRACKING_QUERY_PARAMS.has(lower)) {
+        tracking.push(key);
+      } else if (
+        FACETED_QUERY_PARAM_EXACT.has(lower) ||
+        lower.startsWith("filter_")
+      ) {
+        faceted.push(key);
+      }
+    }
+    return { tracking, faceted };
+  } catch {
+    return { tracking: [], faceted: [] };
+  }
+}
+
+export const deepClickDepthRule: SeoRule = {
+  id: "ARCH_DEEP_CLICK_DEPTH",
+  version: "1.0.0",
+  category: "architecture",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const deepPages = ctx.pages.filter(
+      (p) =>
+        isIndexable200HtmlPage(p) &&
+        !isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl) &&
+        p.depth >= DEEP_CLICK_THRESHOLD &&
+        (p.discoveredFrom !== "sitemap" || p.inlinksCount > 0),
+    );
+    if (deepPages.length === 0) return [];
+
+    const hasDeepSitemapPage = deepPages.some((p) => p.inSitemap);
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "depth-gte-4"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "صفحات عمیق با فاصله بیشتر از ۳ کلیک از صفحه اصلی (Click Depth)",
+        description: `تعداد ${deepPages.length} صفحه قابل ایندکس برای دسترسی از صفحه اصلی نیازمند ${DEEP_CLICK_THRESHOLD} کلیک یا بیشتر هستند.`,
+        diagnosticLogic: `محاسبه کوتاه‌ترین مسیر کلیک (BFS) از صفحه اصلی روی گراف لینک‌های داخلی و شناسایی صفحات با depth >= ${DEEP_CLICK_THRESHOLD}.`,
+        impactScope: deriveImpactScope(deepPages.length),
+        affectedUrls: deepPages.map((p) => p.url),
+        affectedFiles: [],
+        evidence: deepPages.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: `عمق کلیک: ${p.depth} · لینک ورودی داخلی: ${p.inlinksCount}${p.inSitemap ? " · حاضر در sitemap" : ""}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: hasDeepSitemapPage ? "high" : "medium",
+        seoImpact:
+          "هرچه فاصله کلیک صفحه از صفحه اصلی بیشتر شود، ربات گوگل دیرتر آن را خزش می‌کند و اعتبار داخلی (Link Equity) کمتری به آن منتقل می‌شود.",
+        remediation:
+          "لینک صفحات مهم را از منوی دسته‌بندی، صفحات هاب (Pillar Pages) یا بخش «مطالب/محصولات مرتبط» نزدیک به صفحه اصلی بیاورید تا عمق کلیک <= ۳ شود.",
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const lowInternalInlinksBottleneckRule: SeoRule = {
+  id: "ARCH_LOW_INTERNAL_INLINKS_BOTTLENECK",
+  version: "1.0.0",
+  category: "architecture",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    if (ctx.crawlMetadata.crawlTruncated) {
+      return [];
+    }
+
+    const indexableCount = ctx.pages.filter(isIndexable200HtmlPage).length;
+    if (indexableCount < 6) {
+      return [];
+    }
+
+    const bottleneckPages = ctx.pages.filter(
+      (p) =>
+        p.inSitemap &&
+        isIndexable200HtmlPage(p) &&
+        !isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl) &&
+        p.inlinksCount === 1,
+    );
+    if (bottleneckPages.length === 0) return [];
+
+    const inlinkMap = buildInlinkSourceMap(ctx.pages);
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "single-inlink-bottleneck"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "گلوگاه لینک‌سازی داخلی: صفحات مهم نقشه سایت با تنها ۱ لینک ورودی",
+        description: `تعداد ${bottleneckPages.length} صفحه موجود در sitemap.xml در کل گراف داخلی فقط یک لینک ورودی دارند و لینک‌سازی داخلی ضعیفی دریافت می‌کنند.`,
+        diagnosticLogic:
+          "شناسایی صفحات 200 قابل ایندکس و حاضر در sitemap.xml که دقیقاً دارای 1 لینک ورودی (inlinksCount === 1) در سایتی با >= 6 صفحه هستند.",
+        impactScope: deriveImpactScope(bottleneckPages.length),
+        affectedUrls: bottleneckPages.map((p) => p.url),
+        affectedFiles: [],
+        evidence: bottleneckPages.slice(0, 12).map((p) => {
+          const singleSource = inlinkMap.get(p.normalizedUrl)?.[0];
+          return {
+            kind: "sitemap",
+            location: p.url,
+            summary: singleSource
+              ? `فقط ۱ لینک ورودی از: ${singleSource}`
+              : "فقط ۱ لینک ورودی در گراف داخلی یافت شد.",
+          };
+        }),
+        findingType: "probable",
+        confidence: "medium",
+        severity: "medium",
+        seoImpact:
+          "اتکا به یک لینک ورودی باعث آسیب‌پذیری صفحه هنگام تغییر لینک مبدا و توزیع نامتوازن اعتبار داخلی می‌شود.",
+        remediation:
+          "از دسته‌بندی‌های مرتبط، مقالات هم‌موضوع و مسیر راهنما (Breadcrumb) حداقل ۲ تا ۳ لینک داخلی متنی مرتبط به این صفحات اضافه کنید.",
+        limitations:
+          "محاسبه لینک ورودی بر اساس لینک‌های HTML خزش‌شده است؛ لینک‌های صرفاً جاوااسکریپتی در نظر گرفته نمی‌شوند.",
+      },
+    ];
+  },
+};
+
+export const parameterizedCrawlBudgetWasteRule: SeoRule = {
+  id: "ARCH_PARAMETERIZED_CRAWL_BUDGET_WASTE",
+  version: "1.0.0",
+  category: "architecture",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const trackingHits: Array<{ sourceUrl: string; targetUrl: string; params: string[] }> = [];
+    const facetedHits: Array<{ sourceUrl: string; targetUrl: string; params: string[] }> = [];
+    const seenTrackingTargets = new Set<string>();
+    const seenFacetedTargets = new Set<string>();
+
+    for (const page of ctx.pages) {
+      if (!isHtml200Page(page)) continue;
+      for (const outUrl of page.internalLinksOut) {
+        const classified = classifyDirtyQueryParams(outUrl);
+        if (classified.tracking.length > 0 && !seenTrackingTargets.has(outUrl)) {
+          seenTrackingTargets.add(outUrl);
+          trackingHits.push({
+            sourceUrl: page.url,
+            targetUrl: outUrl,
+            params: classified.tracking,
+          });
+        }
+        if (classified.faceted.length > 0 && !seenFacetedTargets.has(outUrl)) {
+          seenFacetedTargets.add(outUrl);
+          facetedHits.push({
+            sourceUrl: page.url,
+            targetUrl: outUrl,
+            params: classified.faceted,
+          });
+        }
+      }
+    }
+
+    const combineFaceted = seenFacetedTargets.size >= 3 ? facetedHits : [];
+    const allHits = [...trackingHits, ...combineFaceted];
+    if (allHits.length === 0) return [];
+
+    const uniqueSources = Array.from(new Set(allHits.map((h) => h.sourceUrl)));
+    const isHigh = trackingHits.length > 0 || allHits.length >= 5;
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "dirty-or-faceted-param-links"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "اتلاف بودجه خزش با لینک‌های داخلی پارامتری یا ردیابی (UTM / فیلتر / سبد)",
+        description: `در ${uniqueSources.length} صفحه لینک‌های داخلی با پارامترهای ردیابی (${trackingHits.length} مورد) یا فیلتر/مرتب‌سازی چندگانه (${combineFaceted.length} مورد) یافت شد.`,
+        diagnosticLogic:
+          "بررسی لینک‌های خروجی داخلی برای پارامترهای تبلیغاتی داخلی (utm_*, fbclid, gclid) و انبوه لینک‌های فیلتر/مرتب‌سازی (filter_*, sort, orderby, min_price, add-to-cart).",
+        impactScope: deriveImpactScope(uniqueSources.length),
+        affectedUrls: uniqueSources,
+        affectedFiles: [],
+        evidence: allHits.slice(0, 12).map((h) => ({
+          kind: "html",
+          location: h.sourceUrl,
+          summary: `لینک پارامتری (${h.params.join(", ")}) -> ${h.targetUrl}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: isHigh ? "high" : "medium",
+        seoImpact:
+          "پارامترهای UTM در لینک داخلی آمار سشن گوگل‌آنالیتیکس را می‌شکنند و URLهای بی‌شمار فیلتر/مرتب‌سازی بودجه خزش گوگل را هدر می‌دهند.",
+        remediation:
+          "پارامترهای UTM را از لینک‌های داخلی حذف کنید، لینک‌های فیلتر/افزودن به سبد را با `rel=\"nofollow\"` یا کنترل فرم/JS پیاده کنید و از تکرار ایندکس پارامترها در robots.txt/canonical جلوگیری نمایید.",
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const nonCanonicalInternalLinksRule: SeoRule = {
+  id: "ARCH_NON_CANONICAL_INTERNAL_LINKS",
+  version: "1.0.0",
+  category: "architecture",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const canonicalizedByNorm = new Map<string, CrawledPageRecord>();
+    for (const p of ctx.pages) {
+      if (p.indexability === "canonicalized" && p.canonicalNormalized) {
+        canonicalizedByNorm.set(p.normalizedUrl, p);
+      }
+    }
+    if (canonicalizedByNorm.size === 0) return [];
+
+    const hits: Array<{
+      sourceUrl: string;
+      linkedUrl: string;
+      canonicalTarget: string;
+    }> = [];
+    const seenPairs = new Set<string>();
+
+    for (const page of ctx.pages) {
+      if (!isHtml200Page(page)) continue;
+      for (const outUrl of page.internalLinksOut) {
+        const target = canonicalizedByNorm.get(outUrl);
+        if (!target) continue;
+        const pairKey = `${page.url}::${target.url}`;
+        if (!seenPairs.has(pairKey)) {
+          seenPairs.add(pairKey);
+          hits.push({
+            sourceUrl: page.url,
+            linkedUrl: target.url,
+            canonicalTarget: target.canonicalUrl ?? target.canonicalNormalized ?? "",
+          });
+        }
+      }
+    }
+    if (hits.length === 0) return [];
+
+    const affectedSources = Array.from(new Set(hits.map((h) => h.sourceUrl)));
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "links-to-canonicalized"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "لینک‌های داخلی به نسخه‌های غیرکانونیکال (تقسیم سیگنال سئو)",
+        description: `تعداد ${hits.length} لینک داخلی در ${affectedSources.length} صفحه مستقیماً به نشانی‌هایی اشاره می‌کنند که تگ canonical آن‌ها به URL دیگری برمی‌گردد.`,
+        diagnosticLogic:
+          "تطابق internalLinksOut صفحات 200 HTML با صفحات خزش‌شده دارای indexability === 'canonicalized'.",
+        impactScope: deriveImpactScope(affectedSources.length),
+        affectedUrls: affectedSources,
+        affectedFiles: [],
+        evidence: hits.slice(0, 12).map((h) => ({
+          kind: "html",
+          location: h.sourceUrl,
+          summary: `لینک به نسخه غیرکانونیکال ${h.linkedUrl} (کنونیکال اصلی: ${h.canonicalTarget})`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "ارجاع داخلی به URL غیرکانونیکال نشانه‌های متناقض برای گوگل ارسال می‌کند و انتقال اعتبار لینک را کند می‌نماید.",
+        remediation:
+          "آدرس لینک‌های داخلی (مخصوصاً منوها و دسته‌بندی‌ها) را مستقیماً به نشانی اصلی canonical تغییر دهید.",
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const incompleteSchemaRichResultRule: SeoRule = {
+  id: "SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES",
+  version: "1.0.0",
+  category: "structured_data",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const affected = ctx.pages.filter(
+      (p) => isIndexable200HtmlPage(p) && p.structuredDataIssues.length > 0,
+    );
+    if (affected.length === 0) return [];
+
+    const hasHighIssue = affected.some((p) =>
+      p.structuredDataIssues.some((issue) => issue.severity === "high"),
+    );
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "missing-schema-fields"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نقص فیلدهای ضروری Schema.org (Rich Results) در JSON-LD",
+        description: `در ${affected.length} صفحه قابل ایندکس، اسکیمای JSON-LD از نظر نحوی سالم است اما فیلدهای کلیدی گوگل (مانند price/offers/image در Product یا headline/author/datePublished در Article) ناقص است.`,
+        diagnosticLogic:
+          "بررسی خواص الزامی Schema.org برای Product، Article/BlogPosting، FAQPage، BreadcrumbList و Organization/LocalBusiness در application/ld+json.",
+        impactScope: deriveImpactScope(affected.length),
+        affectedUrls: affected.map((p) => p.url),
+        affectedFiles: [],
+        evidence: affected.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.url,
+          summary: p.structuredDataIssues
+            .map((i) => `${i.schemaType} فاقد: ${i.missingFields.join("، ")}`)
+            .join(" | "),
+        })),
+        findingType: "definite",
+        confidence: "high",
+        severity: hasHighIssue ? "high" : "medium",
+        seoImpact:
+          "نبود فیلدهای ضروری مثل offers.price یا image مانع نمایش قیمت، موجودی و کارت غنی (Rich Snippet) در نتایج جستجوی گوگل می‌شود.",
+        remediation:
+          "فیلدهای اعلام‌شده را به اسکریپت JSON-LD اضافه کنید و خروجی صفحه را با ابزار Google Rich Results Test تایید نمایید.",
+        limitations: null,
+      },
+    ];
+  },
+};
+
+export const missingHomepageEntitySchemaRule: SeoRule = {
+  id: "SCHEMA_MISSING_HOMEPAGE_ENTITY",
+  version: "1.0.0",
+  category: "structured_data",
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const homepage = ctx.pages.find(
+      (p) =>
+        isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl) &&
+        isIndexable200HtmlPage(p),
+    );
+    if (!homepage) return [];
+
+    const hasCoreEntity = homepage.structuredDataTypes.some((rawType) => {
+      const shortType = rawType.includes("/")
+        ? rawType.slice(rawType.lastIndexOf("/") + 1)
+        : rawType;
+      return CORE_SITE_ENTITY_TYPES.has(shortType);
+    });
+    if (hasCoreEntity) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "homepage-no-org-website"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نبود Schema هویت برند/سایت (Organization یا WebSite) در صفحه اصلی",
+        description: `در صفحه اصلی (${homepage.url}) هیچ بلوک JSON-LD از نوع Organization، LocalBusiness یا WebSite یافت نشد.`,
+        diagnosticLogic:
+          "بررسی structuredDataTypes صفحه اصلی قابل ایندکس برای وجود Organization / LocalBusiness / WebSite.",
+        impactScope: "single_page",
+        affectedUrls: [homepage.url],
+        affectedFiles: [],
+        evidence: [
+          {
+            kind: "html",
+            location: homepage.url,
+            summary:
+              homepage.structuredDataTypes.length > 0
+                ? `اسکیماهای فعلی: ${homepage.structuredDataTypes.join(", ")}`
+                : "هیچ بلوک JSON-LD در HTML صفحه اصلی یافت نشد.",
+          },
+        ],
+        findingType: "probable",
+        confidence: "high",
+        severity: "low",
+        seoImpact:
+          "اسکیمای Organization/WebSite به گوگل کمک می‌کند نام برند، لوگو، شبکه‌های اجتماعی و کادر جستجوی سایت را دقیق‌تر شناسایی کند.",
+        remediation:
+          "در `<head>` یا انتهای `<body>` صفحه اصلی اسکریپت JSON-LD شامل `@type: \"Organization\"` و `\"WebSite\"` همراه با `name`، `url` و `logo` قرار دهید.",
+        limitations:
+          "در سایت‌های تماماً کلاینت‌ساید (CSR)، اگر اسکیمای برند فقط بعد از اجرای JS اضافه شود ممکن است در HTML اولیه دیده نشود.",
+      },
+    ];
+  },
+};
+
+export const ARCHITECTURE_AND_SCHEMA_RULES: SeoRule[] = [
+  deepClickDepthRule,
+  lowInternalInlinksBottleneckRule,
+  parameterizedCrawlBudgetWasteRule,
+  nonCanonicalInternalLinksRule,
+  incompleteSchemaRichResultRule,
+  missingHomepageEntitySchemaRule,
+];

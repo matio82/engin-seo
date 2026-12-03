@@ -173,6 +173,7 @@ describe("Stage 12: PageSpeed Insights, Core Web Vitals & JS Render Parity", () 
           contentHash: "abc",
           structuredDataTypes: [],
           structuredDataErrors: 0,
+          structuredDataIssues: [],
           htmlLang: "fa",
           htmlDir: "rtl",
           hasViewport: true,

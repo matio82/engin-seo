@@ -28,6 +28,7 @@ export * from "./rules/types.js";
 export * from "./rules/technical-rules.js";
 export * from "./rules/indexation-rules.js";
 export * from "./rules/content-and-onpage-rules.js";
+export * from "./rules/architecture-and-schema-rules.js";
 export * from "./rules/engine.js";
 export * from "./rules/gsc-rules.js";
 export * from "./rules/cwv-rules.js";

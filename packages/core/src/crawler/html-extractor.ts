@@ -4,6 +4,7 @@ import type {
   HreflangEntry,
   PageHeadingsSummary,
   PageIndexability,
+  StructuredDataIssue,
 } from "../db/schema.js";
 import {
   normalizePersianText,
@@ -28,6 +29,7 @@ export interface ExtractedHtmlSignals {
   contentHash: string | null;
   structuredDataTypes: string[];
   structuredDataErrors: number;
+  structuredDataIssues: StructuredDataIssue[];
   htmlLang: string | null;
   htmlDir: string | null;
   hasViewport: boolean;
@@ -62,29 +64,182 @@ function resolveSafeHttpLink(rawHref: string, baseUrl: URL): URL | null {
   }
 }
 
-function collectJsonLdTypes(node: unknown, types: Set<string>): void {
+function hasNonEmptySchemaValue(val: unknown): boolean {
+  if (val === null || val === undefined) return false;
+  if (typeof val === "string") return val.trim().length > 0;
+  if (typeof val === "number" || typeof val === "boolean") return true;
+  if (Array.isArray(val)) return val.some((item) => hasNonEmptySchemaValue(item));
+  if (typeof val === "object") return Object.keys(val).length > 0;
+  return false;
+}
+
+function normalizeSchemaTypeNames(typeVal: unknown): string[] {
+  if (typeof typeVal === "string" && typeVal.trim()) {
+    return [typeVal.trim()];
+  }
+  if (Array.isArray(typeVal)) {
+    return typeVal
+      .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+      .map((t) => t.trim());
+  }
+  return [];
+}
+
+function inspectJsonLdEntityProperties(
+  record: Record<string, unknown>,
+  typeName: string,
+  isTopLevelEntity: boolean,
+): StructuredDataIssue | null {
+  const shortType = typeName.includes("/")
+    ? typeName.slice(typeName.lastIndexOf("/") + 1)
+    : typeName;
+
+  if (shortType === "Product" || shortType === "ProductGroup") {
+    const missing: string[] = [];
+    if (!hasNonEmptySchemaValue(record.name)) missing.push("name");
+    if (!hasNonEmptySchemaValue(record.image)) missing.push("image");
+
+    const hasOffers = hasNonEmptySchemaValue(record.offers);
+    const hasReviews =
+      hasNonEmptySchemaValue(record.review) ||
+      hasNonEmptySchemaValue(record.aggregateRating);
+    if (!hasOffers && !hasReviews) {
+      missing.push("offers/aggregateRating");
+    } else if (hasOffers) {
+      const firstOffer = Array.isArray(record.offers)
+        ? record.offers[0]
+        : record.offers;
+      if (firstOffer && typeof firstOffer === "object") {
+        const offerObj = firstOffer as Record<string, unknown>;
+        const offerType = String(offerObj["@type"] ?? "");
+        const hasPrice =
+          hasNonEmptySchemaValue(offerObj.price) ||
+          hasNonEmptySchemaValue(offerObj.lowPrice) ||
+          hasNonEmptySchemaValue(offerObj.priceSpecification) ||
+          offerType === "AggregateOffer";
+        if (!hasPrice) {
+          missing.push("offers.price");
+        }
+      }
+    }
+
+    return missing.length > 0
+      ? { schemaType: shortType, missingFields: missing, severity: "high" }
+      : null;
+  }
+
+  if (
+    shortType === "Article" ||
+    shortType === "NewsArticle" ||
+    shortType === "BlogPosting"
+  ) {
+    const missing: string[] = [];
+    if (!hasNonEmptySchemaValue(record.headline) && !hasNonEmptySchemaValue(record.name)) {
+      missing.push("headline");
+    }
+    if (!hasNonEmptySchemaValue(record.author)) missing.push("author");
+    if (!hasNonEmptySchemaValue(record.datePublished)) missing.push("datePublished");
+    if (!hasNonEmptySchemaValue(record.image)) missing.push("image");
+    return missing.length > 0
+      ? { schemaType: shortType, missingFields: missing, severity: "medium" }
+      : null;
+  }
+
+  if (shortType === "BreadcrumbList") {
+    const list = record.itemListElement;
+    if (!Array.isArray(list) || list.length === 0) {
+      return {
+        schemaType: "BreadcrumbList",
+        missingFields: ["itemListElement"],
+        severity: "medium",
+      };
+    }
+    return null;
+  }
+
+  if (shortType === "FAQPage") {
+    const items = record.mainEntity;
+    if (!Array.isArray(items) || items.length === 0) {
+      return {
+        schemaType: "FAQPage",
+        missingFields: ["mainEntity"],
+        severity: "medium",
+      };
+    }
+    const invalidQuestion = items.some((entry) => {
+      if (!entry || typeof entry !== "object") return true;
+      const q = entry as Record<string, unknown>;
+      return (
+        !hasNonEmptySchemaValue(q.name) ||
+        !hasNonEmptySchemaValue(q.acceptedAnswer)
+      );
+    });
+    if (invalidQuestion) {
+      return {
+        schemaType: "FAQPage",
+        missingFields: ["mainEntity.acceptedAnswer"],
+        severity: "medium",
+      };
+    }
+    return null;
+  }
+
+  if (
+    isTopLevelEntity &&
+    (shortType === "Organization" || shortType === "LocalBusiness")
+  ) {
+    const missing: string[] = [];
+    if (!hasNonEmptySchemaValue(record.name)) missing.push("name");
+    if (!hasNonEmptySchemaValue(record.url) && !hasNonEmptySchemaValue(record["@id"])) {
+      missing.push("url");
+    }
+    return missing.length > 0
+      ? { schemaType: shortType, missingFields: missing, severity: "medium" }
+      : null;
+  }
+
+  return null;
+}
+
+function collectJsonLdSignals(
+  node: unknown,
+  types: Set<string>,
+  issues: StructuredDataIssue[],
+  isTopLevelOrGraph = true,
+  seenIssueKeys = new Set<string>(),
+): void {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node)) {
     for (const item of node) {
-      collectJsonLdTypes(item, types);
+      collectJsonLdSignals(item, types, issues, isTopLevelOrGraph, seenIssueKeys);
     }
     return;
   }
 
   const record = node as Record<string, unknown>;
-  const typeVal = record["@type"];
-  if (typeof typeVal === "string" && typeVal.trim()) {
-    types.add(typeVal.trim());
-  } else if (Array.isArray(typeVal)) {
-    for (const t of typeVal) {
-      if (typeof t === "string" && t.trim()) {
-        types.add(t.trim());
+  const nodeTypes = normalizeSchemaTypeNames(record["@type"]);
+  for (const t of nodeTypes) {
+    types.add(t);
+    const issue = inspectJsonLdEntityProperties(record, t, isTopLevelOrGraph);
+    if (issue) {
+      const key = `${issue.schemaType}:${issue.missingFields.join(",")}`;
+      if (!seenIssueKeys.has(key)) {
+        seenIssueKeys.add(key);
+        issues.push(issue);
       }
     }
   }
 
   if (record["@graph"]) {
-    collectJsonLdTypes(record["@graph"], types);
+    collectJsonLdSignals(record["@graph"], types, issues, true, seenIssueKeys);
+  }
+
+  // Recurse into direct schema sub-properties (e.g., WebPage.mainEntity -> Product) without treating nested publisher orgs as top-level entities
+  for (const [k, v] of Object.entries(record)) {
+    if (k === "@graph" || k === "@context" || k === "@type") continue;
+    if (v && typeof v === "object") {
+      collectJsonLdSignals(v, types, issues, false, seenIssueKeys);
+    }
   }
 }
 
@@ -212,13 +367,21 @@ export function extractHtmlSignals(
   });
 
   const structuredTypes = new Set<string>();
+  const structuredDataIssues: StructuredDataIssue[] = [];
+  const seenIssueKeys = new Set<string>();
   let structuredDataErrors = 0;
   $('script[type="application/ld+json"]').each((_, el) => {
     const rawJson = $(el).html()?.trim();
     if (!rawJson) return;
     try {
       const parsed = JSON.parse(rawJson) as unknown;
-      collectJsonLdTypes(parsed, structuredTypes);
+      collectJsonLdSignals(
+        parsed,
+        structuredTypes,
+        structuredDataIssues,
+        true,
+        seenIssueKeys,
+      );
     } catch {
       structuredDataErrors += 1;
     }
@@ -260,6 +423,7 @@ export function extractHtmlSignals(
     contentHash,
     structuredDataTypes: Array.from(structuredTypes),
     structuredDataErrors,
+    structuredDataIssues,
     htmlLang,
     htmlDir,
     hasViewport,

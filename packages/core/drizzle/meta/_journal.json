@@ -64,6 +64,13 @@
       "when": 1796253459979,
       "tag": "0008_stiff_unus",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796255598944,
+      "tag": "0009_daily_scourge",
+      "breakpoints": true
     }
   ]
 }

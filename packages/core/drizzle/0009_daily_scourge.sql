@@ -1,0 +1,1 @@
+ALTER TABLE "crawled_pages" ADD COLUMN "structured_data_issues" jsonb DEFAULT '[]'::jsonb NOT NULL;

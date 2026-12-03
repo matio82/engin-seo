@@ -63,6 +63,7 @@ function makePageRecord(
     contentHash: "hash-unique-root",
     structuredDataTypes: ["WebPage"],
     structuredDataErrors: 0,
+    structuredDataIssues: [],
     htmlLang: "fa",
     htmlDir: "rtl",
     hasViewport: true,

@@ -1,4 +1,5 @@
 import type { FindingDraft, SeverityLevel } from "../domain/types.js";
+import { ARCHITECTURE_AND_SCHEMA_RULES } from "./architecture-and-schema-rules.js";
 import { CONTENT_AND_ONPAGE_RULES } from "./content-and-onpage-rules.js";
 import { INDEXATION_RULES } from "./indexation-rules.js";
 import { TECHNICAL_RULES } from "./technical-rules.js";
@@ -8,6 +9,7 @@ export const BUILTIN_SEO_RULES: ReadonlyArray<SeoRule> = [
   ...TECHNICAL_RULES,
   ...INDEXATION_RULES,
   ...CONTENT_AND_ONPAGE_RULES,
+  ...ARCHITECTURE_AND_SCHEMA_RULES,
 ];
 
 const SEVERITY_ORDER: Record<SeverityLevel, number> = {

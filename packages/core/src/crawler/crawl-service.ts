@@ -55,6 +55,78 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Computes exact shortest-path BFS click depth starting from `baseUrl` across crawled
+ * internal link edges (`internalLinksOut`) and redirect mappings (`requestedUrl -> normalizedUrl`).
+ * Pages reachable from the homepage receive true click distance regardless of sitemap enqueue order.
+ */
+export function recomputeShortestClickDepths<
+  T extends {
+    normalizedUrl: string;
+    requestedUrl?: string | undefined;
+    depth?: number | undefined;
+    internalLinksOut?: ReadonlyArray<string> | undefined;
+  },
+>(rows: T[], baseUrl: string): void {
+  if (rows.length === 0) return;
+
+  const byNorm = new Map<string, T>();
+  const requestedToFinal = new Map<string, string>();
+  for (const row of rows) {
+    byNorm.set(row.normalizedUrl, row);
+    if (row.requestedUrl) {
+      try {
+        const reqNorm = normalizeUrlForComparison(row.requestedUrl);
+        if (reqNorm !== row.normalizedUrl) {
+          requestedToFinal.set(reqNorm, row.normalizedUrl);
+        }
+      } catch {
+        // ignore malformed requestedUrl
+      }
+    }
+  }
+
+  let rootNorm: string | null = null;
+  try {
+    const candidateRoot = normalizeUrlForComparison(baseUrl);
+    rootNorm = requestedToFinal.get(candidateRoot) ?? candidateRoot;
+  } catch {
+    rootNorm = null;
+  }
+
+  if (!rootNorm || !byNorm.has(rootNorm)) {
+    const fallbackRoot = rows.find((r) => r.depth === 0) ?? rows[0];
+    rootNorm = fallbackRoot?.normalizedUrl ?? null;
+  }
+  if (!rootNorm) return;
+
+  const dist = new Map<string, number>([[rootNorm, 0]]);
+  const queue: string[] = [rootNorm];
+  let head = 0;
+
+  while (head < queue.length) {
+    const currentNorm = queue[head++]!;
+    const currentDist = dist.get(currentNorm)!;
+    const currentRow = byNorm.get(currentNorm);
+    if (!currentRow?.internalLinksOut) continue;
+
+    for (const rawOut of currentRow.internalLinksOut) {
+      const targetNorm = requestedToFinal.get(rawOut) ?? rawOut;
+      if (!dist.has(targetNorm) && byNorm.has(targetNorm)) {
+        dist.set(targetNorm, currentDist + 1);
+        queue.push(targetNorm);
+      }
+    }
+  }
+
+  for (const row of rows) {
+    const shortest = dist.get(row.normalizedUrl);
+    if (shortest !== undefined) {
+      row.depth = shortest;
+    }
+  }
+}
+
 export class SeoCrawlerService {
   private readonly tenantRepo: TenantRepository;
   private readonly analysisService: AuditAnalysisService;
@@ -434,6 +506,7 @@ export class SeoCrawlerService {
             contentHash: extracted.contentHash,
             structuredDataTypes: extracted.structuredDataTypes,
             structuredDataErrors: extracted.structuredDataErrors,
+            structuredDataIssues: extracted.structuredDataIssues,
             htmlLang: extracted.htmlLang,
             htmlDir: extracted.htmlDir,
             hasViewport: extracted.hasViewport,
@@ -459,6 +532,7 @@ export class SeoCrawlerService {
         }
       }
 
+      recomputeShortestClickDepths(pageRows, site.baseUrl);
       for (const row of pageRows) {
         row.inlinksCount = inboundCountMap.get(row.normalizedUrl) ?? 0;
       }

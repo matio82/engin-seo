@@ -416,7 +416,9 @@ export default async function SiteDetailPage({
                   <th style={{ padding: "8px" }}>وضعیت HTTP</th>
                   <th style={{ padding: "8px" }}>ایندکس‌پذیری</th>
                   <th style={{ padding: "8px" }}>عنوان (Title)</th>
+                  <th style={{ padding: "8px" }}>عمق کلیک</th>
                   <th style={{ padding: "8px" }}>لینک ورودی</th>
+                  <th style={{ padding: "8px" }}>اسکیما (JSON-LD)</th>
                   <th style={{ padding: "8px" }}>تعداد کلمات</th>
                 </tr>
               </thead>
@@ -452,7 +454,34 @@ export default async function SiteDetailPage({
                       {page.title ?? "—"}
                     </td>
                     <td className="mono" style={{ padding: "8px" }}>
+                      <span
+                        className={`badge ${
+                          page.depth >= 4 ? "badge-amber" : "badge-slate"
+                        }`}
+                      >
+                        {page.depth}
+                      </span>
+                    </td>
+                    <td className="mono" style={{ padding: "8px" }}>
                       {page.inlinksCount}
+                    </td>
+                    <td style={{ padding: "8px", maxWidth: "180px" }}>
+                      {page.structuredDataTypes.length > 0 ? (
+                        <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                          {page.structuredDataTypes.slice(0, 3).map((t) => (
+                            <span key={t} className="badge badge-teal mono" style={{ fontSize: "0.72rem" }}>
+                              {t}
+                            </span>
+                          ))}
+                          {page.structuredDataIssues.length > 0 && (
+                            <span className="badge badge-amber" style={{ fontSize: "0.72rem" }}>
+                              نقص ({page.structuredDataIssues.length})
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)" }}>—</span>
+                      )}
                     </td>
                     <td className="mono" style={{ padding: "8px" }}>
                       {page.wordCount}
