@@ -57,7 +57,9 @@ export function WordPressCmsPanel({
     initialOverview.connection?.wpSiteUrl ?? baseUrl,
   );
   const [username, setUsername] = useState(
-    initialOverview.connection?.username ?? "",
+    initialOverview.connection?.username === "__public_readonly__"
+      ? ""
+      : (initialOverview.connection?.username ?? ""),
   );
   const [appPassword, setAppPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,6 +69,7 @@ export function WordPressCmsPanel({
 
   const conn = overview.connection;
   const isConnected = conn?.status === "connected" || conn?.status === "error";
+  const isPublicReadOnly = conn?.username === "__public_readonly__";
 
   async function handleConnect(event: React.FormEvent) {
     event.preventDefault();
@@ -274,12 +277,16 @@ export function WordPressCmsPanel({
           </div>
           <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "var(--text-muted)" }}>
             {conn
-              ? `سایت: ${conn.wpSiteUrl} · کاربر: ${conn.username}${
+              ? `سایت: ${conn.wpSiteUrl} · ${
+                  isPublicReadOnly
+                    ? "حالت: اسکن عمومی REST (فقط‌خواندنی)"
+                    : `کاربر: ${conn.username}`
+                }${
                   conn.lastSyncedAt
                     ? ` · آخرین اسکن: ${new Date(conn.lastSyncedAt).toLocaleString("fa-IR")}`
                     : ""
                 }`
-              : "با Application Password وردپرس متصل شوید تا برگه‌ها، نوشته‌ها و محصولات ووکامرس اسکن شوند و تغییرات متا فقط با تأیید دستی شما اعمال گردند."}
+              : "برای اسکن عمومی REST API وردپرس بدون نیاز به رمز «اتصال زنده وردپرس» را بزنید؛ یا با نام کاربری و Application Password برای ویرایش مستقیم متصل شوید."}
           </p>
         </div>
 
@@ -332,9 +339,8 @@ export function WordPressCmsPanel({
           <input
             type="text"
             className="input mono"
-            style={{ width: "160px" }}
-            placeholder="نام کاربری وردپرس"
-            required
+            style={{ width: "180px" }}
+            placeholder="نام کاربری (اختیاری)"
             value={username}
             disabled={busy}
             onChange={(e) => setUsername(e.target.value)}
@@ -343,8 +349,7 @@ export function WordPressCmsPanel({
             type="password"
             className="input mono"
             style={{ width: "210px" }}
-            placeholder="Application Password"
-            required
+            placeholder="Application Password (اختیاری)"
             value={appPassword}
             disabled={busy}
             onChange={(e) => setAppPassword(e.target.value)}
@@ -352,7 +357,7 @@ export function WordPressCmsPanel({
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={busy || !username.trim() || appPassword.trim().length < 6}
+            disabled={busy}
           >
             {busy ? "در حال بررسی…" : "اتصال زنده وردپرس"}
           </button>

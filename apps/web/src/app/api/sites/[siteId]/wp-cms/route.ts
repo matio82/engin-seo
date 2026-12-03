@@ -15,8 +15,8 @@ const UuidSchema = z.string().uuid();
 
 const ConnectWpCmsSchema = z.object({
   wpSiteUrl: z.string().trim().max(2048).optional(),
-  username: z.string().trim().min(1).max(120),
-  appPassword: z.string().trim().min(6).max(256),
+  username: z.string().trim().max(120).optional(),
+  appPassword: z.string().trim().max(256).optional(),
 });
 
 export async function GET(

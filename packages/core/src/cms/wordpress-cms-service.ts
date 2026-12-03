@@ -24,6 +24,7 @@ export type WordPressCmsErrorCode =
   | "WP_CMS_AUTH_FAILED"
   | "WP_CMS_API_ERROR"
   | "WP_CMS_CONFLICT"
+  | "WP_CMS_READONLY"
   | "WP_CMS_VALIDATION";
 
 export class WordPressCmsError extends Error {
@@ -190,11 +191,12 @@ export function createDefaultWordPressRestTransport(): WordPressRestTransport {
       fetchOptions?: SafeFetchOptions | undefined;
     },
   ): Promise<unknown> {
-    const authHeader = buildBasicAuthHeader(options.username, options.appPassword);
     const headers: Record<string, string> = {
-      Authorization: authHeader,
       Accept: "application/json",
     };
+    if (options.username && options.appPassword) {
+      headers.Authorization = buildBasicAuthHeader(options.username, options.appPassword);
+    }
     let serializedBody: string | undefined;
     if (options.body) {
       headers["Content-Type"] = "application/json";
@@ -242,21 +244,28 @@ export function createDefaultWordPressRestTransport(): WordPressRestTransport {
   return {
     async verifyAndDiscover(params) {
       const base = params.wpSiteUrl.replace(/\/+$/, "");
+      const hasAuth = Boolean(params.username && params.appPassword);
       const [indexPayload, mePayload] = await Promise.all([
         wpJsonFetch(`${base}/wp-json/`, {
           username: params.username,
           appPassword: params.appPassword,
           fetchOptions: params.fetchOptions,
         }),
-        wpJsonFetch(`${base}/wp-json/wp/v2/users/me?context=edit`, {
-          username: params.username,
-          appPassword: params.appPassword,
-          fetchOptions: params.fetchOptions,
-        }),
+        hasAuth
+          ? wpJsonFetch(`${base}/wp-json/wp/v2/users/me?context=edit`, {
+              username: params.username,
+              appPassword: params.appPassword,
+              fetchOptions: params.fetchOptions,
+            })
+          : wpJsonFetch(`${base}/wp-json/wp/v2/posts?per_page=1&_fields=id`, {
+              username: "",
+              appPassword: "",
+              fetchOptions: params.fetchOptions,
+            }),
       ]);
 
       const idxObj = (indexPayload ?? {}) as Record<string, unknown>;
-      const meObj = (mePayload ?? {}) as Record<string, unknown>;
+      const meObj = (!Array.isArray(mePayload) && mePayload ? mePayload : {}) as Record<string, unknown>;
       const namespaces = Array.isArray(idxObj.namespaces)
         ? idxObj.namespaces.filter((n): n is string => typeof n === "string")
         : [];
@@ -267,19 +276,21 @@ export function createDefaultWordPressRestTransport(): WordPressRestTransport {
         namespaces,
         seoPlugin: detected.seoPlugin,
         woocommerceActive: detected.woocommerceActive,
-        userLogin:
-          typeof meObj.slug === "string"
+        userLogin: hasAuth
+          ? typeof meObj.slug === "string"
             ? meObj.slug
             : typeof meObj.name === "string"
               ? meObj.name
-              : params.username,
+              : params.username
+          : "__public_readonly__",
       };
     },
 
     async listItems(params) {
       const base = params.wpSiteUrl.replace(/\/+$/, "");
       const seg = endpointSegmentForResource(params.resourceType);
-      const url = `${base}/wp-json/wp/v2/${seg}?per_page=${Math.min(Math.max(params.limit, 1), 25)}&status=publish&context=edit`;
+      const hasAuth = Boolean(params.username && params.appPassword);
+      const url = `${base}/wp-json/wp/v2/${seg}?per_page=${Math.min(Math.max(params.limit, 1), 25)}&status=publish${hasAuth ? "&context=edit" : ""}`;
       const payload = await wpJsonFetch(url, {
         username: params.username,
         appPassword: params.appPassword,
@@ -294,9 +305,10 @@ export function createDefaultWordPressRestTransport(): WordPressRestTransport {
     async getItem(params) {
       const base = params.wpSiteUrl.replace(/\/+$/, "");
       const seg = endpointSegmentForResource(params.resourceType);
+      const hasAuth = Boolean(params.username && params.appPassword);
       try {
         const payload = await wpJsonFetch(
-          `${base}/wp-json/wp/v2/${seg}/${params.wpObjectId}?context=edit`,
+          `${base}/wp-json/wp/v2/${seg}/${params.wpObjectId}${hasAuth ? "?context=edit" : ""}`,
           {
             username: params.username,
             appPassword: params.appPassword,
@@ -503,8 +515,8 @@ export class WordPressCmsService {
     siteId: string,
     input: {
       wpSiteUrl?: string | undefined;
-      username: string;
-      appPassword: string;
+      username?: string | undefined;
+      appPassword?: string | undefined;
       ipAddress?: string | null | undefined;
       fetchOptions?: SafeFetchOptions | undefined;
     },
@@ -534,11 +546,12 @@ export class WordPressCmsService {
       );
     }
 
-    const username = input.username.trim();
-    const appPassword = input.appPassword.trim();
-    if (!username || appPassword.length < 6) {
+    const rawUsername = input.username?.trim() ?? "";
+    const rawPassword = input.appPassword?.trim() ?? "";
+    const isPublicReadOnly = !rawUsername && !rawPassword;
+    if (!isPublicReadOnly && (!rawUsername || rawPassword.length < 6)) {
       throw new WordPressCmsError(
-        "نام کاربری و Application Password معتبر وردپرس الزامی است.",
+        "در صورت وارد کردن اطلاعات ورود، نام کاربری و Application Password (حداقل ۶ کاراکتر) الزامی است؛ یا هر دو را خالی بگذارید تا اسکن عمومی انجام شود.",
         "WP_CMS_VALIDATION",
         400,
       );
@@ -546,13 +559,14 @@ export class WordPressCmsService {
 
     const discovery = await this.transport.verifyAndDiscover({
       wpSiteUrl,
-      username,
-      appPassword,
+      username: rawUsername,
+      appPassword: rawPassword,
       fetchOptions: input.fetchOptions,
     });
 
+    const username = isPublicReadOnly ? "__public_readonly__" : rawUsername;
     const encryptedAppPassword = encryptOAuthToken(
-      appPassword,
+      isPublicReadOnly ? "__PUBLIC_READONLY__" : rawPassword,
       this.tokenEncryptionKey,
     );
     const now = new Date();
@@ -658,10 +672,12 @@ export class WordPressCmsService {
       );
     }
 
-    const appPassword = decryptOAuthToken(
+    const rawToken = decryptOAuthToken(
       conn.encryptedAppPassword,
       this.tokenEncryptionKey,
     );
+    const effectiveUsername = conn.username === "__public_readonly__" ? "" : conn.username;
+    const appPassword = rawToken === "__PUBLIC_READONLY__" ? "" : rawToken;
     const perTypeLimit = Math.min(Math.max(options?.limit ?? 10, 1), 20);
 
     try {
@@ -674,7 +690,7 @@ export class WordPressCmsService {
         try {
           const batch = await this.transport.listItems({
             wpSiteUrl: conn.wpSiteUrl,
-            username: conn.username,
+            username: effectiveUsername,
             appPassword,
             resourceType: rt,
             limit: perTypeLimit,
@@ -954,6 +970,13 @@ export class WordPressCmsService {
       conn.encryptedAppPassword,
       this.tokenEncryptionKey,
     );
+    if (conn.username === "__public_readonly__" || appPassword === "__PUBLIC_READONLY__") {
+      throw new WordPressCmsError(
+        "این اتصال در حالت اسکن عمومی (فقط‌خواندنی) است؛ برای اعمال مستقیم تغییرات روی وردپرس، نام کاربری و Application Password را ثبت کنید.",
+        "WP_CMS_READONLY",
+        400,
+      );
+    }
 
     const liveItem = await this.transport.getItem({
       wpSiteUrl: conn.wpSiteUrl,

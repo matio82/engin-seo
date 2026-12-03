@@ -32,6 +32,9 @@ export function GitHubConnectionPanel({
       "main",
   );
   const [busy, setBusy] = useState(false);
+  const [directRepoUrl, setDirectRepoUrl] = useState("");
+  const [directBranch, setDirectBranch] = useState("");
+  const [directPat, setDirectPat] = useState("");
   const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(initialNotice);
 
@@ -165,6 +168,46 @@ export function GitHubConnectionPanel({
     }
   }
 
+  async function handleDirectConnect(event: React.FormEvent) {
+    event.preventDefault();
+    if (!directRepoUrl.trim()) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/sites/${siteId}/github`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "direct",
+          repoUrl: directRepoUrl.trim(),
+          branch: directBranch.trim() || undefined,
+          accessToken: directPat.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        connection?: GitHubOverview["connection"];
+        error?: string;
+      };
+      if (!res.ok || !data.connection) {
+        setError(data.error ?? "اتصال مستقیم به مخزن GitHub ناموفق بود.");
+        return;
+      }
+      setOverview((prev) => ({ ...prev, connection: data.connection! }));
+      setSelectedRepo(data.connection.selectedRepoFullName ?? "");
+      setSelectedBranch(data.connection.selectedBranch ?? "main");
+      setDirectPat("");
+      setNotice(
+        `مخزن ${data.connection.selectedRepoFullName}@${data.connection.selectedBranch ?? "main"} متصل شد. اکنون «تحلیل خودکار کد از GitHub» را بزنید.`,
+      );
+      router.refresh();
+    } catch {
+      setError("خطا در ارتباط با سرور برای اتصال مستقیم GitHub.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDisconnect() {
     setBusy(true);
     setError(null);
@@ -287,19 +330,71 @@ export function GitHubConnectionPanel({
         )}
       </div>
 
-      {!overview.oauthConfigured && (
+      {!overview.oauthConfigured && !conn && (
         <div
           style={{
             background: "var(--surface-muted)",
             padding: "10px 14px",
             borderRadius: "8px",
-            fontSize: "0.86rem",
+            fontSize: "0.84rem",
             color: "var(--text-muted)",
-            marginBottom: "12px",
+            marginBottom: "10px",
           }}
         >
-          تنظیمات GitHub App در سرور کامل نشده است (`GITHUB_CLIENT_ID` و `GITHUB_CLIENT_SECRET` باید در `.env` / Vercel ثبت شوند).
+          اتصال یک‌کلیکی OAuth به علت نبود <code className="mono">GITHUB_CLIENT_SECRET</code> غیرفعال است؛ اما از فرم زیر می‌توانید <strong>همین الان</strong> هر مخزن عمومی (یا خصوصی با توکن PAT) را متصل و تحلیل کنید.
         </div>
+      )}
+
+      {!conn && canManage && (
+        <form
+          onSubmit={handleDirectConnect}
+          style={{
+            background: "var(--surface-muted)",
+            padding: "12px",
+            borderRadius: "8px",
+            marginBottom: "12px",
+            display: "flex",
+            gap: "8px",
+            flexWrap: "wrap",
+            alignItems: "center",
+          }}
+        >
+          <input
+            type="text"
+            className="input mono"
+            style={{ minWidth: "230px", flex: 2 }}
+            placeholder="owner/repo یا https://github.com/owner/repo"
+            required
+            value={directRepoUrl}
+            disabled={busy}
+            onChange={(e) => setDirectRepoUrl(e.target.value)}
+          />
+          <input
+            type="text"
+            className="input mono"
+            style={{ width: "130px" }}
+            placeholder="شاخه (پیش‌فرض)"
+            value={directBranch}
+            disabled={busy}
+            onChange={(e) => setDirectBranch(e.target.value)}
+          />
+          <input
+            type="password"
+            className="input mono"
+            style={{ width: "185px" }}
+            placeholder="توکن PAT (اختیاری)"
+            value={directPat}
+            disabled={busy}
+            onChange={(e) => setDirectPat(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || !directRepoUrl.trim()}
+          >
+            {busy ? "در حال اتصال…" : "اتصال مستقیم مخزن"}
+          </button>
+        </form>
       )}
 
       {conn && (needsRepo || conn.availableRepos.length > 0) && canManage && (

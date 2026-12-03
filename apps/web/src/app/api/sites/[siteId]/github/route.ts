@@ -15,9 +15,17 @@ export const GITHUB_OAUTH_NONCE_COOKIE = "seo_github_oauth_nonce";
 const UuidSchema = z.string().uuid();
 
 const StartGitHubBodySchema = z
-  .object({
-    mode: z.enum(["install", "oauth"]).optional(),
-  })
+  .union([
+    z.object({
+      mode: z.literal("direct"),
+      repoUrl: z.string().trim().min(3).max(300),
+      branch: z.string().trim().min(1).max(120).optional(),
+      accessToken: z.string().trim().max(256).optional(),
+    }),
+    z.object({
+      mode: z.enum(["install", "oauth"]).optional(),
+    }),
+  ])
   .optional();
 
 const PatchGitHubBodySchema = z.union([
@@ -96,10 +104,28 @@ export async function POST(
       rawBody = await readJsonBody(request);
     }
     const parsed = StartGitHubBodySchema.safeParse(rawBody);
-    const mode = parsed.success ? (parsed.data?.mode ?? "install") : "install";
-
     const { ipAddress } = extractRequestMeta(request);
     const { githubAppService } = await getServices();
+
+    if (parsed.success && parsed.data && parsed.data.mode === "direct") {
+      const connection = await githubAppService.connectDirectRepository(
+        session.scope,
+        siteId,
+        {
+          repoUrl: parsed.data.repoUrl,
+          branch: parsed.data.branch,
+          accessToken: parsed.data.accessToken,
+          ipAddress,
+        },
+      );
+      return NextResponse.json({ connection });
+    }
+
+    const mode =
+      parsed.success && parsed.data && "mode" in parsed.data && parsed.data.mode !== "direct"
+        ? (parsed.data.mode ?? "install")
+        : "install";
+
     const { authUrl, nonce } = await githubAppService.createAuthorizationUrl(
       session.scope,
       siteId,

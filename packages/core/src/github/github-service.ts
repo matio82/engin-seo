@@ -89,6 +89,11 @@ export interface GitHubApiTransport {
     installationId: string,
   ): Promise<GitHubRepoSummary[]>;
 
+  getRepositoryInfo?(
+    accessToken: string,
+    repoFullName: string,
+  ): Promise<GitHubRepoSummary>;
+
   listRepoBranches(
     accessToken: string,
     repoFullName: string,
@@ -345,6 +350,31 @@ export function createDefaultGitHubTransport(): GitHubApiTransport {
         }));
     },
 
+    async getRepositoryInfo(accessToken, repoFullName) {
+      const [owner, repo] = repoFullName.split("/");
+      if (!owner || !repo) {
+        throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      const data = await githubJsonFetch<{
+        id?: number;
+        full_name?: string;
+        default_branch?: string;
+        private?: boolean;
+      }>(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+        accessToken ? { accessToken } : {},
+      );
+      if (!data.full_name) {
+        throw new GitHubError("اطلاعات مخزن از GitHub دریافت نشد.", "GITHUB_API_ERROR", 502);
+      }
+      return {
+        id: data.id ?? 0,
+        fullName: data.full_name,
+        defaultBranch: data.default_branch ?? "main",
+        private: Boolean(data.private),
+      };
+    },
+
     async getBranchHeadSha(accessToken, repoFullName, branch) {
       const [owner, repo] = repoFullName.split("/");
       if (!owner || !repo) return null;
@@ -376,7 +406,7 @@ export function createDefaultGitHubTransport(): GitHubApiTransport {
           "User-Agent": "seo-engine-analyzer",
           "X-GitHub-Api-Version": "2022-11-28",
         };
-        if (includeAuthHeader && parsed.hostname === "api.github.com") {
+        if (accessToken && includeAuthHeader && parsed.hostname === "api.github.com") {
           headers.Authorization = `Bearer ${accessToken}`;
         }
 
@@ -1021,7 +1051,8 @@ export class GitHubAppService {
       connection.accessTokenExpiresAt.getTime() <= Date.now() + 60_000;
 
     if (!needsRefresh) {
-      return decryptOAuthToken(connection.encryptedAccessToken, encKey);
+      const tok = decryptOAuthToken(connection.encryptedAccessToken, encKey);
+      return tok === "__PUBLIC_REPO__" ? "" : tok;
     }
 
     if (!connection.encryptedRefreshToken || !this.isOAuthConfigured) {
@@ -1155,6 +1186,9 @@ export class GitHubAppService {
     }
 
     const token = await this.resolveValidAccessToken(existing);
+    if (!token) {
+      return serializeGitHubConnection(existing);
+    }
     const installations = await this.transport.listUserInstallations(token);
     const ids = new Set<string>();
     if (existing.installationId) ids.add(existing.installationId);
@@ -1186,6 +1220,140 @@ export class GitHubAppService {
       .returning();
 
     return serializeGitHubConnection(updated!);
+  }
+
+  async connectDirectRepository(
+    scope: TenantScope,
+    siteId: string,
+    input: {
+      repoUrl: string;
+      branch?: string | undefined;
+      accessToken?: string | undefined;
+      ipAddress?: string | null | undefined;
+    },
+  ): Promise<SerializedGitHubConnection> {
+    if (scope.role === "viewer") {
+      throw new TenantError(
+        "کاربر مشاهده‌گر مجاز به اتصال GitHub نیست.",
+        "FORBIDDEN",
+        403,
+      );
+    }
+
+    const site = await this.tenantRepo.getSite(scope, siteId);
+    const raw = input.repoUrl.trim();
+    let repoFullName = raw;
+    if (/^https?:\/\//i.test(raw)) {
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(raw);
+      } catch {
+        throw new GitHubError("آدرس مخزن GitHub معتبر نیست.", "GITHUB_API_ERROR", 400);
+      }
+      if (parsedUrl.hostname !== "github.com" && parsedUrl.hostname !== "www.github.com") {
+        throw new GitHubError("فقط نشانی‌های github.com پشتیبانی می‌شوند.", "GITHUB_API_ERROR", 400);
+      }
+      const parts = parsedUrl.pathname.replace(/^\/+|\/+$/g, "").split("/");
+      if (parts.length < 2) {
+        throw new GitHubError("مسیر مخزن باید شامل مالک و نام مخزن (owner/repo) باشد.", "GITHUB_API_ERROR", 400);
+      }
+      repoFullName = `${parts[0]}/${parts[1]!.replace(/\.git$/i, "")}`;
+    } else {
+      const cleaned = raw.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
+      const parts = cleaned.split("/");
+      if (parts.length !== 2 || !parts[0] || !parts[1]) {
+        throw new GitHubError("فرمت مخزن باید owner/repo یا لینک github.com باشد.", "GITHUB_API_ERROR", 400);
+      }
+      repoFullName = `${parts[0]}/${parts[1]}`;
+    }
+
+    const pat = input.accessToken?.trim() ?? "";
+    const repoInfo: GitHubRepoSummary = this.transport.getRepositoryInfo
+      ? await this.transport.getRepositoryInfo(pat, repoFullName)
+      : {
+          id: 0,
+          fullName: repoFullName,
+          defaultBranch: input.branch?.trim() || "main",
+          private: Boolean(pat),
+        };
+
+    const chosenBranch = input.branch?.trim() || repoInfo.defaultBranch || "main";
+    const encKey =
+      this.tokenEncryptionKeyOverride ??
+      resolveSigningSecret(this.stateSecretOverride);
+    const encryptedAccessToken = encryptOAuthToken(
+      pat || "__PUBLIC_REPO__",
+      encKey,
+    );
+
+    const [existing] = await this.db
+      .select()
+      .from(githubConnections)
+      .where(
+        and(
+          eq(githubConnections.workspaceId, scope.workspaceId),
+          eq(githubConnections.siteId, site.id),
+        ),
+      )
+      .limit(1);
+
+    const now = new Date();
+    const ownerLabel = repoInfo.fullName.split("/")[0] || "public";
+    let saved: GitHubConnectionRow | undefined;
+
+    if (existing) {
+      [saved] = await this.db
+        .update(githubConnections)
+        .set({
+          githubLogin: pat ? `${ownerLabel} (PAT)` : `${ownerLabel} (عمومی)`,
+          installationId: null,
+          encryptedAccessToken,
+          encryptedRefreshToken: null,
+          accessTokenExpiresAt: null,
+          availableRepos: [repoInfo],
+          selectedRepoFullName: repoInfo.fullName,
+          selectedBranch: chosenBranch,
+          status: "connected",
+          updatedAt: now,
+        })
+        .where(eq(githubConnections.id, existing.id))
+        .returning();
+    } else {
+      [saved] = await this.db
+        .insert(githubConnections)
+        .values({
+          workspaceId: scope.workspaceId,
+          siteId: site.id,
+          githubLogin: pat ? `${ownerLabel} (PAT)` : `${ownerLabel} (عمومی)`,
+          installationId: null,
+          encryptedAccessToken,
+          encryptedRefreshToken: null,
+          accessTokenExpiresAt: null,
+          availableRepos: [repoInfo],
+          selectedRepoFullName: repoInfo.fullName,
+          selectedBranch: chosenBranch,
+          status: "connected",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+    }
+
+    await this.auditLogger.record({
+      workspaceId: scope.workspaceId,
+      actorUserId: scope.userId,
+      eventType: "github.connected",
+      targetType: "site",
+      targetId: site.id,
+      ipAddress: input.ipAddress ?? null,
+      metadata: {
+        mode: pat ? "direct_pat" : "direct_public",
+        selectedRepo: repoInfo.fullName,
+        branch: chosenBranch,
+      },
+    });
+
+    return serializeGitHubConnection(saved!);
   }
 
   async analyzeConnectedRepo(
@@ -1437,6 +1605,13 @@ export class GitHubAppService {
     const repoFullName = existing.selectedRepoFullName;
     const baseBranch = options.baseBranch?.trim() || existing.selectedBranch || "main";
     const token = await this.resolveValidAccessToken(existing);
+    if (!token) {
+      throw new GitHubError(
+        "این مخزن در حالت فقط‌خواندنی عمومی متصل شده است؛ برای ساخت Draft PR از اتصال OAuth یا توکن دسترسی (PAT) استفاده کنید. همچنین می‌توانید Diff و کد اصلاح‌شده را مستقیماً کپی کنید.",
+        "GITHUB_PR_PERMISSION_DENIED",
+        403,
+      );
+    }
     const branchName = `seo-engine/seo-fixes-${Date.now().toString(36)}`;
 
     try {
