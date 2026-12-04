@@ -1,10 +1,9 @@
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import {
   audits,
   crawledPages,
   findings,
-  gscSearchMetrics,
   notifications,
   pageSpeedMetrics,
   type AuditSummaryCounts,
@@ -13,6 +12,7 @@ import {
   type CwvStrategy,
   type PageSpeedMetricRow,
 } from "../db/schema.js";
+import { loadHealthyGscSearchMetrics } from "../gsc/queries.js";
 import type { TenantScope } from "../domain/types.js";
 import { normalizeUrlForComparison } from "../persian/normalize.js";
 import { buildDiffedFindingRows } from "../rules/audit-diff.js";
@@ -486,18 +486,12 @@ export class PageSpeedService {
       const maxUrls = Math.min(Math.max(options?.maxUrls ?? 2, 1), 3);
       candidateUrls.push(site.baseUrl);
 
-      const gscTopPages = await this.db
-        .select()
-        .from(gscSearchMetrics)
-        .where(
-          and(
-            eq(gscSearchMetrics.workspaceId, scope.workspaceId),
-            eq(gscSearchMetrics.siteId, site.id),
-            isNull(gscSearchMetrics.query),
-          ),
-        )
-        .orderBy(desc(gscSearchMetrics.impressions))
-        .limit(5);
+      const gscTopPages = await loadHealthyGscSearchMetrics(
+        this.db,
+        scope.workspaceId,
+        site.id,
+        { pageOnly: true, orderByImpressions: true, limit: 5 },
+      );
 
       for (const row of gscTopPages) {
         if (candidateUrls.length >= maxUrls) break;

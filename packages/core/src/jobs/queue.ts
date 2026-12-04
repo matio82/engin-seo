@@ -250,16 +250,22 @@ export class JobQueueService {
     return rows[0] ?? null;
   }
 
-  async complete(jobId: string, workerId: string): Promise<void> {
-    await this.conn.db
-      .update(jobs)
-      .set({
-        status: "completed",
-        lockedAt: null,
-        lockedBy: null,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(jobs.id, jobId), eq(jobs.lockedBy, workerId)));
+  async complete(jobId: string, workerId: string): Promise<boolean> {
+    const rows = await this.conn.executeRawSql<{ id: string }>(
+      `
+      UPDATE jobs
+      SET status = 'completed',
+          locked_at = NULL,
+          locked_by = NULL,
+          updated_at = NOW()
+      WHERE id = $1
+        AND locked_by = $2
+        AND status = 'running'
+      RETURNING id
+      `,
+      [jobId, workerId],
+    );
+    return rows.length > 0;
   }
 
   async fail(
@@ -267,50 +273,63 @@ export class JobQueueService {
     workerId: string,
     errorMessage: string,
     retryDelaySeconds?: number,
-  ): Promise<"requeued" | "dead"> {
-    const [current] = await this.conn.db
-      .select({
-        attempts: jobs.attempts,
-        maxAttempts: jobs.maxAttempts,
-      })
-      .from(jobs)
-      .where(and(eq(jobs.id, jobId), eq(jobs.lockedBy, workerId)))
-      .limit(1);
+  ): Promise<"requeued" | "dead" | "lost_lock"> {
+    const safeError = errorMessage.slice(0, 1000);
+    const explicitDelay =
+      typeof retryDelaySeconds === "number" && Number.isFinite(retryDelaySeconds)
+        ? Math.max(0, Math.floor(retryDelaySeconds))
+        : null;
 
-    if (!current) {
-      return "dead";
+    const rows = await this.conn.executeRawSql<{ status: "pending" | "dead" }>(
+      `
+      UPDATE jobs
+      SET status = CASE WHEN attempts < max_attempts THEN 'pending' ELSE 'dead' END,
+          run_after = CASE
+            WHEN attempts < max_attempts THEN
+              NOW() + (
+                (CASE
+                  WHEN $4::int IS NOT NULL THEN $4::int
+                  ELSE LEAST(300, (POWER(2, LEAST(attempts, 10))::int * 5))
+                END) * INTERVAL '1 second'
+              )
+            ELSE run_after
+          END,
+          locked_at = NULL,
+          locked_by = NULL,
+          last_error = $3,
+          updated_at = NOW()
+      WHERE id = $1
+        AND locked_by = $2
+        AND status = 'running'
+      RETURNING status
+      `,
+      [jobId, workerId, safeError, explicitDelay],
+    );
+
+    const updated = rows[0];
+    if (!updated) {
+      return "lost_lock";
     }
+    return updated.status === "pending" ? "requeued" : "dead";
+  }
 
-    if (current.attempts < current.maxAttempts) {
-      const backoffSec =
-        retryDelaySeconds ?? Math.min(300, Math.pow(2, current.attempts) * 5);
-      const nextRunAt = new Date(Date.now() + backoffSec * 1000);
-      await this.conn.db
-        .update(jobs)
-        .set({
-          status: "pending",
-          runAfter: nextRunAt,
-          lockedAt: null,
-          lockedBy: null,
-          lastError: errorMessage.slice(0, 1000),
-          updatedAt: new Date(),
-        })
-        .where(eq(jobs.id, jobId));
-      return "requeued";
-    }
-
-    await this.conn.db
-      .update(jobs)
-      .set({
-        status: "dead",
-        lockedAt: null,
-        lockedBy: null,
-        lastError: errorMessage.slice(0, 1000),
-        updatedAt: new Date(),
-      })
-      .where(eq(jobs.id, jobId));
-
-    return "dead";
+  async releaseLease(jobId: string, workerId: string): Promise<boolean> {
+    const rows = await this.conn.executeRawSql<{ id: string }>(
+      `
+      UPDATE jobs
+      SET status = 'pending',
+          locked_at = NULL,
+          locked_by = NULL,
+          run_after = NOW(),
+          updated_at = NOW()
+      WHERE id = $1
+        AND locked_by = $2
+        AND status = 'running'
+      RETURNING id
+      `,
+      [jobId, workerId],
+    );
+    return rows.length > 0;
   }
 
   async reclaimExpiredLeases(leaseSeconds = 120): Promise<number> {
@@ -319,6 +338,7 @@ export class JobQueueService {
       `
       UPDATE jobs
       SET status = CASE WHEN attempts < max_attempts THEN 'pending' ELSE 'dead' END,
+          run_after = CASE WHEN attempts < max_attempts THEN NOW() ELSE run_after END,
           locked_at = NULL,
           locked_by = NULL,
           last_error = COALESCE(last_error, 'Worker lease expired'),

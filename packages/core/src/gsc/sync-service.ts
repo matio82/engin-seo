@@ -7,10 +7,13 @@ import {
   findings,
   gscConnections,
   gscSearchMetrics,
+  gscSyncBatches,
   gscUrlInspections,
   notifications,
   type AuditSummaryCounts,
   type GscSearchMetricRow,
+  type GscSyncBatchRow,
+  type GscSyncBatchStatus,
   type GscUrlInspectionRow,
 } from "../db/schema.js";
 import type { TenantScope } from "../domain/types.js";
@@ -22,6 +25,11 @@ import { SecurityAuditLogger } from "../security/audit-log.js";
 import { redactSensitiveData } from "../security/redaction.js";
 import { TenantError, TenantRepository } from "../tenants/repository.js";
 import {
+  listGscSyncBatches,
+  loadHealthyGscSearchMetrics,
+  loadHealthyGscUrlInspections,
+} from "./queries.js";
+import {
   type GscOAuthService,
   type SerializedGscConnection,
 } from "./oauth-service.js";
@@ -30,6 +38,32 @@ import {
   createDefaultGscTransport,
   type GscApiTransport,
 } from "./provider.js";
+
+export interface GscSyncBatchSummary {
+  id: string;
+  dateRangeStart: string;
+  dateRangeEnd: string;
+  status: GscSyncBatchStatus;
+  metricsCount: number;
+  inspectionsCount: number;
+  inspectionsRequested: number;
+  errorMessage: string | null;
+  fetchedAt: string;
+}
+
+function serializeSyncBatch(row: GscSyncBatchRow): GscSyncBatchSummary {
+  return {
+    id: row.id,
+    dateRangeStart: row.dateRangeStart,
+    dateRangeEnd: row.dateRangeEnd,
+    status: row.status,
+    metricsCount: row.metricsCount,
+    inspectionsCount: row.inspectionsCount,
+    inspectionsRequested: row.inspectionsRequested,
+    errorMessage: row.errorMessage,
+    fetchedAt: row.fetchedAt.toISOString(),
+  };
+}
 
 export interface GscQuickWinOpportunity {
   url: string;
@@ -80,10 +114,14 @@ export interface GscSiteOverview {
     userCanonical: string | null;
     lastCrawlTime: string | null;
   }>;
+  latestBatch?: GscSyncBatchSummary | null;
+  syncHistory?: GscSyncBatchSummary[];
 }
 
 export interface GscSyncResult {
   auditId: string;
+  syncBatchId: string;
+  syncStatus: GscSyncBatchStatus;
   metricsCount: number;
   inspectionsCount: number;
   summaryCounts: AuditSummaryCounts;
@@ -107,6 +145,7 @@ export function buildGscOverviewFromRows(params: {
   connection: SerializedGscConnection | null;
   metrics: ReadonlyArray<GscSearchMetricRow>;
   inspections: ReadonlyArray<GscUrlInspectionRow>;
+  batches?: ReadonlyArray<GscSyncBatchRow>;
 }): GscSiteOverview {
   const pageRows = params.metrics.filter((m) => !m.query);
   const queryRows = params.metrics.filter((m) => Boolean(m.query));
@@ -183,6 +222,8 @@ export function buildGscOverviewFromRows(params: {
       lastCrawlTime: insp.lastCrawlTime ? insp.lastCrawlTime.toISOString() : null,
     }));
 
+  const syncHistory = (params.batches ?? []).map(serializeSyncBatch);
+
   return {
     oauthConfigured: params.oauthConfigured,
     connection: params.connection,
@@ -204,6 +245,8 @@ export function buildGscOverviewFromRows(params: {
     topQueries,
     quickWins,
     inspections,
+    latestBatch: syncHistory[0] ?? null,
+    syncHistory,
   };
 }
 
@@ -235,27 +278,12 @@ export class GscSyncService {
       siteId,
     );
 
-    const [metrics, inspections] = await Promise.all([
-      this.db
-        .select()
-        .from(gscSearchMetrics)
-        .where(
-          and(
-            eq(gscSearchMetrics.workspaceId, scope.workspaceId),
-            eq(gscSearchMetrics.siteId, siteId),
-          ),
-        )
-        .limit(600),
-      this.db
-        .select()
-        .from(gscUrlInspections)
-        .where(
-          and(
-            eq(gscUrlInspections.workspaceId, scope.workspaceId),
-            eq(gscUrlInspections.siteId, siteId),
-          ),
-        )
-        .limit(100),
+    const [metrics, inspections, batches] = await Promise.all([
+      loadHealthyGscSearchMetrics(this.db, scope.workspaceId, siteId, {
+        limit: 600,
+      }),
+      loadHealthyGscUrlInspections(this.db, scope.workspaceId, siteId, 100),
+      listGscSyncBatches(this.db, scope.workspaceId, siteId, 15),
     ]);
 
     return buildGscOverviewFromRows({
@@ -263,6 +291,7 @@ export class GscSyncService {
       connection,
       metrics,
       inspections,
+      batches,
     });
   }
 
@@ -322,13 +351,28 @@ export class GscSyncService {
       ]);
     } catch (err) {
       const safeErr = redactSensitiveData(err) as { message?: string };
-      await this.db
-        .update(gscConnections)
-        .set({
-          lastSyncError: safeErr.message ?? "GSC fetch failed",
-          updatedAt: now,
-        })
-        .where(eq(gscConnections.id, connection.id));
+      const errMsg = (safeErr.message ?? "GSC fetch failed").slice(0, 1000);
+      await this.db.transaction(async (tx) => {
+        await tx.insert(gscSyncBatches).values({
+          workspaceId: scope.workspaceId,
+          siteId: site.id,
+          dateRangeStart: startDate,
+          dateRangeEnd: endDate,
+          status: "failed",
+          metricsCount: 0,
+          inspectionsCount: 0,
+          inspectionsRequested: 0,
+          errorMessage: errMsg,
+          fetchedAt: now,
+        });
+        await tx
+          .update(gscConnections)
+          .set({
+            lastSyncError: errMsg,
+            updatedAt: now,
+          })
+          .where(eq(gscConnections.id, connection.id));
+      });
       throw err;
     }
 
@@ -389,8 +433,10 @@ export class GscSyncService {
       pushCandidateUrl(page.url);
     }
 
+    const syncBatchId = crypto.randomUUID();
     const inspectionRowsToSave: Array<typeof gscUrlInspections.$inferInsert> =
       [];
+    const inspectionErrors: string[] = [];
     for (const targetUrl of candidateInspectUrls) {
       try {
         const insp = await provider.inspectUrlIndexStatus({
@@ -400,6 +446,7 @@ export class GscSyncService {
         inspectionRowsToSave.push({
           workspaceId: scope.workspaceId,
           siteId: site.id,
+          syncBatchId,
           pageUrl: insp.url,
           normalizedUrl: safeNormalizeUrl(insp.url),
           verdict: insp.verdict,
@@ -413,12 +460,21 @@ export class GscSyncService {
             : null,
           inspectedAt: now,
         });
-      } catch {
-        // Continue inspecting remaining priority URLs if one inspection hits transient limits
+      } catch (err) {
+        const safeErr = redactSensitiveData(err) as { message?: string };
+        inspectionErrors.push(
+          `${targetUrl}: ${safeErr.message ?? "URL inspection failed"}`,
+        );
       }
     }
 
-    const syncBatchId = crypto.randomUUID();
+    const batchStatus: GscSyncBatchStatus =
+      inspectionErrors.length > 0 ? "partial" : "complete";
+    const batchErrorSummary =
+      inspectionErrors.length > 0
+        ? inspectionErrors.slice(0, 5).join("; ").slice(0, 1000)
+        : null;
+
     const metricRowsToInsert: Array<typeof gscSearchMetrics.$inferInsert> = [
       ...pageMetrics.map((m) => ({
         workspaceId: scope.workspaceId,
@@ -453,14 +509,19 @@ export class GscSyncService {
     ];
 
     const savedData = await this.db.transaction(async (tx) => {
-      await tx
-        .delete(gscSearchMetrics)
-        .where(
-          and(
-            eq(gscSearchMetrics.workspaceId, scope.workspaceId),
-            eq(gscSearchMetrics.siteId, site.id),
-          ),
-        );
+      await tx.insert(gscSyncBatches).values({
+        id: syncBatchId,
+        workspaceId: scope.workspaceId,
+        siteId: site.id,
+        dateRangeStart: startDate,
+        dateRangeEnd: endDate,
+        status: batchStatus,
+        metricsCount: metricRowsToInsert.length,
+        inspectionsCount: inspectionRowsToSave.length,
+        inspectionsRequested: candidateInspectUrls.length,
+        errorMessage: batchErrorSummary,
+        fetchedAt: now,
+      });
 
       const savedMetrics: GscSearchMetricRow[] = [];
       for (let i = 0; i < metricRowsToInsert.length; i += 50) {
@@ -472,33 +533,20 @@ export class GscSyncService {
         savedMetrics.push(...inserted);
       }
 
-      if (inspectionRowsToSave.length > 0) {
-        await tx
-          .delete(gscUrlInspections)
-          .where(
-            and(
-              eq(gscUrlInspections.workspaceId, scope.workspaceId),
-              eq(gscUrlInspections.siteId, site.id),
-            ),
-          );
-        await tx.insert(gscUrlInspections).values(inspectionRowsToSave);
-      }
-
-      const savedInspections = await tx
-        .select()
-        .from(gscUrlInspections)
-        .where(
-          and(
-            eq(gscUrlInspections.workspaceId, scope.workspaceId),
-            eq(gscUrlInspections.siteId, site.id),
-          ),
-        );
+      const savedInspections: GscUrlInspectionRow[] =
+        inspectionRowsToSave.length > 0
+          ? await tx
+              .insert(gscUrlInspections)
+              .values(inspectionRowsToSave)
+              .returning()
+          : [];
 
       await tx
         .update(gscConnections)
         .set({
-          lastSyncedAt: now,
-          lastSyncError: null,
+          lastSyncedAt:
+            batchStatus === "complete" ? now : connection.lastSyncedAt ?? now,
+          lastSyncError: batchErrorSummary,
           updatedAt: now,
         })
         .where(eq(gscConnections.id, connection.id));
@@ -506,12 +554,29 @@ export class GscSyncService {
       return { savedMetrics, savedInspections };
     });
 
+    // If this sync was partial, preserve healthy complete historical data for diagnostics
+    const authoritativeMetrics =
+      batchStatus === "complete"
+        ? savedData.savedMetrics
+        : await loadHealthyGscSearchMetrics(this.db, scope.workspaceId, site.id, {
+            limit: 600,
+          });
+    const authoritativeInspections =
+      batchStatus === "complete"
+        ? savedData.savedInspections
+        : await loadHealthyGscUrlInspections(
+            this.db,
+            scope.workspaceId,
+            site.id,
+            100,
+          );
+
     const drafts = evaluateGscDiagnosticRules({
       siteBaseUrl: site.baseUrl,
       siteDomain: site.domain,
       pages: crawledPageRows,
-      metrics: savedData.savedMetrics,
-      inspections: savedData.savedInspections,
+      metrics: authoritativeMetrics,
+      inspections: authoritativeInspections,
     });
 
     const [createdAudit] = await this.db
@@ -619,6 +684,8 @@ export class GscSyncService {
     const overview = await this.getSiteGscOverview(scope, site.id);
     return {
       auditId: createdAudit.id,
+      syncBatchId,
+      syncStatus: batchStatus,
       metricsCount: savedData.savedMetrics.length,
       inspectionsCount: savedData.savedInspections.length,
       summaryCounts,

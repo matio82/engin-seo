@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T00:28:32.729Z",
-  "gitSha": "f11d9c1",
+  "generatedAt": "2026-12-04T00:48:41.934Z",
+  "gitSha": "9c8db97",
   "metrics": {
     "nodeCount": 62,
     "edgeCount": 162,
     "rulesCount": 61,
-    "dbTablesCount": 23,
-    "migrationsCount": 11,
-    "testFilesCount": 22,
+    "dbTablesCount": 25,
+    "migrationsCount": 12,
+    "testFilesCount": 23,
     "statusCounts": {
       "implemented": 59,
       "in_progress": 0,
@@ -21,7 +21,7 @@
     "valid": true,
     "danglingEdges": [],
     "missingFiles": [],
-    "checkedAt": "2026-12-04T00:28:32.788Z"
+    "checkedAt": "2026-12-04T00:48:41.992Z"
   },
   "nodes": [
     {
@@ -140,7 +140,7 @@
       "note": "فقط برای سایت‌های تاییدشده و با محافظ SSRF.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 297,
+      "lineCount": 311,
       "symbols": [
         "CompetitorBenchmarkPanel"
       ],
@@ -265,9 +265,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "security-and-persian.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -501,7 +501,7 @@
       "note": "Role viewer همیشه از تغییرات مسدود است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 884,
+      "lineCount": 877,
       "symbols": [
         "TenantError",
         "CreateSiteSchema",
@@ -513,9 +513,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts",
-        "stage11-health-score-and-reports.test.ts"
+        "stage10-github-readonly.test.ts"
       ]
     },
     {
@@ -574,7 +574,7 @@
       "note": "عمق کلیک واقعی حتی برای صفحات حاضر در sitemap را محاسبه می‌کند.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 655,
+      "lineCount": 667,
       "symbols": [
         "CrawlSiteOptions",
         "CrawlAuditResult",
@@ -583,6 +583,7 @@
       ],
       "testFiles": [
         "crawler-and-verification.test.ts",
+        "phase1-reliability.test.ts",
         "rule-engine-and-diff.test.ts",
         "stage15-architecture-and-schema.test.ts",
         "stage17-competitor-benchmark.test.ts"
@@ -693,7 +694,7 @@
       "note": "نیازمند مالکیت تاییدشده دامنه است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 471,
+      "lineCount": 608,
       "symbols": [
         "CompetitorErrorCode",
         "CompetitorError",
@@ -701,6 +702,7 @@
         "CompetitorBenchmarkService"
       ],
       "testFiles": [
+        "phase1-reliability.test.ts",
         "stage17-competitor-benchmark.test.ts"
       ]
     },
@@ -713,8 +715,9 @@
       "note": "در صورت نبود APP_URL از VERCEL_PROJECT_PRODUCTION_URL می‌خواند.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 629,
+      "lineCount": 696,
       "symbols": [
+        "GscSyncBatchSummary",
         "GscQuickWinOpportunity",
         "GscSiteOverview",
         "GscSyncResult",
@@ -722,6 +725,7 @@
         "GscSyncService"
       ],
       "testFiles": [
+        "phase1-reliability.test.ts",
         "stage9-gsc-and-strategist.test.ts"
       ]
     },
@@ -734,7 +738,7 @@
       "note": "فقط برای دامنه‌های تاییدشده و با کنترل SSRF اجرا می‌شود.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 761,
+      "lineCount": 755,
       "symbols": [
         "PageSpeedErrorCode",
         "PageSpeedError",
@@ -792,7 +796,7 @@
       "note": "هم با apps/worker و هم با Vercel after() بدون تداخل کار می‌کند.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 344,
+      "lineCount": 364,
       "symbols": [
         "EnqueueJobInput",
         "EnqueueJobResult",
@@ -803,6 +807,7 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "stage5-workflow.test.ts",
         "worker.test.ts"
       ]
@@ -1013,9 +1018,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts",
-        "stage11-health-score-and-reports.test.ts"
+        "stage10-github-readonly.test.ts"
       ]
     },
     {
@@ -1027,7 +1032,7 @@
       "note": "دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1046,9 +1051,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1060,7 +1065,7 @@
       "note": "ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1079,9 +1084,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1093,7 +1098,7 @@
       "note": "توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1112,9 +1117,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1126,7 +1131,7 @@
       "note": "با migration 0006_stiff_scrambler.sql اضافه شده است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1145,9 +1150,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1159,7 +1164,7 @@
       "note": "با migration 0007_fresh_scorpion.sql اضافه شده است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1178,9 +1183,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1192,7 +1197,7 @@
       "note": "با migration 0008_stiff_unus.sql اضافه شده است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1211,9 +1216,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1225,7 +1230,7 @@
       "note": "با migration 0010 اضافه شده است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1244,9 +1249,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1258,7 +1263,7 @@
       "note": "با migration 0010 اضافه شده است.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1277,9 +1282,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -1291,7 +1296,7 @@
       "note": "۲۳ جدول کامل در PostgreSQL.",
       "status": "implemented",
       "fileExists": true,
-      "lineCount": 1112,
+      "lineCount": 1176,
       "symbols": [
         "users",
         "workspaces",
@@ -1310,9 +1315,9 @@
         "auth-and-isolation.test.ts",
         "crawler-and-verification.test.ts",
         "job-queue.test.ts",
+        "phase1-reliability.test.ts",
         "robots-sitemap-html.test.ts",
-        "rule-engine-and-diff.test.ts",
-        "stage10-github-readonly.test.ts"
+        "rule-engine-and-diff.test.ts"
       ]
     },
     {
@@ -2462,6 +2467,10 @@
       "name": "gsc_search_metrics"
     },
     {
+      "symbol": "gscSyncBatches",
+      "name": "gsc_sync_batches"
+    },
+    {
       "symbol": "gscUrlInspections",
       "name": "gsc_url_inspections"
     },
@@ -2488,6 +2497,10 @@
     {
       "symbol": "competitorBenchmarks",
       "name": "competitor_benchmarks"
+    },
+    {
+      "symbol": "rateLimits",
+      "name": "rate_limits"
     }
   ],
   "migrations": [
@@ -2501,12 +2514,13 @@
     "0007_fresh_scorpion.sql",
     "0008_stiff_unus.sql",
     "0009_daily_scourge.sql",
-    "0010_absurd_johnny_blaze.sql"
+    "0010_absurd_johnny_blaze.sql",
+    "0011_sharp_firebrand.sql"
   ],
   "diffFromPrevious": {
-    "hasPrevious": false,
-    "previousAt": null,
-    "previousSha": null,
+    "hasPrevious": true,
+    "previousAt": "2026-12-03T23:59:08.969Z",
+    "previousSha": "f11d9c1",
     "addedNodes": [],
     "removedNodes": [],
     "statusChanged": [],
@@ -2514,6 +2528,491 @@
     "removedEdgesCount": 0
   },
   "historyTimeline": [
+    {
+      "generatedAt": "2026-12-04T00:48:41.934Z",
+      "gitSha": "9c8db97",
+      "fingerprint": "{\"nodes\":[[\"api-ai\",\"implemented\",\"api\",4],[\"api-audits\",\"implemented\",\"api\",4],[\"api-auth\",\"implemented\",\"api\",1],[\"api-comp\",\"implemented\",\"api\",4],[\"api-fix\",\"implemented\",\"api\",3],[\"api-gh\",\"implemented\",\"api\",5],[\"api-gsc\",\"implemented\",\"api\",1],[\"api-health\",\"implemented\",\"api\",2],[\"api-http\",\"implemented\",\"api\",10],[\"api-sites\",\"implemented\",\"api\",2],[\"api-wp\",\"implemented\",\"api\",4],[\"api-zip\",\"implemented\",\"api\",4],[\"core-ai\",\"implemented\",\"core\",9],[\"core-auth\",\"implemented\",\"core\",5],[\"core-comp\",\"implemented\",\"core\",4],[\"core-crawl\",\"implemented\",\"core\",4],[\"core-cwv\",\"implemented\",\"core\",12],[\"core-fix\",\"implemented\",\"core\",6],[\"core-gh\",\"implemented\",\"core\",10],[\"core-gsc\",\"implemented\",\"core\",6],[\"core-queue\",\"implemented\",\"core\",4],[\"core-ssrf\",\"implemented\",\"core\",5],[\"core-verify\",\"implemented\",\"core\",5],[\"core-wp\",\"implemented\",\"core\",10],[\"core-zip\",\"implemented\",\"core\",3],[\"db-audit-tbl\",\"implemented\",\"db\",12],[\"db-client\",\"implemented\",\"db\",5],[\"db-comp-tbl\",\"implemented\",\"db\",12],[\"db-core-tbl\",\"implemented\",\"db\",12],[\"db-cwv-tbl\",\"implemented\",\"db\",12],[\"db-fix-tbl\",\"implemented\",\"db\",12],[\"db-gh-tbl\",\"implemented\",\"db\",12],[\"db-gsc-tbl\",\"implemented\",\"db\",12],[\"db-ops-tbl\",\"implemented\",\"db\",12],[\"db-wp-tbl\",\"implemented\",\"db\",12],[\"infra-docs\",\"implemented\",\"infra\",0],[\"infra-supa\",\"implemented\",\"infra\",0],[\"infra-vercel\",\"implemented\",\"infra\",0],[\"infra-worker\",\"implemented\",\"infra\",4],[\"rule-arch\",\"unverified\",\"rules\",7],[\"rule-ast\",\"implemented\",\"rules\",2],[\"rule-cwv\",\"implemented\",\"rules\",2],[\"rule-engine\",\"implemented\",\"rules\",4],[\"rule-gsc\",\"implemented\",\"rules\",2],[\"rule-health\",\"implemented\",\"rules\",12],[\"rule-onpage\",\"unverified\",\"rules\",9],[\"rule-tech\",\"unverified\",\"rules\",5],[\"rule-wp\",\"implemented\",\"rules\",2],[\"ui-ai\",\"implemented\",\"ui\",1],[\"ui-auth\",\"implemented\",\"ui\",1],[\"ui-comp\",\"implemented\",\"ui\",1],[\"ui-cwv\",\"implemented\",\"ui\",1],[\"ui-dash\",\"implemented\",\"ui\",3],[\"ui-findings\",\"implemented\",\"ui\",2],[\"ui-fix\",\"implemented\",\"ui\",1],[\"ui-gh\",\"implemented\",\"ui\",1],[\"ui-gsc\",\"implemented\",\"ui\",1],[\"ui-health\",\"implemented\",\"ui\",2],[\"ui-invite\",\"implemented\",\"ui\",1],[\"ui-notif\",\"implemented\",\"ui\",2],[\"ui-site\",\"implemented\",\"ui\",1],[\"ui-wp\",\"implemented\",\"ui\",1]],\"edges\":[[\"api-ai\",\"api-http\"],[\"api-ai\",\"core-ai\"],[\"api-ai\",\"rule-engine\"],[\"api-audits\",\"api-http\"],[\"api-audits\",\"core-crawl\"],[\"api-audits\",\"core-queue\"],[\"api-auth\",\"api-http\"],[\"api-comp\",\"api-http\"],[\"api-comp\",\"core-comp\"],[\"api-fix\",\"api-http\"],[\"api-fix\",\"core-fix\"],[\"api-fix\",\"core-gh\"],[\"api-gh\",\"api-http\"],[\"api-gh\",\"core-gh\"],[\"api-gsc\",\"api-http\"],[\"api-gsc\",\"core-gsc\"],[\"api-health\",\"db-client\"],[\"api-http\",\"core-auth\"],[\"api-http\",\"db-client\"],[\"api-sites\",\"api-http\"],[\"api-sites\",\"core-cwv\"],[\"api-sites\",\"core-verify\"],[\"api-sites\",\"rule-health\"],[\"api-wp\",\"api-http\"],[\"api-wp\",\"core-wp\"],[\"api-zip\",\"api-http\"],[\"api-zip\",\"core-zip\"],[\"core-ai\",\"db-audit-tbl\"],[\"core-ai\",\"db-core-tbl\"],[\"core-ai\",\"db-gsc-tbl\"],[\"core-ai\",\"db-ops-tbl\"],[\"core-auth\",\"db-client\"],[\"core-auth\",\"db-core-tbl\"],[\"core-auth\",\"db-ops-tbl\"],[\"core-auth\",\"rule-health\"],[\"core-comp\",\"core-auth\"],[\"core-comp\",\"core-ssrf\"],[\"core-comp\",\"db-audit-tbl\"],[\"core-comp\",\"db-client\"],[\"core-comp\",\"db-comp-tbl\"],[\"core-comp\",\"db-core-tbl\"],[\"core-comp\",\"db-ops-tbl\"],[\"core-crawl\",\"core-auth\"],[\"core-crawl\",\"core-ssrf\"],[\"core-crawl\",\"db-audit-tbl\"],[\"core-crawl\",\"db-client\"],[\"core-crawl\",\"db-core-tbl\"],[\"core-crawl\",\"db-ops-tbl\"],[\"core-crawl\",\"rule-engine\"],[\"core-cwv\",\"core-auth\"],[\"core-cwv\",\"core-ssrf\"],[\"core-cwv\",\"db-audit-tbl\"],[\"core-cwv\",\"db-client\"],[\"core-cwv\",\"db-core-tbl\"],[\"core-cwv\",\"db-cwv-tbl\"],[\"core-cwv\",\"db-ops-tbl\"],[\"core-cwv\",\"rule-cwv\"],[\"core-cwv\",\"rule-engine\"],[\"core-fix\",\"db-core-tbl\"],[\"core-fix\",\"db-fix-tbl\"],[\"core-fix\",\"db-ops-tbl\"],[\"core-fix\",\"rule-ast\"],[\"core-fix\",\"rule-wp\"],[\"core-gh\",\"core-auth\"],[\"core-gh\",\"core-fix\"],[\"core-gh\",\"core-ssrf\"],[\"core-gh\",\"core-zip\"],[\"core-gh\",\"db-client\"],[\"core-gh\",\"db-core-tbl\"],[\"core-gh\",\"db-fix-tbl\"],[\"core-gh\",\"db-gh-tbl\"],[\"core-gh\",\"db-ops-tbl\"],[\"core-gsc\",\"core-auth\"],[\"core-gsc\",\"db-audit-tbl\"],[\"core-gsc\",\"db-client\"],[\"core-gsc\",\"db-core-tbl\"],[\"core-gsc\",\"db-gsc-tbl\"],[\"core-gsc\",\"rule-engine\"],[\"core-gsc\",\"rule-gsc\"],[\"core-queue\",\"core-auth\"],[\"core-queue\",\"db-client\"],[\"core-queue\",\"db-core-tbl\"],[\"core-queue\",\"db-ops-tbl\"],[\"core-ssrf\",\"db-core-tbl\"],[\"core-verify\",\"core-auth\"],[\"core-verify\",\"core-ssrf\"],[\"core-verify\",\"db-client\"],[\"core-verify\",\"db-core-tbl\"],[\"core-wp\",\"core-auth\"],[\"core-wp\",\"core-ssrf\"],[\"core-wp\",\"db-client\"],[\"core-wp\",\"db-core-tbl\"],[\"core-wp\",\"db-ops-tbl\"],[\"core-wp\",\"db-wp-tbl\"],[\"core-zip\",\"core-auth\"],[\"core-zip\",\"core-fix\"],[\"core-zip\",\"db-audit-tbl\"],[\"core-zip\",\"db-client\"],[\"core-zip\",\"db-core-tbl\"],[\"core-zip\",\"rule-ast\"],[\"core-zip\",\"rule-engine\"],[\"core-zip\",\"rule-wp\"],[\"db-audit-tbl\",\"db-client\"],[\"db-client\",\"db-core-tbl\"],[\"db-comp-tbl\",\"db-client\"],[\"db-core-tbl\",\"db-client\"],[\"db-cwv-tbl\",\"db-client\"],[\"db-fix-tbl\",\"db-client\"],[\"db-gh-tbl\",\"db-client\"],[\"db-gsc-tbl\",\"db-client\"],[\"db-ops-tbl\",\"db-client\"],[\"db-wp-tbl\",\"db-client\"],[\"infra-docs\",\"core-auth\"],[\"infra-docs\",\"infra-vercel\"],[\"infra-supa\",\"db-client\"],[\"infra-vercel\",\"api-audits\"],[\"infra-vercel\",\"api-http\"],[\"infra-vercel\",\"infra-supa\"],[\"infra-worker\",\"core-crawl\"],[\"infra-worker\",\"core-gsc\"],[\"infra-worker\",\"core-queue\"],[\"infra-worker\",\"core-zip\"],[\"rule-arch\",\"rule-health\"],[\"rule-ast\",\"rule-engine\"],[\"rule-cwv\",\"db-core-tbl\"],[\"rule-cwv\",\"rule-engine\"],[\"rule-cwv\",\"rule-health\"],[\"rule-engine\",\"core-auth\"],[\"rule-engine\",\"db-audit-tbl\"],[\"rule-engine\",\"db-client\"],[\"rule-engine\",\"db-core-tbl\"],[\"rule-engine\",\"rule-arch\"],[\"rule-engine\",\"rule-onpage\"],[\"rule-engine\",\"rule-tech\"],[\"rule-gsc\",\"db-core-tbl\"],[\"rule-gsc\",\"rule-engine\"],[\"rule-health\",\"db-audit-tbl\"],[\"rule-health\",\"db-core-tbl\"],[\"rule-health\",\"db-gsc-tbl\"],[\"rule-health\",\"rule-engine\"],[\"rule-wp\",\"rule-engine\"],[\"rule-wp\",\"rule-health\"],[\"ui-ai\",\"api-ai\"],[\"ui-auth\",\"api-auth\"],[\"ui-comp\",\"api-comp\"],[\"ui-cwv\",\"api-sites\"],[\"ui-cwv\",\"core-cwv\"],[\"ui-dash\",\"api-sites\"],[\"ui-dash\",\"ui-notif\"],[\"ui-findings\",\"api-ai\"],[\"ui-findings\",\"rule-health\"],[\"ui-fix\",\"api-fix\"],[\"ui-gh\",\"api-gh\"],[\"ui-gsc\",\"api-gsc\"],[\"ui-health\",\"api-sites\"],[\"ui-health\",\"rule-health\"],[\"ui-invite\",\"api-gsc\"],[\"ui-notif\",\"api-sites\"],[\"ui-site\",\"api-audits\"],[\"ui-site\",\"api-sites\"],[\"ui-site\",\"api-zip\"],[\"ui-wp\",\"api-wp\"]],\"rules\":61,\"tables\":25}",
+      "nodeCount": 62,
+      "edgeCount": 162,
+      "rulesCount": 61,
+      "dbTablesCount": 25,
+      "nodes": [
+        {
+          "id": "ui-auth",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-dash",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-site",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-gsc",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-gh",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-fix",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-wp",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-comp",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-cwv",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-invite",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-ai",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-health",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-findings",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "ui-notif",
+          "status": "implemented",
+          "cluster": "ui"
+        },
+        {
+          "id": "api-http",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-auth",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-sites",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-audits",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-zip",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-fix",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-wp",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-comp",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-gsc",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-gh",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-ai",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "api-health",
+          "status": "implemented",
+          "cluster": "api"
+        },
+        {
+          "id": "core-auth",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-verify",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-ssrf",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-crawl",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-zip",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-fix",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-gh",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-wp",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-comp",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-gsc",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-cwv",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-ai",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "core-queue",
+          "status": "implemented",
+          "cluster": "core"
+        },
+        {
+          "id": "rule-engine",
+          "status": "implemented",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-tech",
+          "status": "unverified",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-onpage",
+          "status": "unverified",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-arch",
+          "status": "unverified",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-gsc",
+          "status": "implemented",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-cwv",
+          "status": "implemented",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-ast",
+          "status": "implemented",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-wp",
+          "status": "implemented",
+          "cluster": "rules"
+        },
+        {
+          "id": "rule-health",
+          "status": "implemented",
+          "cluster": "rules"
+        },
+        {
+          "id": "db-client",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-core-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-audit-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-gsc-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-gh-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-cwv-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-fix-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-wp-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-comp-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "db-ops-tbl",
+          "status": "implemented",
+          "cluster": "db"
+        },
+        {
+          "id": "infra-worker",
+          "status": "implemented",
+          "cluster": "infra"
+        },
+        {
+          "id": "infra-vercel",
+          "status": "implemented",
+          "cluster": "infra"
+        },
+        {
+          "id": "infra-supa",
+          "status": "implemented",
+          "cluster": "infra"
+        },
+        {
+          "id": "infra-docs",
+          "status": "implemented",
+          "cluster": "infra"
+        }
+      ],
+      "edgeKeys": [
+        "ui-auth->api-auth",
+        "ui-dash->api-sites",
+        "ui-dash->ui-notif",
+        "ui-notif->api-sites",
+        "ui-site->api-sites",
+        "ui-site->api-audits",
+        "ui-site->api-zip",
+        "ui-gsc->api-gsc",
+        "ui-gh->api-gh",
+        "ui-fix->api-fix",
+        "ui-wp->api-wp",
+        "ui-comp->api-comp",
+        "ui-cwv->api-sites",
+        "ui-cwv->core-cwv",
+        "ui-invite->api-gsc",
+        "ui-ai->api-ai",
+        "ui-health->api-sites",
+        "ui-health->rule-health",
+        "ui-findings->api-ai",
+        "ui-findings->rule-health",
+        "api-auth->api-http",
+        "api-sites->api-http",
+        "api-audits->api-http",
+        "api-zip->api-http",
+        "api-gsc->api-http",
+        "api-gh->api-http",
+        "api-fix->api-http",
+        "api-fix->core-fix",
+        "api-fix->core-gh",
+        "api-wp->api-http",
+        "api-wp->core-wp",
+        "api-comp->api-http",
+        "api-comp->core-comp",
+        "api-ai->api-http",
+        "api-health->db-client",
+        "api-http->core-auth",
+        "api-http->db-client",
+        "api-sites->core-verify",
+        "api-audits->core-queue",
+        "api-audits->core-crawl",
+        "api-zip->core-zip",
+        "api-gsc->core-gsc",
+        "api-gh->core-gh",
+        "api-ai->core-ai",
+        "api-ai->rule-engine",
+        "api-sites->core-cwv",
+        "api-sites->rule-health",
+        "core-wp->core-ssrf",
+        "core-wp->db-wp-tbl",
+        "core-wp->db-ops-tbl",
+        "core-comp->core-ssrf",
+        "core-comp->db-comp-tbl",
+        "core-comp->db-audit-tbl",
+        "core-comp->db-ops-tbl",
+        "core-gh->core-zip",
+        "core-gh->core-ssrf",
+        "core-gh->db-gh-tbl",
+        "core-gh->db-ops-tbl",
+        "core-gh->db-fix-tbl",
+        "core-auth->db-core-tbl",
+        "core-auth->db-ops-tbl",
+        "core-verify->core-ssrf",
+        "core-verify->db-core-tbl",
+        "core-crawl->core-ssrf",
+        "core-crawl->rule-engine",
+        "core-crawl->db-audit-tbl",
+        "core-crawl->db-ops-tbl",
+        "core-zip->rule-ast",
+        "core-zip->rule-wp",
+        "core-zip->rule-engine",
+        "core-zip->core-fix",
+        "core-zip->db-audit-tbl",
+        "core-fix->rule-ast",
+        "core-fix->rule-wp",
+        "core-fix->db-fix-tbl",
+        "core-fix->db-ops-tbl",
+        "core-gsc->rule-gsc",
+        "core-gsc->db-gsc-tbl",
+        "core-gsc->db-audit-tbl",
+        "core-cwv->core-ssrf",
+        "core-cwv->rule-cwv",
+        "core-cwv->db-cwv-tbl",
+        "core-cwv->db-audit-tbl",
+        "core-cwv->db-ops-tbl",
+        "core-ai->db-audit-tbl",
+        "core-ai->db-gsc-tbl",
+        "core-ai->db-ops-tbl",
+        "core-queue->db-ops-tbl",
+        "rule-cwv->rule-engine",
+        "rule-cwv->rule-health",
+        "rule-engine->rule-tech",
+        "rule-engine->rule-onpage",
+        "rule-engine->rule-arch",
+        "rule-engine->db-audit-tbl",
+        "rule-arch->rule-health",
+        "rule-ast->rule-engine",
+        "rule-wp->rule-engine",
+        "rule-wp->rule-health",
+        "rule-gsc->rule-engine",
+        "rule-health->rule-engine",
+        "rule-health->db-audit-tbl",
+        "rule-health->db-gsc-tbl",
+        "db-core-tbl->db-client",
+        "db-audit-tbl->db-client",
+        "db-gsc-tbl->db-client",
+        "db-gh-tbl->db-client",
+        "db-cwv-tbl->db-client",
+        "db-fix-tbl->db-client",
+        "db-wp-tbl->db-client",
+        "db-comp-tbl->db-client",
+        "db-ops-tbl->db-client",
+        "infra-worker->core-queue",
+        "infra-worker->core-crawl",
+        "infra-worker->core-zip",
+        "infra-worker->core-gsc",
+        "infra-vercel->api-http",
+        "infra-vercel->api-audits",
+        "infra-vercel->infra-supa",
+        "infra-supa->db-client",
+        "infra-docs->infra-vercel",
+        "infra-docs->core-auth",
+        "core-auth->db-client",
+        "core-auth->rule-health",
+        "core-verify->db-client",
+        "core-verify->core-auth",
+        "core-ssrf->db-core-tbl",
+        "core-crawl->db-client",
+        "core-crawl->db-core-tbl",
+        "core-crawl->core-auth",
+        "core-zip->db-client",
+        "core-zip->db-core-tbl",
+        "core-zip->core-auth",
+        "core-fix->db-core-tbl",
+        "core-gh->core-fix",
+        "core-gh->db-client",
+        "core-gh->db-core-tbl",
+        "core-gh->core-auth",
+        "core-wp->db-client",
+        "core-wp->db-core-tbl",
+        "core-wp->core-auth",
+        "core-comp->db-client",
+        "core-comp->db-core-tbl",
+        "core-comp->core-auth",
+        "core-gsc->db-client",
+        "core-gsc->db-core-tbl",
+        "core-gsc->rule-engine",
+        "core-gsc->core-auth",
+        "core-cwv->db-client",
+        "core-cwv->db-core-tbl",
+        "core-cwv->rule-engine",
+        "core-cwv->core-auth",
+        "core-ai->db-core-tbl",
+        "core-queue->db-client",
+        "core-queue->db-core-tbl",
+        "core-queue->core-auth",
+        "rule-engine->db-client",
+        "rule-engine->db-core-tbl",
+        "rule-engine->core-auth",
+        "rule-gsc->db-core-tbl",
+        "rule-cwv->db-core-tbl",
+        "rule-health->db-core-tbl",
+        "db-client->db-core-tbl"
+      ]
+    },
     {
       "generatedAt": "2026-12-03T23:59:08.969Z",
       "gitSha": "f11d9c1",

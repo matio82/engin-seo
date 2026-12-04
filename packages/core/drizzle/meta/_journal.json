@@ -78,6 +78,13 @@
       "when": 1796256682305,
       "tag": "0010_absurd_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796344819275,
+      "tag": "0011_sharp_firebrand",
+      "breakpoints": true
     }
   ]
 }

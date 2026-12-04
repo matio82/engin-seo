@@ -47,7 +47,7 @@ flowchart LR
     CwvSvc["PageSpeedService + rules/cwv-rules.ts"]
     AiSvc["GuardedAiService + ai/guard.ts + GeminiAIProvider"]
     QueueSvc["JobQueueService + SchedulerService"]
-    DbLayer["db/client.ts + db/migrate.ts + db/schema.ts (23 tables)"]
+    DbLayer["db/client.ts + db/migrate.ts + db/schema.ts (25 tables)"]
   end
 
   subgraph Runtime["Execution & Storage"]
@@ -88,7 +88,7 @@ flowchart LR
 
 | Task / Feature Area | UI Component / Page | API Route(s) | Core Module(s) & Key Symbols | DB Tables | Companion Test(s) |
 |---|---|---|---|---|---|
-| **Auth, Sessions, CSRF, Cookies** | `apps/web/src/components/AuthForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `src/lib/http.ts` (`verifySameOrigin`, `shouldUseSecureCookies`, `getServerSession`) | `packages/core/src/auth/service.ts` (`AuthService`), `auth/password.ts` (`hashPassword`), `auth/session.ts`, `security/rate-limit.ts` | `users`, `sessions`, `workspaces`, `workspace_members` | `packages/core/src/__tests__/auth-and-isolation.test.ts`, `apps/web/src/__tests__/http.test.ts` |
+| **Auth, Sessions, CSRF, Cookies** | `apps/web/src/components/AuthForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `src/lib/http.ts` (`verifySameOrigin`, `shouldUseSecureCookies`, `getServerSession`) | `packages/core/src/auth/service.ts` (`AuthService`), `auth/password.ts` (`hashPassword`), `auth/session.ts`, `security/rate-limit.ts` (`PostgresRateLimiter`) | `users`, `sessions`, `workspaces`, `workspace_members`, `rate_limits` | `packages/core/src/__tests__/auth-and-isolation.test.ts`, `phase1-reliability.test.ts`, `apps/web/src/__tests__/http.test.ts` |
 | **Multi-Tenant, Quotas, Retention, Delete** | `apps/web/src/components/DashboardClient.tsx`, `app/dashboard/page.tsx` | `/api/workspaces/switch`, `/api/workspaces/current`, `/api/sites` | `packages/core/src/tenants/repository.ts` (`TenantRepository`: `deleteWorkspace`, `purgeExpiredAuditData`), `domain/types.ts` (`DEFAULT_WORKSPACE_QUOTAS`) | `workspaces`, `workspace_members`, `sites`, `security_audit_logs` | `auth-and-isolation.test.ts` |
 | **Site Ownership Verification (`DNS TXT` / HTTP)** | `SiteDetailClient.tsx`, `app/dashboard/sites/[siteId]/page.tsx` | `/api/sites/[siteId]/verify`, `/api/sites/[siteId]` | `packages/core/src/sites/verification.ts` (`DomainVerificationService`), `security/ssrf-policy.ts` | `sites`, `security_audit_logs` | `crawler-and-verification.test.ts`, `ssrf-and-fetch.test.ts` |
 | **Web Crawler, Robots, Sitemaps, SSRF** | `SiteDetailClient.tsx` (`handleStartCrawl` + 3s poll), `page.tsx` (depth & schema cols) | `/api/sites/[siteId]/audits`, `/api/audits/[auditId]` | `crawler/crawl-service.ts` (`SeoCrawlerService`, `recomputeShortestClickDepths`), `crawler/robots.ts`, `crawler/sitemap.ts`, `crawler/html-extractor.ts` (`structuredDataIssues`), `security/safe-fetch.ts` | `audits`, `crawled_pages`, `sites`, `notifications` | `crawler-and-verification.test.ts`, `robots-sitemap-html.test.ts`, `ssrf-and-fetch.test.ts`, `stage15-architecture-and-schema.test.ts` |
@@ -101,18 +101,18 @@ flowchart LR
 | **GitHub App Repo Analysis & Draft PRs** | `GitHubConnectionPanel.tsx`, `CodeFixProposalsPanel.tsx`, `SiteDetailClient.tsx` | `/api/sites/[siteId]/github`, `/api/sites/[siteId]/github/analyze`, `/api/sites/[siteId]/code-fixes/draft-pr`, `/api/integrations/github/callback` | `github/github-service.ts` (`GitHubAppService`), `security/oauth-state.ts`, `security/token-crypto.ts`, `code-analysis/analyze-zip-service.ts` | `github_connections`, `code_snapshots`, `code_fix_proposals`, `audits`, `findings`, `security_audit_logs` | `stage10-github-readonly.test.ts`, `stage13-code-fixes-and-draft-pr.test.ts` |
 | **Live WordPress REST API & Controlled CMS** | `WordPressCmsPanel.tsx` | `/api/sites/[siteId]/wp-cms`, `/api/sites/[siteId]/wp-cms/sync`, `/api/sites/[siteId]/wp-cms/proposals/[proposalId]` | `cms/wordpress-cms-service.ts` (`WordPressCmsService`), `security/safe-fetch.ts`, `security/token-crypto.ts` | `wp_cms_connections`, `wp_cms_change_proposals`, `notifications`, `security_audit_logs` | `stage16-wordpress-live-cms.test.ts` |
 | **Competitor Intelligence & SERP Gap** | `CompetitorBenchmarkPanel.tsx` | `/api/sites/[siteId]/competitors`, `/api/sites/[siteId]/competitors/[benchmarkId]` | `competitors/competitor-service.ts` (`CompetitorBenchmarkService`), `crawler/html-extractor.ts`, `security/safe-fetch.ts` | `competitor_benchmarks`, `crawled_pages`, `security_audit_logs` | `stage17-competitor-benchmark.test.ts` |
-| **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts`, `security/oauth-state.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts` |
+| **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/queries.ts`, `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts`, `security/oauth-state.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_sync_batches`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts`, `phase1-reliability.test.ts` |
 | **PageSpeed Insights, Core Web Vitals & JS Render** | `PageSpeedPanel.tsx`, `SiteHealthScorePanel.tsx` | `/api/sites/[siteId]/pagespeed` | `pagespeed/pagespeed-service.ts` (`PageSpeedService`, `parsePageSpeedInsightsPayload`), `rules/cwv-rules.ts` (`evaluateCwvDiagnosticRules`) | `page_speed_metrics`, `audits`, `findings`, `notifications`, `security_audit_logs` | `stage12-pagespeed-cwv.test.ts` |
 | **7-Layer AI Guard & Gemini 4 Strategist** | `AiInsightsPanel.tsx` | `/api/audits/[auditId]/ai` | `ai/schemas.ts` (`AI_TASK_TYPES`, `ALLOWED_GEMINI_MODELS`), `ai/guard.ts` (`buildSanitizedAiInput`, `parseAndFactCheckAiOutput`), `ai/gemini-provider.ts` (`GeminiAIProvider`), `ai/service.ts` (`GuardedAiService`) | `ai_analyses`, `workspaces`, `security_audit_logs` | `stage8-ai-guard.test.ts`, `stage9-gsc-and-strategist.test.ts` |
-| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (23 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0010` | All DB-backed tests (`npm test`) |
+| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (25 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0011` | All DB-backed tests (`npm test`) |
 | **Vercel / Build / Monorepo Config** | — | All heavy routes export `maxDuration = 300` | `apps/web/next.config.ts` (`outputFileTracingIncludes`), `apps/web/package.json`, `apps/web/vercel.json`, `.vercelignore`, `package.json` | — | `job-queue.test.ts`, `npm run build` |
 | **Field Eval CLI & Persian Normalization** | — | — | `audit-cli/field-eval.ts` (`npm run eval:field`), `persian/normalize.ts` (`normalizePersianText`, `normalizeUrlForComparison`) | — | `security-and-persian.test.ts` |
 
 ---
 
-## 3. Database Schema Entity Graph (23 PostgreSQL Tables)
+## 3. Database Schema Entity Graph (25 PostgreSQL Tables)
 
-Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0010`):
+Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0011`):
 
 ```mermaid
 erDiagram
@@ -130,6 +130,9 @@ erDiagram
   wp_cms_connections ||--o{ wp_cms_change_proposals : cms_edits
   sites ||--o{ competitor_benchmarks : rival_benchmarks
   sites ||--o{ site_onboarding_invites : client_invites
+  sites ||--o{ gsc_sync_batches : sync_history
+  gsc_sync_batches ||--o{ gsc_search_metrics : batches
+  gsc_sync_batches ||--o{ gsc_url_inspections : inspections
   sites ||--o{ gsc_search_metrics : search_analytics
   sites ||--o{ gsc_url_inspections : url_inspection
   sites ||--o{ page_speed_metrics : cwv_telemetry
@@ -140,6 +143,7 @@ erDiagram
   audits ||--o{ ai_analyses : guarded_ai
   workspaces ||--o{ notifications : alerts
   workspaces ||--o{ security_audit_logs : redacted_events
+  rate_limits["rate_limits (Atomic IP/Account)"]
 ```
 
 ---

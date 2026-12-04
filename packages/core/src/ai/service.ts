@@ -5,12 +5,14 @@ import {
   crawledPages,
   findings,
   gscConnections,
-  gscSearchMetrics,
-  gscUrlInspections,
   type AiAnalysisRow,
   type AiTaskType,
   type FindingRow,
 } from "../db/schema.js";
+import {
+  loadHealthyGscSearchMetrics,
+  loadHealthyGscUrlInspections,
+} from "../gsc/queries.js";
 import type { TenantScope } from "../domain/types.js";
 import { sortFindingsByPriority } from "../rules/engine.js";
 import { SecurityAuditLogger } from "../security/audit-log.js";
@@ -320,26 +322,10 @@ export class GuardedAiService {
             ),
           )
           .limit(1),
-        this.db
-          .select()
-          .from(gscSearchMetrics)
-          .where(
-            and(
-              eq(gscSearchMetrics.workspaceId, scope.workspaceId),
-              eq(gscSearchMetrics.siteId, audit.siteId),
-            ),
-          )
-          .limit(450),
-        this.db
-          .select()
-          .from(gscUrlInspections)
-          .where(
-            and(
-              eq(gscUrlInspections.workspaceId, scope.workspaceId),
-              eq(gscUrlInspections.siteId, audit.siteId),
-            ),
-          )
-          .limit(50),
+        loadHealthyGscSearchMetrics(this.db, scope.workspaceId, audit.siteId, {
+          limit: 450,
+        }),
+        loadHealthyGscUrlInspections(this.db, scope.workspaceId, audit.siteId, 50),
       ]);
 
     // Correlate latest completed crawl + zip + gsc audits for holistic root-cause analysis

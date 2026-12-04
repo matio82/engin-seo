@@ -37,6 +37,7 @@ export * from "./rules/audit-diff.js";
 export * from "./gsc/provider.js";
 export * from "./gsc/oauth-service.js";
 export * from "./gsc/onboarding-service.js";
+export * from "./gsc/queries.js";
 export * from "./gsc/sync-service.js";
 export * from "./pagespeed/pagespeed-service.js";
 export * from "./github/github-service.js";

@@ -305,8 +305,13 @@ export class SeoCrawlerService {
       const sitemapFallbackQueue: QueueCandidate[] = [];
       const visitedNormalized = new Set<string>();
       const queuedNormalized = new Set<string>();
+      const excludedByDepthNorms = new Set<string>();
 
       const enqueueCandidate = (candidate: QueueCandidate) => {
+        if (candidate.depth > maxDepth) {
+          excludedByDepthNorms.add(candidate.normalizedUrl);
+          return;
+        }
         if (
           visitedNormalized.has(candidate.normalizedUrl) ||
           queuedNormalized.has(candidate.normalizedUrl)
@@ -360,7 +365,12 @@ export class SeoCrawlerService {
           bfsQueue.length > 0
             ? bfsQueue.shift()!
             : sitemapFallbackQueue.shift()!;
-        if (visitedNormalized.has(candidate.normalizedUrl)) {
+        if (
+          candidate.depth > maxDepth ||
+          visitedNormalized.has(candidate.normalizedUrl) ||
+          (candidate.discoveredFrom === "sitemap" &&
+            excludedByDepthNorms.has(candidate.normalizedUrl))
+        ) {
           continue;
         }
         visitedNormalized.add(candidate.normalizedUrl);
@@ -457,6 +467,8 @@ export class SeoCrawlerService {
                 depth: candidate.depth + 1,
                 discoveredFrom: "internal_link",
               });
+            } else {
+              excludedByDepthNorms.add(outNorm);
             }
           }
 

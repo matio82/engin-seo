@@ -224,6 +224,20 @@ export function CompetitorBenchmarkPanel({
                   <div className="mono" style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "4px" }}>
                     {item.competitorUrl}
                   </div>
+                  {item.comparisonSummary.subScores && item.comparisonSummary.subScores.length > 0 && (
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
+                      {item.comparisonSummary.subScores.map((sub) => (
+                        <span
+                          key={sub.dimension}
+                          className="badge badge-slate"
+                          title={`${sub.explanation} (${sub.ownValue} در برابر ${sub.competitorValue})`}
+                          style={{ fontSize: "0.73rem" }}
+                        >
+                          {sub.label}: {sub.score === null ? "—" : `${sub.score}/100`}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {canManage && (

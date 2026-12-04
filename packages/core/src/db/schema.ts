@@ -721,6 +721,39 @@ export const gscSearchMetrics = pgTable(
       table.syncedAt,
     ),
     index("gsc_search_metrics_url_idx").on(table.siteId, table.normalizedUrl),
+    index("gsc_search_metrics_batch_idx").on(table.syncBatchId),
+  ],
+);
+
+export type GscSyncBatchStatus = "complete" | "partial" | "failed";
+
+export const gscSyncBatches = pgTable(
+  "gsc_sync_batches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    dateRangeStart: text("date_range_start").notNull(),
+    dateRangeEnd: text("date_range_end").notNull(),
+    status: text("status").$type<GscSyncBatchStatus>().notNull(),
+    metricsCount: integer("metrics_count").notNull().default(0),
+    inspectionsCount: integer("inspections_count").notNull().default(0),
+    inspectionsRequested: integer("inspections_requested").notNull().default(0),
+    errorMessage: text("error_message"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("gsc_sync_batches_site_fetched_idx").on(
+      table.workspaceId,
+      table.siteId,
+      table.fetchedAt,
+    ),
   ],
 );
 
@@ -734,6 +767,7 @@ export const gscUrlInspections = pgTable(
     siteId: uuid("site_id")
       .notNull()
       .references(() => sites.id, { onDelete: "cascade" }),
+    syncBatchId: uuid("sync_batch_id"),
     pageUrl: text("page_url").notNull(),
     normalizedUrl: text("normalized_url").notNull(),
     verdict: text("verdict").$type<GscUrlVerdict>().notNull(),
@@ -748,10 +782,12 @@ export const gscUrlInspections = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("gsc_url_inspections_site_url_idx").on(
+    index("gsc_url_inspections_site_url_idx").on(
       table.siteId,
       table.normalizedUrl,
+      table.inspectedAt,
     ),
+    index("gsc_url_inspections_batch_idx").on(table.syncBatchId),
     index("gsc_url_inspections_workspace_idx").on(
       table.workspaceId,
       table.siteId,
@@ -811,6 +847,7 @@ export type AiAnalysisRow = typeof aiAnalyses.$inferSelect;
 export type GscConnectionRow = typeof gscConnections.$inferSelect;
 export type SiteOnboardingInviteRow = typeof siteOnboardingInvites.$inferSelect;
 export type GscSearchMetricRow = typeof gscSearchMetrics.$inferSelect;
+export type GscSyncBatchRow = typeof gscSyncBatches.$inferSelect;
 export type GscUrlInspectionRow = typeof gscUrlInspections.$inferSelect;
 export type GitHubConnectionRow = typeof githubConnections.$inferSelect;
 
@@ -1052,9 +1089,21 @@ export interface CompetitorGapItem {
   actionFa: string;
 }
 
+export interface CompetitorSubScore {
+  dimension: "content" | "schema" | "headings" | "meta" | "links" | "speed";
+  label: string;
+  weight: number;
+  score: number | null;
+  ownValue: string;
+  competitorValue: string;
+  explanation: string;
+}
+
 export interface CompetitorGapReport {
   ownPageUrl: string;
   overallParityScore: number;
+  scoringModelVersion?: number;
+  subScores?: CompetitorSubScore[];
   gaps: CompetitorGapItem[];
   advantages: string[];
   missingSchemaTypes: string[];
@@ -1109,3 +1158,18 @@ export const competitorBenchmarks = pgTable(
 );
 
 export type CompetitorBenchmarkRow = typeof competitorBenchmarks.$inferSelect;
+
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull().default(1),
+    resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("rate_limits_reset_idx").on(table.resetAt)],
+);
+
+export type RateLimitRow = typeof rateLimits.$inferSelect;

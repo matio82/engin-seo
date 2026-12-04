@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -7,7 +7,6 @@ import {
   codeSnapshots,
   crawledPages,
   findings,
-  gscSearchMetrics,
   jobs,
   notifications,
   securityAuditLogs,
@@ -17,6 +16,7 @@ import {
   type AuditRow,
   type FindingRow,
 } from "../db/schema.js";
+import { loadHealthyGscSearchMetrics } from "../gsc/queries.js";
 import {
   FINDING_STATUSES,
   SCHEDULE_INTERVALS,
@@ -416,18 +416,11 @@ export class TenantRepository {
 
   async listSiteGscPageMetrics(scope: TenantScope, siteId: string, limit = 300) {
     await this.getSite(scope, siteId);
-    return this.db
-      .select()
-      .from(gscSearchMetrics)
-      .where(
-        and(
-          eq(gscSearchMetrics.workspaceId, scope.workspaceId),
-          eq(gscSearchMetrics.siteId, siteId),
-          isNull(gscSearchMetrics.query),
-        ),
-      )
-      .orderBy(desc(gscSearchMetrics.impressions))
-      .limit(Math.min(Math.max(limit, 1), 600));
+    return loadHealthyGscSearchMetrics(this.db, scope.workspaceId, siteId, {
+      pageOnly: true,
+      orderByImpressions: true,
+      limit: Math.min(Math.max(limit, 1), 600),
+    });
   }
 
   /**

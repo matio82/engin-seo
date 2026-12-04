@@ -13,7 +13,10 @@ import {
   type WorkspaceRole,
 } from "../domain/types.js";
 import { SecurityAuditLogger } from "../security/audit-log.js";
-import { InMemoryRateLimiter } from "../security/rate-limit.js";
+import {
+  PostgresRateLimiter,
+  type RateLimiter,
+} from "../security/rate-limit.js";
 import { assertValidSessionSecret } from "../security/redaction.js";
 import {
   hashPassword,
@@ -99,13 +102,16 @@ function buildWorkspaceSlug(name: string): string {
 export interface AuthServiceOptions {
   sessionSecret: string;
   nodeEnv?: string;
-  loginRateLimiter?: InMemoryRateLimiter;
+  loginRateLimiter?: RateLimiter;
+  ipRateLimiter?: RateLimiter;
+  accountRateLimiter?: RateLimiter;
 }
 
 export class AuthService {
   private readonly sessionSecret: string;
   private readonly nodeEnv: string | undefined;
-  private readonly loginLimiter: InMemoryRateLimiter;
+  private readonly ipLimiter: RateLimiter;
+  private readonly accountLimiter: RateLimiter;
   private readonly auditLogger: SecurityAuditLogger;
 
   constructor(
@@ -117,8 +123,13 @@ export class AuthService {
       options.sessionSecret,
       this.nodeEnv,
     );
-    this.loginLimiter =
-      options.loginRateLimiter ?? new InMemoryRateLimiter(10, 15 * 60 * 1000);
+    this.ipLimiter =
+      options.ipRateLimiter ??
+      options.loginRateLimiter ??
+      new PostgresRateLimiter(db, 15, 15 * 60 * 1000);
+    this.accountLimiter =
+      options.accountRateLimiter ??
+      new PostgresRateLimiter(db, 10, 15 * 60 * 1000);
     this.auditLogger = new SecurityAuditLogger(db);
   }
 
@@ -277,17 +288,34 @@ export class AuthService {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const rateLimitKey = `${meta.ipAddress ?? "unknown"}:${email}`;
-    const decision = this.loginLimiter.consume(rateLimitKey);
+    const accountLimitKey = `login:acct:${email}`;
+    const ipLimitKey = meta.ipAddress ? `login:ip:${meta.ipAddress}` : null;
 
-    if (!decision.allowed) {
+    const ipDecision = ipLimitKey
+      ? await this.ipLimiter.consume(ipLimitKey)
+      : { allowed: true, remaining: 1, retryAfterSeconds: 0 };
+    const accountDecision = await this.accountLimiter.consume(accountLimitKey);
+
+    if (!ipDecision.allowed || !accountDecision.allowed) {
+      const retryAfterSeconds = Math.max(
+        ipDecision.allowed ? 0 : ipDecision.retryAfterSeconds,
+        accountDecision.allowed ? 0 : accountDecision.retryAfterSeconds,
+      );
       await this.auditLogger.record({
         eventType: "auth.rate_limited",
-        metadata: { email, retryAfterSeconds: decision.retryAfterSeconds },
+        metadata: {
+          email,
+          retryAfterSeconds,
+          limitedBy: !ipDecision.allowed && !accountDecision.allowed
+            ? "ip_and_account"
+            : !ipDecision.allowed
+              ? "ip"
+              : "account",
+        },
         ipAddress: meta.ipAddress ?? null,
       });
       throw new AuthError(
-        `تعداد تلاش‌های ورود بیش از حد مجاز است. لطفاً ${decision.retryAfterSeconds} ثانیه دیگر تلاش کنید.`,
+        `تعداد تلاش‌های ورود بیش از حد مجاز است. لطفاً ${retryAfterSeconds} ثانیه دیگر تلاش کنید.`,
         "RATE_LIMITED",
         429,
       );
@@ -350,7 +378,10 @@ export class AuthService {
       );
     }
 
-    this.loginLimiter.reset(rateLimitKey);
+    await this.accountLimiter.reset(accountLimitKey);
+    if (ipLimitKey) {
+      await this.ipLimiter.reset(ipLimitKey);
+    }
 
     const rawToken = generateSessionToken();
     const tokenHash = hashSessionToken(

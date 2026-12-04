@@ -7,6 +7,7 @@ import {
   type CompetitorBenchmarkRow,
   type CompetitorGapItem,
   type CompetitorGapReport,
+  type CompetitorSubScore,
   type StructuredDataIssue,
 } from "../db/schema.js";
 import type { TenantScope } from "../domain/types.js";
@@ -195,16 +196,152 @@ function computeGapReport(params: {
     }
   }
 
-  let parityScore = own ? 88 : 70;
-  for (const gap of gaps) {
-    parityScore -= gap.severity === "high" ? 18 : gap.severity === "medium" ? 10 : 5;
+  const subScores: CompetitorSubScore[] = [];
+
+  if (own) {
+    // 1. Schema Parity (weight 0.25)
+    const matchedSchemas = Array.from(compTypes).filter((t) => ownTypes.has(t)).length;
+    const schemaScore =
+      compTypes.size === 0
+        ? ownTypes.size > 0
+          ? 100
+          : 70
+        : Math.round((matchedSchemas / compTypes.size) * 100);
+    subScores.push({
+      dimension: "schema",
+      label: "داده‌های ساختاریافته (Schema)",
+      weight: 0.25,
+      score: schemaScore,
+      ownValue: ownTypes.size > 0 ? Array.from(ownTypes).join(", ") : "ندارد",
+      competitorValue: compTypes.size > 0 ? Array.from(compTypes).join(", ") : "ندارد",
+      explanation:
+        missingSchemaTypes.length > 0
+          ? `فقدان ${missingSchemaTypes.length} نوع اسکیما نسبت به رقیب (${missingSchemaTypes.join("، ")})`
+          : "پوشش کامل انواع Schema.org رقیب",
+    });
+
+    // 2. Content Depth Parity (weight 0.25)
+    const compWords = Math.max(1, params.competitorSignals.wordCount);
+    const contentScore =
+      params.competitorSignals.wordCount === 0
+        ? own.wordCount > 0
+          ? 100
+          : 50
+        : Math.min(100, Math.round((own.wordCount / compWords) * 100));
+    subScores.push({
+      dimension: "content",
+      label: "عمق محتوای متنی",
+      weight: 0.25,
+      score: contentScore,
+      ownValue: `${own.wordCount} کلمه`,
+      competitorValue: `${params.competitorSignals.wordCount} کلمه`,
+      explanation: `نسبت حجم محتوای شما به رقیب (${contentScore}%)`,
+    });
+
+    // 3. Heading Structure Parity (weight 0.15)
+    const compH2 = params.competitorSignals.headings.h2.length;
+    const h1Score = own.h1Count === 1 ? 40 : own.h1Count > 0 ? 25 : 0;
+    const h2Ratio = compH2 === 0 ? (own.h2Count > 0 ? 1 : 0.7) : Math.min(1, own.h2Count / compH2);
+    const headingsScore = Math.min(100, Math.round(h1Score + h2Ratio * 60));
+    subScores.push({
+      dimension: "headings",
+      label: "ساختار هدینگ‌ها (H1/H2)",
+      weight: 0.15,
+      score: headingsScore,
+      ownValue: `H1:${own.h1Count} · H2:${own.h2Count}`,
+      competitorValue: `H1:${params.competitorSignals.headings.h1.length} · H2:${compH2}`,
+      explanation: `تطابق H1 استاندارد و عمق زیرعنوان‌های H2`,
+    });
+
+    // 4. Title & Meta Description Parity (weight 0.15)
+    let metaScore = 0;
+    if (own.title && own.title.trim().length >= 10) metaScore += 50;
+    if (own.metaDescription && own.metaDescription.trim().length >= 30) metaScore += 50;
+    else if (own.metaDescription) metaScore += 30;
+    subScores.push({
+      dimension: "meta",
+      label: "متا تایتل و دیسکریپشن",
+      weight: 0.15,
+      score: metaScore,
+      ownValue: `${own.title ? "Title✓" : "Title✗"} / ${own.metaDescription ? "Desc✓" : "Desc✗"}`,
+      competitorValue: `${params.competitorSignals.title ? "Title✓" : "Title✗"} / ${params.competitorSignals.metaDescription ? "Desc✓" : "Desc✗"}`,
+      explanation: own.metaDescription ? "عنوان و توضیحات متا تعریف شده‌اند" : "نبود Meta Description کامل",
+    });
+
+    // 5. Internal Links Parity (weight 0.10)
+    const compInLinks = params.competitorSignals.internalLinksOut.length;
+    const linksScore =
+      compInLinks === 0
+        ? own.internalLinksCount > 0
+          ? 100
+          : 70
+        : Math.min(100, Math.round((own.internalLinksCount / compInLinks) * 100));
+    subScores.push({
+      dimension: "links",
+      label: "لینک‌سازی داخلی",
+      weight: 0.1,
+      score: linksScore,
+      ownValue: `${own.internalLinksCount} لینک`,
+      competitorValue: `${compInLinks} لینک`,
+      explanation: `تعداد لینک‌های داخلی خروجی صفحه شما در مقایسه با رقیب`,
+    });
+
+    // 6. Server Response TTFB Parity (weight 0.10)
+    const ownMs = own.responseTimeMs;
+    const compMs = Math.max(1, params.competitorResponseMs);
+    const speedScore =
+      ownMs === null
+        ? null
+        : ownMs <= compMs
+          ? 100
+          : Math.max(15, Math.min(100, Math.round((compMs / ownMs) * 100)));
+    subScores.push({
+      dimension: "speed",
+      label: "سرعت پاسخ سرور (TTFB)",
+      weight: 0.1,
+      score: speedScore,
+      ownValue: ownMs !== null ? `${ownMs}ms` : "نامشخص",
+      competitorValue: `${params.competitorResponseMs}ms`,
+      explanation:
+        ownMs === null
+          ? "زمان پاسخ صفحه خودتان ثبت نشده است"
+          : ownMs <= compMs
+            ? "سرعت پاسخ سرور شما برابر یا سریع‌تر از رقیب است"
+            : `سرور شما ${ownMs - compMs}ms کندتر از رقیب پاسخ داده است`,
+    });
+  } else {
+    subScores.push({
+      dimension: "schema",
+      label: "داده‌های ساختاریافته (Schema)",
+      weight: 1,
+      score: missingSchemaTypes.length > 0 ? Math.max(20, 75 - missingSchemaTypes.length * 15) : 70,
+      ownValue: "خزش انجام نشده",
+      competitorValue: compTypes.size > 0 ? Array.from(compTypes).join(", ") : "ندارد",
+      explanation: "برای محاسبه دقیق تمام شاخص‌ها ابتدا یک خزش سایت خودتان اجرا کنید",
+    });
   }
-  parityScore += Math.min(10, advantages.length * 4);
-  parityScore = Math.max(15, Math.min(100, parityScore));
+
+  const scoredItems = subScores.filter((s) => s.score !== null);
+  const weightSum = scoredItems.reduce((acc, s) => acc + s.weight, 0);
+  const parityScore =
+    weightSum > 0
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(
+              scoredItems.reduce((acc, s) => acc + (s.score ?? 0) * s.weight, 0) /
+                weightSum,
+            ),
+          ),
+        )
+      : 0;
 
   return {
     ownPageUrl: params.ownUrl,
     overallParityScore: parityScore,
+    scoringModelVersion: 2,
+    subScores,
     gaps,
     advantages,
     missingSchemaTypes,
