@@ -887,9 +887,11 @@
             <div class="brand-sub">
               <span id="statsNodes" class="stat-pill tabular"></span>
               <span id="statsEdges" class="stat-pill tabular"></span>
-              <span class="stat-pill tabular">۶۱ قانون SEO/AST</span>
-              <span class="stat-pill tabular">۲۳ جدول PostgreSQL</span>
-              <span class="stat-pill tabular">۲۲ فایل / ۶۱ تست</span>
+              <span id="statsRules" class="stat-pill tabular"></span>
+              <span id="statsDb" class="stat-pill tabular"></span>
+              <span id="statsTests" class="stat-pill tabular"></span>
+              <span id="statsValid" class="stat-pill tabular"></span>
+              <span id="statsSha" class="stat-pill mono tabular"></span>
             </div>
           </div>
         </div>
@@ -914,6 +916,7 @@
       <!-- Filter & E2E Flow Presets -->
       <div class="filter-strip">
         <div id="clusterBar" class="pill-row"></div>
+        <div id="statusBar" class="pill-row"></div>
         <div id="flowBar" class="pill-row">
           <span class="strip-label">ردیابی جریان:</span>
         </div>
@@ -927,9 +930,10 @@
 
         <!-- Impact Legend -->
         <div class="hud-legend">
-          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-cyan);"></span> فراخوانی‌کننده (Upstream)</span>
-          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-primary);"></span> وابستگی (Downstream)</span>
-          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-amber);"></span> قانون / هشدار</span>
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-cyan);"></span> بالادست مستقیم (۱ هاپ)</span>
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-cyan); opacity: 0.45;"></span> بالادست غیرمستقیم</span>
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-primary);"></span> وابستگی مستقیم (۱ هاپ)</span>
+          <span class="legend-item"><span class="dot-swatch" style="background: var(--accent-primary); opacity: 0.45;"></span> وابستگی غیرمستقیم</span>
         </div>
 
         <!-- Minimap -->
@@ -955,8 +959,9 @@
       <aside id="drawer" class="drawer">
         <div class="drawer-tabs">
           <button type="button" class="drawer-tab active" data-tab="inspector">بازرس گره</button>
-          <button type="button" class="drawer-tab" data-tab="rules">قوانین (۶۱)</button>
-          <button type="button" class="drawer-tab" data-tab="db">دیتابیس (۲۳)</button>
+          <button id="tabRules" type="button" class="drawer-tab" data-tab="rules">قوانین</button>
+          <button id="tabDb" type="button" class="drawer-tab" data-tab="db">دیتابیس</button>
+          <button id="tabHistory" type="button" class="drawer-tab" data-tab="history">تاریخچه</button>
         </div>
         <div id="drawerBody" class="drawer-body"></div>
       </aside>
@@ -979,6 +984,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script type="application/json" id="embedded-graph-data">
+{"schemaVersion":2,"generatedAt":"2026-12-04T00:28:32.729Z","gitSha":"f11d9c1","metrics":{"nodeCount":62,"edgeCount":162,"rulesCount":61,"dbTablesCount":23,"migrationsCount":11,"testFilesCount":22,"statusCounts":{"implemented":59,"in_progress":0,"planned":0,"deprecated":0,"unverified":3}},"validation":{"valid":true,"danglingEdges":[],"missingFiles":[],"checkedAt":"2026-12-04T00:28:32.788Z"},"nodes":[{"id":"ui-auth","label":"AuthForm / Login / Register","cluster":"ui","path":"apps/web/src/components/AuthForm.tsx","summary":"فرم ورود و ثبت‌نام چندمشتری همراه با کنترل نشست سرور.","note":"از /api/auth/login و /api/auth/register استفاده می‌کند.","status":"implemented","fileExists":true,"lineCount":174,"symbols":["AuthForm"],"testFiles":[]},{"id":"ui-dash","label":"DashboardClient","cluster":"ui","path":"apps/web/src/components/DashboardClient.tsx","summary":"داشبورد اصلی فضای کاری: ثبت سایت، تغییر workspace، حذف فضای کاری و اعلان‌ها.","note":"در apps/web/src/app/dashboard/page.tsx رندر می‌شود.","status":"implemented","fileExists":true,"lineCount":445,"symbols":["SiteItem","WorkspaceSummary","DashboardClient"],"testFiles":[]},{"id":"ui-site","label":"SiteDetailClient","cluster":"ui","path":"apps/web/src/components/SiteDetailClient.tsx","summary":"کنترل سایت: تایید دامنه، شروع خزش + رفرش خودکار ۳ثانیه‌ای، زمان‌بند و آپلود ZIP.","note":"خطای 413 حجم بالای ZIP را مدیریت می‌کند.","status":"implemented","fileExists":true,"lineCount":358,"symbols":["SiteDetailClient"],"testFiles":[]},{"id":"ui-gsc","label":"GscConnectionPanel","cluster":"ui","path":"apps/web/src/components/GscConnectionPanel.tsx","summary":"اتصال یک‌کلیکی گوگل، انتخاب Property، همگام‌سازی سرچ کنسول و لینک دعوت ۷۲ ساعته.","note":"نمایش کوئری‌های برتر، Quick Win، صفحات برتر و وضعیت ایندکس.","status":"implemented","fileExists":true,"lineCount":691,"symbols":["GscConnectionPanel"],"testFiles":[]},{"id":"ui-gh","label":"GitHubConnectionPanel","cluster":"ui","path":"apps/web/src/components/GitHubConnectionPanel.tsx","summary":"اتصال OAuth یا اتصال مستقیم مخزن گیت‌هاب (عمومی/PAT) و اجرای تحلیل AST روی سرور.","note":"هم از OAuth و هم از مخزن مستقیم بدون نیاز به Client Secret پشتیبانی می‌کند.","status":"implemented","fileExists":true,"lineCount":503,"symbols":["GitHubConnectionPanel"],"testFiles":[]},{"id":"ui-fix","label":"CodeFixProposalsPanel","cluster":"ui","path":"apps/web/src/components/CodeFixProposalsPanel.tsx","summary":"نمایش Unified Diff رنگی، کپی کد/Diff، تأیید یا رد دستی اصلاح و ساخت اختیاری Draft PR در GitHub.","note":"بدون تأیید دستی انسان هیچ تغییری ارسال نمی‌شود.","status":"implemented","fileExists":true,"lineCount":538,"symbols":["CodeFixProposalsPanel"],"testFiles":[]},{"id":"ui-wp","label":"WordPressCmsPanel","cluster":"ui","path":"apps/web/src/components/WordPressCmsPanel.tsx","summary":"اتصال زنده WordPress REST API (حالت اسکن عمومی بدون رمز یا Application Password) و اعمال تغییرات با تأیید دستی.","note":"Application Password هرگز در UI برگردانده نمی‌شود.","status":"implemented","fileExists":true,"lineCount":500,"symbols":["WordPressCmsPanel"],"testFiles":[]},{"id":"ui-comp","label":"CompetitorBenchmarkPanel","cluster":"ui","path":"apps/web/src/components/CompetitorBenchmarkPanel.tsx","summary":"مقایسه زنده صفحات رقیب با سایت خودی: شکاف محتوا، هدینگ، TTFB و اسکیمای Schema.org.","note":"فقط برای سایت‌های تاییدشده و با محافظ SSRF.","status":"implemented","fileExists":true,"lineCount":297,"symbols":["CompetitorBenchmarkPanel"],"testFiles":[]},{"id":"ui-cwv","label":"PageSpeedPanel","cluster":"ui","path":"apps/web/src/components/PageSpeedPanel.tsx","summary":"نمایش Core Web Vitals موبایل/دسکتاپ (LCP, CLS, INP/TBT, TTFB)، داده CrUX و پیشنهادهای سرعت Lighthouse.","note":"اتصال مستقیم به /api/sites/[siteId]/pagespeed.","status":"implemented","fileExists":true,"lineCount":347,"symbols":["PageSpeedPanel"],"testFiles":[]},{"id":"ui-invite","label":"ConnectInviteClient (/connect)","cluster":"ui","path":"apps/web/src/components/ConnectInviteClient.tsx","summary":"صفحه عمومی و بدون لاگین برای صاحب سایت جهت دادن دسترسی فقط‌خواندنی GSC.","note":"از طریق توکن HMAC لینک /connect/[token] کار می‌کند.","status":"implemented","fileExists":true,"lineCount":222,"symbols":["ConnectInviteClient"],"testFiles":[]},{"id":"ui-ai","label":"AiInsightsPanel","cluster":"ui","path":"apps/web/src/components/AiInsightsPanel.tsx","summary":"اجرای دستیار هوشمند و استراتژیست ارشد سئو (کد + خزش + GSC) همراه با نمایش سهمیه.","note":"۴ مد وظیفه شامل seo_strategist.","status":"implemented","fileExists":true,"lineCount":651,"symbols":["AiInsightsPanel"],"testFiles":[]},{"id":"ui-health","label":"SiteHealthScorePanel","cluster":"ui","path":"apps/web/src/components/SiteHealthScorePanel.tsx","summary":"نمایش امتیاز سلامت ۰-۱۰۰ سئو، روند پیشرفت، نوار ۵ لایه و دکمه‌های دانلود Markdown/CSV/PDF.","note":"با window.print و کلاس no-print گزارش قابل چاپ می‌سازد.","status":"implemented","fileExists":true,"lineCount":251,"symbols":["TopCorrelatedFindingHighlight","SiteHealthScorePanel"],"testFiles":[]},{"id":"ui-findings","label":"AuditFindingsList","cluster":"ui","path":"apps/web/src/components/AuditFindingsList.tsx","summary":"لیست یافته‌های فنی، کد و GSC با اولویت‌بندی هوشمند ترافیک، فیلتر تطبیق چندلایه و تغییر وضعیت.","note":"نمایش شواهد دقیق URL، خط فایل کد و ریسک کلیک/ایمپرشن GSC.","status":"implemented","fileExists":true,"lineCount":516,"symbols":["FindingViewItem","AuditFindingsList"],"testFiles":[]},{"id":"ui-notif","label":"NotificationCenter","cluster":"ui","path":"apps/web/src/components/NotificationCenter.tsx","summary":"مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.","note":"متصل به /api/notifications.","status":"implemented","fileExists":true,"lineCount":272,"symbols":["NotificationItem","NotificationCenter"],"testFiles":[]},{"id":"api-http","label":"http.ts & runtime.ts","cluster":"api","path":"apps/web/src/lib/http.ts","summary":"لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.","note":"runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند.","status":"implemented","fileExists":true,"lineCount":182,"symbols":["getServerSession","extractRequestMeta","verifySameOrigin","readJsonBody","shouldUseSecureCookies","attachSessionCookie","clearSessionCookie","errorResponse","getRawSessionToken","getRequestOriginFromHeaders"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","security-and-persian.test.ts"]},{"id":"api-auth","label":"/api/auth/* & /api/me","cluster":"api","path":"apps/web/src/app/api/auth/register/route.ts","summary":"ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.","note":"کوکی HttpOnly + SameSite=Lax صادر می‌کند.","status":"implemented","fileExists":true,"lineCount":42,"symbols":["POST"],"testFiles":["stage16-wordpress-live-cms.test.ts","http.test.ts"]},{"id":"api-sites","label":"/api/sites/* & verify & report & cwv","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/report/route.ts","summary":"ثبت و حذف سایت، تایید دامنه، زمان‌بندی، خروجی گزارش Markdown/CSV/JSON و سنجش PageSpeed/CWV.","note":"maxDuration=300 روی /pagespeed و CSV دارای محافظ CSV Injection.","status":"implemented","fileExists":true,"lineCount":117,"symbols":["dynamic","GET"],"testFiles":["stage6-zip-and-ast.test.ts"]},{"id":"api-audits","label":"/api/sites/[id]/audits (after)","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/audits/route.ts","summary":"صف خزش سایت + اجرای درون‌برنامه‌ای after() در Vercel Fluid Compute (maxDuration=300).","note":"در محیط VERCEL=1 با claimById خزش را تا سقف 220s اجرا می‌کند.","status":"implemented","fileExists":true,"lineCount":208,"symbols":["dynamic","maxDuration","GET","POST"],"testFiles":["stage16-wordpress-live-cms.test.ts","stage6-zip-and-ast.test.ts","http.test.ts"]},{"id":"api-zip","label":"/api/sites/[id]/code-snapshots","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/code-snapshots/route.ts","summary":"دریافت فایل ZIP سورس و اجرای تحلیل AST ایستا در حافظه/tmp.","note":"سقف بدنه در Vercel برابر 4.5MB و در workspace برابر 50MB است.","status":"implemented","fileExists":true,"lineCount":132,"symbols":["dynamic","maxDuration","GET","POST"],"testFiles":["stage16-wordpress-live-cms.test.ts","stage6-zip-and-ast.test.ts","http.test.ts"]},{"id":"api-fix","label":"/api/sites/[id]/code-fixes*","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/code-fixes/draft-pr/route.ts","summary":"لیست پیشنهادهای اصلاح کد، ثبت تأیید/رد انسانی (PATCH) و ایجاد Draft PR در شاخه مجزا (POST /draft-pr).","note":"maxDuration=60 روی /draft-pr و بررسی CSRF Origin.","status":"implemented","fileExists":true,"lineCount":79,"symbols":["dynamic","maxDuration","POST"],"testFiles":["stage16-wordpress-live-cms.test.ts","stage6-zip-and-ast.test.ts","http.test.ts"]},{"id":"api-wp","label":"/api/sites/[id]/wp-cms*","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/wp-cms/route.ts","summary":"اتصال/قطع WordPress REST (عمومی یا با رمز)، اسکن زنده (/sync) و اعمال تک‌تک تغییرات CMS.","note":"چک هم‌زمانی مقدار قبلی (409) قبل از ارسال به وردپرس.","status":"implemented","fileExists":true,"lineCount":142,"symbols":["dynamic","GET","POST","DELETE"],"testFiles":["stage16-wordpress-live-cms.test.ts","stage6-zip-and-ast.test.ts","http.test.ts"]},{"id":"api-comp","label":"/api/sites/[id]/competitors*","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/competitors/route.ts","summary":"ثبت، مقایسه و حذف گزارش‌های مقایسه رقیب در مقایسه با آخرین خزش سایت.","note":"maxDuration=60 و مسدودسازی دامنه خودی یا آی‌پی داخلی.","status":"implemented","fileExists":true,"lineCount":108,"symbols":["dynamic","maxDuration","GET","POST"],"testFiles":["stage16-wordpress-live-cms.test.ts","stage6-zip-and-ast.test.ts","http.test.ts"]},{"id":"api-gsc","label":"/api/sites/[id]/gsc* & callback","cluster":"api","path":"apps/web/src/app/api/integrations/gsc/callback/route.ts","summary":"شروع OAuth، بازگشت PKCE از گوگل، همگام‌سازی سرچ کنسول، لینک دعوت /invites و /connect/[token].","note":"maxDuration=300 روی /gsc/sync.","status":"implemented","fileExists":true,"lineCount":74,"symbols":["GET"],"testFiles":[]},{"id":"api-gh","label":"/api/sites/[id]/github* & callback","cluster":"api","path":"apps/web/src/app/api/sites/[siteId]/github/route.ts","summary":"اتصال OAuth یا مستقیم GitHub، دریافت لیست مخازن مجاز و تحلیل مستقیم zipball روی سرور.","note":"maxDuration=300 روی /github/analyze و کوکی امضاشده CSRF.","status":"implemented","fileExists":true,"lineCount":242,"symbols":["GITHUB_OAUTH_NONCE_COOKIE","GET","POST","PATCH","DELETE"],"testFiles":["stage16-wordpress-live-cms.test.ts","http.test.ts"]},{"id":"api-ai","label":"/api/audits/[id]/ai & findings","cluster":"api","path":"apps/web/src/app/api/audits/[auditId]/ai/route.ts","summary":"اجرای وظایف دستیار هوشمند، تحلیل مجدد قوانین و تغییر وضعیت یافته‌ها.","note":"maxDuration=300 روی /ai.","status":"implemented","fileExists":true,"lineCount":128,"symbols":["dynamic","maxDuration","GET","POST"],"testFiles":["stage16-wordpress-live-cms.test.ts","stage6-zip-and-ast.test.ts","http.test.ts"]},{"id":"api-health","label":"/api/health","cluster":"api","path":"apps/web/src/app/api/health/route.ts","summary":"بررسی زنده اتصال دیتابیس (SELECT 1) و فلگ‌های قابلیت MVP.","note":"برای مانیتور Production استفاده می‌شود.","status":"implemented","fileExists":true,"lineCount":25,"symbols":["dynamic","GET"],"testFiles":["stage6-zip-and-ast.test.ts"]},{"id":"core-auth","label":"AuthService & TenantRepository","cluster":"core","path":"packages/core/src/tenants/repository.ts","summary":"ایزوله‌سازی کامل چندمشتری (workspaceId)، مدیریت نقش، سهمیه‌ها، scrypt و پاک‌سازی داده‌ها.","note":"Role viewer همیشه از تغییرات مسدود است.","status":"implemented","fileExists":true,"lineCount":884,"symbols":["TenantError","CreateSiteSchema","UpdateFindingStatusSchema","UpdateSiteScheduleSchema","TenantRepository"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts","stage11-health-score-and-reports.test.ts"]},{"id":"core-verify","label":"DomainVerificationService","cluster":"core","path":"packages/core/src/sites/verification.ts","summary":"تایید اجباری مالکیت دامنه از طریق _seo-engine-verify TXT یا فایل well-known.","note":"خزش قبل از تایید مالکیت مسدود است.","status":"implemented","fileExists":true,"lineCount":147,"symbols":["ResolveTxtFn","VerifyDomainOptions","VerifyDomainResult","WELL_KNOWN_VERIFICATION_PATH","DomainVerificationService"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","rule-engine-and-diff.test.ts","stage11-health-score-and-reports.test.ts","stage12-pagespeed-cwv.test.ts","stage15-architecture-and-schema.test.ts"]},{"id":"core-ssrf","label":"safeFetch & SSRF Policy","cluster":"core","path":"packages/core/src/security/safe-fetch.ts","summary":"مسدودسازی IPهای خصوصی/لوکال/Metadata و تثبیت IP در تک‌تک Redirectها.","note":"ضد DNS Rebinding و محدودکننده حجم پاسخ.","status":"implemented","fileExists":true,"lineCount":415,"symbols":["DnsResolverFn","IpBlockedFn","SafeFetchOptions","SafeFetchResponse","safeFetch"],"testFiles":["ssrf-and-fetch.test.ts"]},{"id":"core-crawl","label":"SeoCrawlerService & Click Depth","cluster":"core","path":"packages/core/src/crawler/crawl-service.ts","summary":"خزنده HTTP/HTML (پشتیبانی از robots.txt، sitemap.xml، URLهای فارسی، محاسبه کوتاه‌ترین فاصله کلیک BFS و اعتبارسنجی JSON-LD).","note":"عمق کلیک واقعی حتی برای صفحات حاضر در sitemap را محاسبه می‌کند.","status":"implemented","fileExists":true,"lineCount":655,"symbols":["CrawlSiteOptions","CrawlAuditResult","recomputeShortestClickDepths","SeoCrawlerService"],"testFiles":["crawler-and-verification.test.ts","rule-engine-and-diff.test.ts","stage15-architecture-and-schema.test.ts","stage17-competitor-benchmark.test.ts"]},{"id":"core-zip","label":"AnalyzeZipService & safeZip","cluster":"core","path":"packages/core/src/code-analysis/analyze-zip-service.ts","summary":"استخراج امن ZIP (ضد Zip Bomb / Path Traversal / Symlink)، اجرای آداپتور کد و تولید پیشنهادهای اصلاح AST.","note":"بدون اجرای حتی یک خط از کد مشتری.","status":"implemented","fileExists":true,"lineCount":392,"symbols":["createDefaultCodeAnalyzerRegistry","AnalyzeZipArchiveResult","AnalyzeZipService"],"testFiles":["stage13-code-fixes-and-draft-pr.test.ts","stage14-wordpress-woocommerce.test.ts","stage6-zip-and-ast.test.ts"]},{"id":"core-fix","label":"CodeFixService & fix-generator","cluster":"core","path":"packages/core/src/code-analysis/fix-generator.ts","summary":"تولید اصلاح‌های قطعیتی با تایید نحوی TypeScript و Unified Diff و گردش کار تأیید/رد انسانی.","note":"از تغییر فایل‌های \"use client\" برای متادیتا خودداری می‌کند.","status":"implemented","fileExists":true,"lineCount":807,"symbols":["CodeFixProposalDraft","isSafeRelativeRepoPath","buildUnifiedDiff","generateNextJsFixProposals","generateWordPressFixProposals","matchPersistedFindingsToProposals"],"testFiles":["stage13-code-fixes-and-draft-pr.test.ts"]},{"id":"core-gh","label":"GitHubAppService & Draft PR","cluster":"core","path":"packages/core/src/github/github-service.ts","summary":"اتصال GitHub App یا اتصال مستقیم مخزن عمومی/PAT، واکشی امن zipball و ساخت Draft Pull Request از اصلاح‌های تأییدشده.","note":"چک هم‌زمانی SHA فایل‌ها (409) و راهنمای دسترسی 403.","status":"implemented","fileExists":true,"lineCount":1803,"symbols":["GitHubErrorCode","GitHubError","GitHubOAuthTokenResponse","GitHubApiTransport","createDefaultGitHubTransport","GitHubAppConfig","SerializedGitHubConnection","GitHubOverview","serializeGitHubConnection","GitHubAppService"],"testFiles":["stage10-github-readonly.test.ts","stage13-code-fixes-and-draft-pr.test.ts"]},{"id":"core-wp","label":"WordPressCmsService","cluster":"core","path":"packages/core/src/cms/wordpress-cms-service.ts","summary":"ادغام زنده WordPress REST API و WooCommerce (اسکن عمومی بدون رمز یا Application Password رمزگذاری‌شده).","note":"از safeFetch + AES-256-GCM استفاده می‌کند.","status":"implemented","fileExists":true,"lineCount":1104,"symbols":["WordPressCmsErrorCode","WordPressCmsError","WpRestDiscoveryInfo","WpRestItemRecord","WordPressRestTransport","createDefaultWordPressRestTransport","SerializedWpCmsConnection","SerializedWpCmsProposal","WpCmsOverview","WordPressCmsService"],"testFiles":["stage16-wordpress-live-cms.test.ts"]},{"id":"core-comp","label":"CompetitorBenchmarkService","cluster":"core","path":"packages/core/src/competitors/competitor-service.ts","summary":"استخراج متریک‌های سئو و اسکیمای صفحه رقیب و محاسبه امتیاز هم‌ترازی و شکاف رقابتی.","note":"نیازمند مالکیت تاییدشده دامنه است.","status":"implemented","fileExists":true,"lineCount":471,"symbols":["CompetitorErrorCode","CompetitorError","SerializedCompetitorBenchmark","CompetitorBenchmarkService"],"testFiles":["stage17-competitor-benchmark.test.ts"]},{"id":"core-gsc","label":"GscOAuth / Sync / Onboarding","cluster":"core","path":"packages/core/src/gsc/sync-service.ts","summary":"جریان کامل PKCE OAuth، رمزگذاری AES-256-GCM توکن‌ها، لینک دعوت 72h و دریافت آمار/ایندکس گوگل.","note":"در صورت نبود APP_URL از VERCEL_PROJECT_PRODUCTION_URL می‌خواند.","status":"implemented","fileExists":true,"lineCount":629,"symbols":["GscQuickWinOpportunity","GscSiteOverview","GscSyncResult","buildGscOverviewFromRows","GscSyncService"],"testFiles":["stage9-gsc-and-strategist.test.ts"]},{"id":"core-cwv","label":"PageSpeedService & CrUX","cluster":"core","path":"packages/core/src/pagespeed/pagespeed-service.ts","summary":"اتصال به Google PageSpeed Insights v5، استخراج CrUX/Lighthouse و مقایسه رندر JS با HTML اولیه.","note":"فقط برای دامنه‌های تاییدشده و با کنترل SSRF اجرا می‌شود.","status":"implemented","fileExists":true,"lineCount":761,"symbols":["PageSpeedErrorCode","PageSpeedError","PageSpeedApiMeasurement","PageSpeedTransport","SerializedPageSpeedMetric","StrategyCwvAggregate","PageSpeedSiteOverview","parsePageSpeedInsightsPayload","createDefaultPageSpeedTransport","serializePageSpeedMetric","PageSpeedMeasurementResult","PageSpeedService"],"testFiles":["stage12-pagespeed-cwv.test.ts"]},{"id":"core-ai","label":"GuardedAiService & 7-Layer Guard","cluster":"core","path":"packages/core/src/ai/guard.ts","summary":"گارد ۷ لایه: فهرست سفید مدل Gemini 4، قرنطینه داده نامطمئن، راستی‌آزمایی خروجی JSON و کش DB.","note":"همبستگی هم‌زمان کد + خزش + GSC در حالت seo_strategist.","status":"implemented","fileExists":true,"lineCount":895,"symbols":["SanitizedFindingDto","SanitizedPageDto","SanitizedGscSignalsDto","SanitizedAiInputPayload","AiEvidenceContext","buildSanitizedAiInput","computeAiInputHash","buildGuardedInteractionPrompt","parseAndFactCheckAiOutput"],"testFiles":["stage12-pagespeed-cwv.test.ts","stage13-code-fixes-and-draft-pr.test.ts","stage14-wordpress-woocommerce.test.ts","stage16-wordpress-live-cms.test.ts","stage8-ai-guard.test.ts","stage9-gsc-and-strategist.test.ts"]},{"id":"core-queue","label":"JobQueueService & Scheduler","cluster":"core","path":"packages/core/src/jobs/queue.ts","summary":"صف مبتنی بر PostgreSQL (FOR UPDATE SKIP LOCKED)، dedupKey، claimById اتمیک و بازیابی Lease.","note":"هم با apps/worker و هم با Vercel after() بدون تداخل کار می‌کند.","status":"implemented","fileExists":true,"lineCount":344,"symbols":["EnqueueJobInput","EnqueueJobResult","ClaimedJob","JobQueueService"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","stage5-workflow.test.ts","worker.test.ts"]},{"id":"rule-engine","label":"RuleEngine & AuditAnalysisService","cluster":"rules","path":"packages/core/src/rules/audit-diff.ts","summary":"ارزیابی قوانین نسخه‌دار و مقایسه هوشمند یافته‌ها بین بررسی‌های متوالی (new/recurring/resolved).","note":"وضعیت ignored و done را بین خزش‌ها حفظ می‌کند.","status":"implemented","fileExists":true,"lineCount":278,"symbols":["AuditAnalysisResult","emptyAuditSummaryCounts","buildDiffedFindingRows","AuditAnalysisService"],"testFiles":["rule-engine-and-diff.test.ts"]},{"id":"rule-tech","label":"قوانین فنی و ایندکس (۱۰ قانون)","cluster":"rules","path":"packages/core/src/rules/technical-rules.ts","summary":"خطاهای 5xx/TLS/4xx، زنجیره ریدایرکت، بلاک شدن Sitemap در robots و تداخل Canonical/noindex.","note":"شامل TECH_* و INDEX_* و CANONICAL_CONFLICT_OR_MISSING.","status":"unverified","fileExists":true,"lineCount":264,"symbols":["tech5xxErrorsRule","techBrokenInternalLinksRule","techRedirectLoopOrChainRule","techInternalRedirectLinksRule","TECHNICAL_RULES"],"testFiles":[]},{"id":"rule-onpage","label":"قوانین محتوا و فارسی (۸ قانون)","cluster":"rules","path":"packages/core/src/rules/content-and-onpage-rules.ts","summary":"Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.","note":"نرمال‌سازی متن و URL فارسی در persian/normalize.ts.","status":"unverified","fileExists":true,"lineCount":530,"symbols":["metaTitleRule","metaDescriptionRule","headingH1Rule","duplicatePersianContentRule","thinHtmlContentRule","mediaMissingAltRule","structuredDataAndHreflangRule","orphanSitemapPagesRule","CONTENT_AND_ONPAGE_RULES"],"testFiles":[]},{"id":"rule-arch","label":"معماری لینک و Schema عمیق (۶ قانون)","cluster":"rules","path":"packages/core/src/rules/architecture-and-schema-rules.ts","summary":"عمق کلیک > ۳، صفحات گلوگاه ۱-لینکی، لینک‌های پارامتری UTM/فیلتر، لینک به غیرکانونیکال و نقص فیلدهای Product/Article/FAQ/Breadcrumb.","note":"به دسته فنی و محتوا در Health Score متصل است.","status":"unverified","fileExists":true,"lineCount":429,"symbols":["deepClickDepthRule","lowInternalInlinksBottleneckRule","parameterizedCrawlBudgetWasteRule","nonCanonicalInternalLinksRule","incompleteSchemaRichResultRule","missingHomepageEntitySchemaRule","ARCHITECTURE_AND_SCHEMA_RULES"],"testFiles":[]},{"id":"rule-gsc","label":"قوانین همبستگی GSC (۵ قانون)","cluster":"rules","path":"packages/core/src/rules/gsc-rules.ts","summary":"ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.","note":"روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند.","status":"implemented","fileExists":true,"lineCount":290,"symbols":["GscDiagnosticContext","evaluateGscDiagnosticRules"],"testFiles":[]},{"id":"rule-cwv","label":"قوانین Core Web Vitals و رندر JS (۵ قانون)","cluster":"rules","path":"packages/core/src/rules/cwv-rules.ts","summary":"بررسی آستانه‌های LCP، CLS، INP/TBT، TTFB و اختلاف ایندکس‌پذیری/کنونیکال در رندر JS.","note":"به دسته سرعت در Health Score و تطبیق چندلایه وصل است.","status":"implemented","fileExists":true,"lineCount":275,"symbols":["CwvDiagnosticContext","evaluateCwvDiagnosticRules"],"testFiles":["stage12-pagespeed-cwv.test.ts"]},{"id":"rule-ast","label":"NextJsCodeAnalyzerAdapter (۱۵ قانون)","cluster":"rules","path":"packages/core/src/code-analysis/nextjs-adapter.ts","summary":"تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.","note":"بررسی robots.ts، sitemap.ts، next.config و html lang.","status":"implemented","fileExists":true,"lineCount":1215,"symbols":["resolveNextJsProjectRoot","NextJsCodeAnalyzerAdapter"],"testFiles":["stage14-wordpress-woocommerce.test.ts","stage6-zip-and-ast.test.ts"]},{"id":"rule-wp","label":"WordPress & WooCommerce (۱۲ قانون)","cluster":"rules","path":"packages/core/src/code-analysis/wordpress-adapter.ts","summary":"تحلیل ایستا و ایمن قالب‌ها و افزونه‌های وردپرس و ووکامرس (noindex ثابت، wp_head، title-tag، canonical، H1 حلقه محصول و لینک‌های سبد/فیلتر).","note":"فایل‌های آپلود، کش و هسته wp-admin/wp-includes را به‌صورت ایمن نادیده می‌گیرد.","status":"implemented","fileExists":true,"lineCount":1171,"symbols":["resolveWordPressProjectRoot","WordPressCodeAnalyzerAdapter"],"testFiles":["stage14-wordpress-woocommerce.test.ts"]},{"id":"rule-health","label":"Health Score, Correlation & Reports","cluster":"rules","path":"packages/core/src/rules/health-and-report.ts","summary":"امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.","note":"مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند.","status":"implemented","fileExists":true,"lineCount":825,"symbols":["SeoDiagnosticLayer","SeoHealthCategoryKey","SeoHealthGrade","HealthScoreFindingInput","CompletedAuditLayers","AuditHealthCategoryScore","AuditHealthSummary","MatchedGscPageImpact","FindingPriorityMetadata","PrioritizedFinding","classifyDiagnosticLayer","classifyHealthCategory"],"testFiles":["stage11-health-score-and-reports.test.ts","stage12-pagespeed-cwv.test.ts","stage14-wordpress-woocommerce.test.ts","stage15-architecture-and-schema.test.ts"]},{"id":"db-client","label":"db/client.ts & migrate.ts","cluster":"db","path":"packages/core/src/db/client.ts","summary":"مدیریت اتصال Postgres (DATABASE_URL یا POSTGRES_URL سوپابیس با SSL) + PGlite تنبل در dev/test.","note":"در Production بدون دیتابیس خارجی خطا می‌دهد.","status":"implemented","fileExists":true,"lineCount":131,"symbols":["AppSchema","AppDatabase","DatabaseConnection","CreateDatabaseOptions","createDatabaseConnection"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts","stage11-health-score-and-reports.test.ts"]},{"id":"db-core-tbl","label":"Auth & Tenant Tables (5)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"users, workspaces, workspace_members, sessions, sites (مرکز ایزوله‌سازی چندمشتری).","note":"دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-audit-tbl","label":"Crawl, Code & AI Tables (5)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"audits, crawled_pages, findings, code_snapshots, ai_analyses.","note":"ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-gsc-tbl","label":"GSC Tables (4)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"gsc_connections, site_onboarding_invites, gsc_search_metrics, gsc_url_inspections.","note":"توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-gh-tbl","label":"github_connections (1)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"اتصال GitHub App یا اتصال مستقیم مخزن به ازای هر سایت و شاخه انتخاب‌شده.","note":"با migration 0006_stiff_scrambler.sql اضافه شده است.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-cwv-tbl","label":"page_speed_metrics (1)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"ذخیره متریک‌های موبایل/دسکتاپ CrUX و Lighthouse (LCP, CLS, INP, TBT, TTFB) و پیشنهادهای سرعت.","note":"با migration 0007_fresh_scorpion.sql اضافه شده است.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-fix-tbl","label":"code_fix_proposals (1)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"نگهداری پیشنهادهای اصلاح AST، متن قبل/بعد، Unified Diff، وضعیت بررسی انسان و لینک Draft PR.","note":"با migration 0008_stiff_unus.sql اضافه شده است.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-wp-tbl","label":"WP CMS Tables (2)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"wp_cms_connections و wp_cms_change_proposals با رمزگذاری AES-256-GCM رمز اپلیکیشن.","note":"با migration 0010 اضافه شده است.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-comp-tbl","label":"competitor_benchmarks (1)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"ذخیره اسنپ‌شات متریک‌های صفحه رقیب، JSON-LD و گزارش شکاف سئو.","note":"با migration 0010 اضافه شده است.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"db-ops-tbl","label":"Ops & Security Tables (3)","cluster":"db","path":"packages/core/src/db/schema.ts","summary":"jobs, notifications, security_audit_logs + فایل‌های migration در packages/core/drizzle/.","note":"۲۳ جدول کامل در PostgreSQL.","status":"implemented","fileExists":true,"lineCount":1112,"symbols":["users","workspaces","workspaceMembers","sessions","sites","AuditSummaryCounts","AuditCrawlMetadata","audits","findings","codeSnapshots","jobs","notifications"],"testFiles":["auth-and-isolation.test.ts","crawler-and-verification.test.ts","job-queue.test.ts","robots-sitemap-html.test.ts","rule-engine-and-diff.test.ts","stage10-github-readonly.test.ts"]},{"id":"infra-worker","label":"apps/worker (runWorker)","cluster":"infra","path":"apps/worker/src/index.ts","summary":"پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.","note":"برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود.","status":"implemented","fileExists":true,"lineCount":245,"symbols":["JobHandler","WorkerOptions","createDefaultJobHandlers","runWorker"],"testFiles":["worker.test.ts"]},{"id":"infra-vercel","label":"Vercel Production & Tracing","cluster":"infra","path":"apps/web/next.config.ts","summary":"پروژه seo-engine روی Vercel با Fluid Compute 300s و trace شدن drizzle/.","note":"ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است.","status":"implemented","fileExists":true,"lineCount":49,"symbols":[],"testFiles":["stage13-code-fixes-and-draft-pr.test.ts","stage6-zip-and-ast.test.ts"]},{"id":"infra-supa","label":"Supabase Postgres (seo-engine-db)","cluster":"infra","path":"packages/core/drizzle/meta/_journal.json","summary":"دیتابیس PostgreSQL متصل روی Vercel با ۲۳ جدول مایگریت‌شده.","note":"پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند.","status":"implemented","fileExists":true,"lineCount":0,"symbols":[],"testFiles":[]},{"id":"infra-docs","label":"KNOWLEDGE_GRAPH & AGENTS.md","cluster":"infra","path":"KNOWLEDGE_GRAPH.md","summary":"نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها و قوانین ایمنی پروژه.","note":"تست‌ها و نقشه معماری مستقیماً از کد واقعی تولید و اعتبارسنجی می‌شوند.","status":"implemented","fileExists":true,"lineCount":0,"symbols":[],"testFiles":[]}],"edges":[["ui-auth","api-auth"],["ui-dash","api-sites"],["ui-dash","ui-notif"],["ui-notif","api-sites"],["ui-site","api-sites"],["ui-site","api-audits"],["ui-site","api-zip"],["ui-gsc","api-gsc"],["ui-gh","api-gh"],["ui-fix","api-fix"],["ui-wp","api-wp"],["ui-comp","api-comp"],["ui-cwv","api-sites"],["ui-cwv","core-cwv"],["ui-invite","api-gsc"],["ui-ai","api-ai"],["ui-health","api-sites"],["ui-health","rule-health"],["ui-findings","api-ai"],["ui-findings","rule-health"],["api-auth","api-http"],["api-sites","api-http"],["api-audits","api-http"],["api-zip","api-http"],["api-gsc","api-http"],["api-gh","api-http"],["api-fix","api-http"],["api-fix","core-fix"],["api-fix","core-gh"],["api-wp","api-http"],["api-wp","core-wp"],["api-comp","api-http"],["api-comp","core-comp"],["api-ai","api-http"],["api-health","db-client"],["api-http","core-auth"],["api-http","db-client"],["api-sites","core-verify"],["api-audits","core-queue"],["api-audits","core-crawl"],["api-zip","core-zip"],["api-gsc","core-gsc"],["api-gh","core-gh"],["api-ai","core-ai"],["api-ai","rule-engine"],["api-sites","core-cwv"],["api-sites","rule-health"],["core-wp","core-ssrf"],["core-wp","db-wp-tbl"],["core-wp","db-ops-tbl"],["core-comp","core-ssrf"],["core-comp","db-comp-tbl"],["core-comp","db-audit-tbl"],["core-comp","db-ops-tbl"],["core-gh","core-zip"],["core-gh","core-ssrf"],["core-gh","db-gh-tbl"],["core-gh","db-ops-tbl"],["core-gh","db-fix-tbl"],["core-auth","db-core-tbl"],["core-auth","db-ops-tbl"],["core-verify","core-ssrf"],["core-verify","db-core-tbl"],["core-crawl","core-ssrf"],["core-crawl","rule-engine"],["core-crawl","db-audit-tbl"],["core-crawl","db-ops-tbl"],["core-zip","rule-ast"],["core-zip","rule-wp"],["core-zip","rule-engine"],["core-zip","core-fix"],["core-zip","db-audit-tbl"],["core-fix","rule-ast"],["core-fix","rule-wp"],["core-fix","db-fix-tbl"],["core-fix","db-ops-tbl"],["core-gsc","rule-gsc"],["core-gsc","db-gsc-tbl"],["core-gsc","db-audit-tbl"],["core-cwv","core-ssrf"],["core-cwv","rule-cwv"],["core-cwv","db-cwv-tbl"],["core-cwv","db-audit-tbl"],["core-cwv","db-ops-tbl"],["core-ai","db-audit-tbl"],["core-ai","db-gsc-tbl"],["core-ai","db-ops-tbl"],["core-queue","db-ops-tbl"],["rule-cwv","rule-engine"],["rule-cwv","rule-health"],["rule-engine","rule-tech"],["rule-engine","rule-onpage"],["rule-engine","rule-arch"],["rule-engine","db-audit-tbl"],["rule-arch","rule-health"],["rule-ast","rule-engine"],["rule-wp","rule-engine"],["rule-wp","rule-health"],["rule-gsc","rule-engine"],["rule-health","rule-engine"],["rule-health","db-audit-tbl"],["rule-health","db-gsc-tbl"],["db-core-tbl","db-client"],["db-audit-tbl","db-client"],["db-gsc-tbl","db-client"],["db-gh-tbl","db-client"],["db-cwv-tbl","db-client"],["db-fix-tbl","db-client"],["db-wp-tbl","db-client"],["db-comp-tbl","db-client"],["db-ops-tbl","db-client"],["infra-worker","core-queue"],["infra-worker","core-crawl"],["infra-worker","core-zip"],["infra-worker","core-gsc"],["infra-vercel","api-http"],["infra-vercel","api-audits"],["infra-vercel","infra-supa"],["infra-supa","db-client"],["infra-docs","infra-vercel"],["infra-docs","core-auth"],["core-auth","db-client"],["core-auth","rule-health"],["core-verify","db-client"],["core-verify","core-auth"],["core-ssrf","db-core-tbl"],["core-crawl","db-client"],["core-crawl","db-core-tbl"],["core-crawl","core-auth"],["core-zip","db-client"],["core-zip","db-core-tbl"],["core-zip","core-auth"],["core-fix","db-core-tbl"],["core-gh","core-fix"],["core-gh","db-client"],["core-gh","db-core-tbl"],["core-gh","core-auth"],["core-wp","db-client"],["core-wp","db-core-tbl"],["core-wp","core-auth"],["core-comp","db-client"],["core-comp","db-core-tbl"],["core-comp","core-auth"],["core-gsc","db-client"],["core-gsc","db-core-tbl"],["core-gsc","rule-engine"],["core-gsc","core-auth"],["core-cwv","db-client"],["core-cwv","db-core-tbl"],["core-cwv","rule-engine"],["core-cwv","core-auth"],["core-ai","db-core-tbl"],["core-queue","db-client"],["core-queue","db-core-tbl"],["core-queue","core-auth"],["rule-engine","db-client"],["rule-engine","db-core-tbl"],["rule-engine","core-auth"],["rule-gsc","db-core-tbl"],["rule-cwv","db-core-tbl"],["rule-health","db-core-tbl"],["db-client","db-core-tbl"]],"rulesCatalog":[{"id":"ARCH_DEEP_CLICK_DEPTH","cat":"Architecture","nodeId":"rule-arch","sourceFile":"packages/core/src/rules/architecture-and-schema-rules.ts"},{"id":"ARCH_LOW_INTERNAL_INLINKS_BOTTLENECK","cat":"Architecture","nodeId":"rule-arch","sourceFile":"packages/core/src/rules/architecture-and-schema-rules.ts"},{"id":"ARCH_PARAMETERIZED_CRAWL_BUDGET_WASTE","cat":"Architecture","nodeId":"rule-arch","sourceFile":"packages/core/src/rules/architecture-and-schema-rules.ts"},{"id":"ARCH_NON_CANONICAL_INTERNAL_LINKS","cat":"Architecture","nodeId":"rule-arch","sourceFile":"packages/core/src/rules/architecture-and-schema-rules.ts"},{"id":"SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES","cat":"Schema","nodeId":"rule-arch","sourceFile":"packages/core/src/rules/architecture-and-schema-rules.ts"},{"id":"SCHEMA_MISSING_HOMEPAGE_ENTITY","cat":"Schema","nodeId":"rule-arch","sourceFile":"packages/core/src/rules/architecture-and-schema-rules.ts"},{"id":"META_MISSING_OR_DUPLICATE_TITLE","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"META_MISSING_OR_DUPLICATE_DESCRIPTION","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"HEADING_MISSING_OR_MULTIPLE_H1","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"CONTENT_DUPLICATE_PERSIAN","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"CONTENT_THIN_HTML","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"MEDIA_IMAGES_MISSING_ALT","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"STRUCTURED_DATA_AND_HREFLANG_ISSUES","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"ORPHAN_SITEMAP_PAGES","cat":"On-Page","nodeId":"rule-onpage","sourceFile":"packages/core/src/rules/content-and-onpage-rules.ts"},{"id":"CWV_POOR_LCP","cat":"CWV","nodeId":"rule-cwv","sourceFile":"packages/core/src/rules/cwv-rules.ts"},{"id":"CWV_HIGH_CLS","cat":"CWV","nodeId":"rule-cwv","sourceFile":"packages/core/src/rules/cwv-rules.ts"},{"id":"CWV_SLOW_INP_OR_TBT","cat":"CWV","nodeId":"rule-cwv","sourceFile":"packages/core/src/rules/cwv-rules.ts"},{"id":"CWV_SLOW_TTFB","cat":"CWV","nodeId":"rule-cwv","sourceFile":"packages/core/src/rules/cwv-rules.ts"},{"id":"CWV_RENDERED_SEO_DIVERGENCE","cat":"CWV","nodeId":"rule-cwv","sourceFile":"packages/core/src/rules/cwv-rules.ts"},{"id":"GSC_HIGH_IMPRESSION_LOW_CTR","cat":"GSC","nodeId":"rule-gsc","sourceFile":"packages/core/src/rules/gsc-rules.ts"},{"id":"GSC_STRIKING_DISTANCE_OPPORTUNITY","cat":"GSC","nodeId":"rule-gsc","sourceFile":"packages/core/src/rules/gsc-rules.ts"},{"id":"GSC_INDEXABILITY_MISMATCH","cat":"GSC","nodeId":"rule-gsc","sourceFile":"packages/core/src/rules/gsc-rules.ts"},{"id":"GSC_CANONICAL_DIVERGENCE","cat":"GSC","nodeId":"rule-gsc","sourceFile":"packages/core/src/rules/gsc-rules.ts"},{"id":"GSC_KEYWORD_CANNIBALIZATION","cat":"GSC","nodeId":"rule-gsc","sourceFile":"packages/core/src/rules/gsc-rules.ts"},{"id":"INDEX_SITEMAP_URL_BLOCKED_BY_ROBOTS","cat":"Indexation","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/indexation-rules.ts"},{"id":"INDEX_SITEMAP_NON_200_OR_NOINDEX","cat":"Indexation","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/indexation-rules.ts"},{"id":"INDEX_MISSING_OR_MALFORMED_SITEMAP_OR_ROBOTS","cat":"Indexation","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/indexation-rules.ts"},{"id":"INDEX_NOINDEX_ON_PAGES","cat":"Indexation","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/indexation-rules.ts"},{"id":"CANONICAL_CONFLICT_OR_MISSING","cat":"Indexation","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/indexation-rules.ts"},{"id":"TECH_5XX_ERRORS","cat":"Technical","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/technical-rules.ts"},{"id":"TECH_CONNECTION_OR_TLS_ERRORS","cat":"Technical","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/technical-rules.ts"},{"id":"TECH_BROKEN_INTERNAL_LINKS","cat":"Technical","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/technical-rules.ts"},{"id":"TECH_REDIRECT_LOOP_OR_LONG_CHAIN","cat":"Technical","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/technical-rules.ts"},{"id":"TECH_INTERNAL_REDIRECT_LINKS","cat":"Technical","nodeId":"rule-tech","sourceFile":"packages/core/src/rules/technical-rules.ts"},{"id":"NEXTJS_USE_CLIENT_PAGE_NO_METADATA","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_DYNAMIC_ROUTE_STATIC_METADATA","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_PAGE_MISSING_METADATA","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_PAGE_NOINDEX_IN_CODE","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_LAYOUT_SHARED_NOINDEX","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_LAYOUT_HARDCODED_CANONICAL","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_ROOT_LAYOUT_MISSING_HTML_LANG","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_DOCUMENT_MISSING_HTML_LANG","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_PAGES_HEAD_NOINDEX","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_CODE_ROBOTS_DISALLOW_ALL","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_CODE_MISSING_ROBOTS","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_CODE_MISSING_SITEMAP","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_CONFIG_X_ROBOTS_NOINDEX","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_CONFIG_TEMPORARY_REDIRECT","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"NEXTJS_MISSING_CUSTOM_NOT_FOUND","cat":"Next.js AST","nodeId":"rule-ast","sourceFile":"packages/core/src/code-analysis/nextjs-adapter.ts"},{"id":"WP_HEADER_HARDCODED_NOINDEX","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_ROBOTS_DISALLOW_ALL","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_HARDCODED_CANONICAL_IN_TEMPLATE","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_MISSING_WP_HEAD_OR_FOOTER","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_THEME_MISSING_TITLE_TAG_SUPPORT","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_THEME_MISSING_HTML_LANG","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_HEADER_LOGO_USES_H1","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_HTACCESS_TEMPORARY_REDIRECT","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WP_CONFIG_LOCALHOST_URL","cat":"WordPress","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WOO_LOOP_MULTIPLE_H1","cat":"WooCommerce","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS","cat":"WooCommerce","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"},{"id":"WOO_REMOVED_STRUCTURED_DATA_HOOK","cat":"WooCommerce","nodeId":"rule-wp","sourceFile":"packages/core/src/code-analysis/wordpress-adapter.ts"}],"dbTables":[{"symbol":"users","name":"users"},{"symbol":"workspaces","name":"workspaces"},{"symbol":"workspaceMembers","name":"workspace_members"},{"symbol":"sessions","name":"sessions"},{"symbol":"sites","name":"sites"},{"symbol":"audits","name":"audits"},{"symbol":"findings","name":"findings"},{"symbol":"codeSnapshots","name":"code_snapshots"},{"symbol":"jobs","name":"jobs"},{"symbol":"notifications","name":"notifications"},{"symbol":"aiAnalyses","name":"ai_analyses"},{"symbol":"crawledPages","name":"crawled_pages"},{"symbol":"securityAuditLogs","name":"security_audit_logs"},{"symbol":"gscConnections","name":"gsc_connections"},{"symbol":"siteOnboardingInvites","name":"site_onboarding_invites"},{"symbol":"gscSearchMetrics","name":"gsc_search_metrics"},{"symbol":"gscUrlInspections","name":"gsc_url_inspections"},{"symbol":"githubConnections","name":"github_connections"},{"symbol":"pageSpeedMetrics","name":"page_speed_metrics"},{"symbol":"codeFixProposals","name":"code_fix_proposals"},{"symbol":"wpCmsConnections","name":"wp_cms_connections"},{"symbol":"wpCmsChangeProposals","name":"wp_cms_change_proposals"},{"symbol":"competitorBenchmarks","name":"competitor_benchmarks"}],"migrations":["0000_silly_felicia_hardy.sql","0001_easy_killraven.sql","0002_old_the_stranger.sql","0003_white_next_avengers.sql","0004_nostalgic_ink.sql","0005_slow_sugar_man.sql","0006_stiff_scrambler.sql","0007_fresh_scorpion.sql","0008_stiff_unus.sql","0009_daily_scourge.sql","0010_absurd_johnny_blaze.sql"],"diffFromPrevious":{"hasPrevious":false,"previousAt":null,"previousSha":null,"addedNodes":[],"removedNodes":[],"statusChanged":[],"addedEdgesCount":0,"removedEdgesCount":0},"historyTimeline":[{"generatedAt":"2026-12-03T23:59:08.969Z","gitSha":"f11d9c1","fingerprint":"{\"nodes\":[[\"api-ai\",\"implemented\",\"api\",4],[\"api-audits\",\"implemented\",\"api\",4],[\"api-auth\",\"implemented\",\"api\",1],[\"api-comp\",\"implemented\",\"api\",4],[\"api-fix\",\"implemented\",\"api\",3],[\"api-gh\",\"implemented\",\"api\",5],[\"api-gsc\",\"implemented\",\"api\",1],[\"api-health\",\"implemented\",\"api\",2],[\"api-http\",\"implemented\",\"api\",10],[\"api-sites\",\"implemented\",\"api\",2],[\"api-wp\",\"implemented\",\"api\",4],[\"api-zip\",\"implemented\",\"api\",4],[\"core-ai\",\"implemented\",\"core\",9],[\"core-auth\",\"implemented\",\"core\",5],[\"core-comp\",\"implemented\",\"core\",4],[\"core-crawl\",\"implemented\",\"core\",4],[\"core-cwv\",\"implemented\",\"core\",12],[\"core-fix\",\"implemented\",\"core\",6],[\"core-gh\",\"implemented\",\"core\",10],[\"core-gsc\",\"implemented\",\"core\",5],[\"core-queue\",\"implemented\",\"core\",4],[\"core-ssrf\",\"implemented\",\"core\",5],[\"core-verify\",\"implemented\",\"core\",5],[\"core-wp\",\"implemented\",\"core\",10],[\"core-zip\",\"implemented\",\"core\",3],[\"db-audit-tbl\",\"implemented\",\"db\",12],[\"db-client\",\"implemented\",\"db\",5],[\"db-comp-tbl\",\"implemented\",\"db\",12],[\"db-core-tbl\",\"implemented\",\"db\",12],[\"db-cwv-tbl\",\"implemented\",\"db\",12],[\"db-fix-tbl\",\"implemented\",\"db\",12],[\"db-gh-tbl\",\"implemented\",\"db\",12],[\"db-gsc-tbl\",\"implemented\",\"db\",12],[\"db-ops-tbl\",\"implemented\",\"db\",12],[\"db-wp-tbl\",\"implemented\",\"db\",12],[\"infra-docs\",\"implemented\",\"infra\",0],[\"infra-supa\",\"implemented\",\"infra\",0],[\"infra-vercel\",\"implemented\",\"infra\",0],[\"infra-worker\",\"implemented\",\"infra\",4],[\"rule-arch\",\"unverified\",\"rules\",7],[\"rule-ast\",\"implemented\",\"rules\",2],[\"rule-cwv\",\"implemented\",\"rules\",2],[\"rule-engine\",\"implemented\",\"rules\",4],[\"rule-gsc\",\"implemented\",\"rules\",2],[\"rule-health\",\"implemented\",\"rules\",12],[\"rule-onpage\",\"unverified\",\"rules\",9],[\"rule-tech\",\"unverified\",\"rules\",5],[\"rule-wp\",\"implemented\",\"rules\",2],[\"ui-ai\",\"implemented\",\"ui\",1],[\"ui-auth\",\"implemented\",\"ui\",1],[\"ui-comp\",\"implemented\",\"ui\",1],[\"ui-cwv\",\"implemented\",\"ui\",1],[\"ui-dash\",\"implemented\",\"ui\",3],[\"ui-findings\",\"implemented\",\"ui\",2],[\"ui-fix\",\"implemented\",\"ui\",1],[\"ui-gh\",\"implemented\",\"ui\",1],[\"ui-gsc\",\"implemented\",\"ui\",1],[\"ui-health\",\"implemented\",\"ui\",2],[\"ui-invite\",\"implemented\",\"ui\",1],[\"ui-notif\",\"implemented\",\"ui\",2],[\"ui-site\",\"implemented\",\"ui\",1],[\"ui-wp\",\"implemented\",\"ui\",1]],\"edges\":[[\"api-ai\",\"api-http\"],[\"api-ai\",\"core-ai\"],[\"api-ai\",\"rule-engine\"],[\"api-audits\",\"api-http\"],[\"api-audits\",\"core-crawl\"],[\"api-audits\",\"core-queue\"],[\"api-auth\",\"api-http\"],[\"api-comp\",\"api-http\"],[\"api-comp\",\"core-comp\"],[\"api-fix\",\"api-http\"],[\"api-fix\",\"core-fix\"],[\"api-fix\",\"core-gh\"],[\"api-gh\",\"api-http\"],[\"api-gh\",\"core-gh\"],[\"api-gsc\",\"api-http\"],[\"api-gsc\",\"core-gsc\"],[\"api-health\",\"db-client\"],[\"api-http\",\"core-auth\"],[\"api-http\",\"db-client\"],[\"api-sites\",\"api-http\"],[\"api-sites\",\"core-cwv\"],[\"api-sites\",\"core-verify\"],[\"api-sites\",\"rule-health\"],[\"api-wp\",\"api-http\"],[\"api-wp\",\"core-wp\"],[\"api-zip\",\"api-http\"],[\"api-zip\",\"core-zip\"],[\"core-ai\",\"db-audit-tbl\"],[\"core-ai\",\"db-core-tbl\"],[\"core-ai\",\"db-gsc-tbl\"],[\"core-ai\",\"db-ops-tbl\"],[\"core-auth\",\"db-client\"],[\"core-auth\",\"db-core-tbl\"],[\"core-auth\",\"db-ops-tbl\"],[\"core-auth\",\"rule-health\"],[\"core-comp\",\"core-auth\"],[\"core-comp\",\"core-ssrf\"],[\"core-comp\",\"db-audit-tbl\"],[\"core-comp\",\"db-client\"],[\"core-comp\",\"db-comp-tbl\"],[\"core-comp\",\"db-core-tbl\"],[\"core-comp\",\"db-ops-tbl\"],[\"core-crawl\",\"core-auth\"],[\"core-crawl\",\"core-ssrf\"],[\"core-crawl\",\"db-audit-tbl\"],[\"core-crawl\",\"db-client\"],[\"core-crawl\",\"db-core-tbl\"],[\"core-crawl\",\"db-ops-tbl\"],[\"core-crawl\",\"rule-engine\"],[\"core-cwv\",\"core-auth\"],[\"core-cwv\",\"core-ssrf\"],[\"core-cwv\",\"db-audit-tbl\"],[\"core-cwv\",\"db-client\"],[\"core-cwv\",\"db-core-tbl\"],[\"core-cwv\",\"db-cwv-tbl\"],[\"core-cwv\",\"db-ops-tbl\"],[\"core-cwv\",\"rule-cwv\"],[\"core-cwv\",\"rule-engine\"],[\"core-fix\",\"db-core-tbl\"],[\"core-fix\",\"db-fix-tbl\"],[\"core-fix\",\"db-ops-tbl\"],[\"core-fix\",\"rule-ast\"],[\"core-fix\",\"rule-wp\"],[\"core-gh\",\"core-auth\"],[\"core-gh\",\"core-fix\"],[\"core-gh\",\"core-ssrf\"],[\"core-gh\",\"core-zip\"],[\"core-gh\",\"db-client\"],[\"core-gh\",\"db-core-tbl\"],[\"core-gh\",\"db-fix-tbl\"],[\"core-gh\",\"db-gh-tbl\"],[\"core-gh\",\"db-ops-tbl\"],[\"core-gsc\",\"core-auth\"],[\"core-gsc\",\"db-audit-tbl\"],[\"core-gsc\",\"db-client\"],[\"core-gsc\",\"db-core-tbl\"],[\"core-gsc\",\"db-gsc-tbl\"],[\"core-gsc\",\"rule-engine\"],[\"core-gsc\",\"rule-gsc\"],[\"core-queue\",\"core-auth\"],[\"core-queue\",\"db-client\"],[\"core-queue\",\"db-core-tbl\"],[\"core-queue\",\"db-ops-tbl\"],[\"core-ssrf\",\"db-core-tbl\"],[\"core-verify\",\"core-auth\"],[\"core-verify\",\"core-ssrf\"],[\"core-verify\",\"db-client\"],[\"core-verify\",\"db-core-tbl\"],[\"core-wp\",\"core-auth\"],[\"core-wp\",\"core-ssrf\"],[\"core-wp\",\"db-client\"],[\"core-wp\",\"db-core-tbl\"],[\"core-wp\",\"db-ops-tbl\"],[\"core-wp\",\"db-wp-tbl\"],[\"core-zip\",\"core-auth\"],[\"core-zip\",\"core-fix\"],[\"core-zip\",\"db-audit-tbl\"],[\"core-zip\",\"db-client\"],[\"core-zip\",\"db-core-tbl\"],[\"core-zip\",\"rule-ast\"],[\"core-zip\",\"rule-engine\"],[\"core-zip\",\"rule-wp\"],[\"db-audit-tbl\",\"db-client\"],[\"db-client\",\"db-core-tbl\"],[\"db-comp-tbl\",\"db-client\"],[\"db-core-tbl\",\"db-client\"],[\"db-cwv-tbl\",\"db-client\"],[\"db-fix-tbl\",\"db-client\"],[\"db-gh-tbl\",\"db-client\"],[\"db-gsc-tbl\",\"db-client\"],[\"db-ops-tbl\",\"db-client\"],[\"db-wp-tbl\",\"db-client\"],[\"infra-docs\",\"core-auth\"],[\"infra-docs\",\"infra-vercel\"],[\"infra-supa\",\"db-client\"],[\"infra-vercel\",\"api-audits\"],[\"infra-vercel\",\"api-http\"],[\"infra-vercel\",\"infra-supa\"],[\"infra-worker\",\"core-crawl\"],[\"infra-worker\",\"core-gsc\"],[\"infra-worker\",\"core-queue\"],[\"infra-worker\",\"core-zip\"],[\"rule-arch\",\"rule-health\"],[\"rule-ast\",\"rule-engine\"],[\"rule-cwv\",\"db-core-tbl\"],[\"rule-cwv\",\"rule-engine\"],[\"rule-cwv\",\"rule-health\"],[\"rule-engine\",\"core-auth\"],[\"rule-engine\",\"db-audit-tbl\"],[\"rule-engine\",\"db-client\"],[\"rule-engine\",\"db-core-tbl\"],[\"rule-engine\",\"rule-arch\"],[\"rule-engine\",\"rule-onpage\"],[\"rule-engine\",\"rule-tech\"],[\"rule-gsc\",\"db-core-tbl\"],[\"rule-gsc\",\"rule-engine\"],[\"rule-health\",\"db-audit-tbl\"],[\"rule-health\",\"db-core-tbl\"],[\"rule-health\",\"db-gsc-tbl\"],[\"rule-health\",\"rule-engine\"],[\"rule-wp\",\"rule-engine\"],[\"rule-wp\",\"rule-health\"],[\"ui-ai\",\"api-ai\"],[\"ui-auth\",\"api-auth\"],[\"ui-comp\",\"api-comp\"],[\"ui-cwv\",\"api-sites\"],[\"ui-cwv\",\"core-cwv\"],[\"ui-dash\",\"api-sites\"],[\"ui-dash\",\"ui-notif\"],[\"ui-findings\",\"api-ai\"],[\"ui-findings\",\"rule-health\"],[\"ui-fix\",\"api-fix\"],[\"ui-gh\",\"api-gh\"],[\"ui-gsc\",\"api-gsc\"],[\"ui-health\",\"api-sites\"],[\"ui-health\",\"rule-health\"],[\"ui-invite\",\"api-gsc\"],[\"ui-notif\",\"api-sites\"],[\"ui-site\",\"api-audits\"],[\"ui-site\",\"api-sites\"],[\"ui-site\",\"api-zip\"],[\"ui-wp\",\"api-wp\"]],\"rules\":61,\"tables\":23}","nodeCount":62,"edgeCount":162,"rulesCount":61,"dbTablesCount":23,"nodes":[{"id":"ui-auth","status":"implemented","cluster":"ui"},{"id":"ui-dash","status":"implemented","cluster":"ui"},{"id":"ui-site","status":"implemented","cluster":"ui"},{"id":"ui-gsc","status":"implemented","cluster":"ui"},{"id":"ui-gh","status":"implemented","cluster":"ui"},{"id":"ui-fix","status":"implemented","cluster":"ui"},{"id":"ui-wp","status":"implemented","cluster":"ui"},{"id":"ui-comp","status":"implemented","cluster":"ui"},{"id":"ui-cwv","status":"implemented","cluster":"ui"},{"id":"ui-invite","status":"implemented","cluster":"ui"},{"id":"ui-ai","status":"implemented","cluster":"ui"},{"id":"ui-health","status":"implemented","cluster":"ui"},{"id":"ui-findings","status":"implemented","cluster":"ui"},{"id":"ui-notif","status":"implemented","cluster":"ui"},{"id":"api-http","status":"implemented","cluster":"api"},{"id":"api-auth","status":"implemented","cluster":"api"},{"id":"api-sites","status":"implemented","cluster":"api"},{"id":"api-audits","status":"implemented","cluster":"api"},{"id":"api-zip","status":"implemented","cluster":"api"},{"id":"api-fix","status":"implemented","cluster":"api"},{"id":"api-wp","status":"implemented","cluster":"api"},{"id":"api-comp","status":"implemented","cluster":"api"},{"id":"api-gsc","status":"implemented","cluster":"api"},{"id":"api-gh","status":"implemented","cluster":"api"},{"id":"api-ai","status":"implemented","cluster":"api"},{"id":"api-health","status":"implemented","cluster":"api"},{"id":"core-auth","status":"implemented","cluster":"core"},{"id":"core-verify","status":"implemented","cluster":"core"},{"id":"core-ssrf","status":"implemented","cluster":"core"},{"id":"core-crawl","status":"implemented","cluster":"core"},{"id":"core-zip","status":"implemented","cluster":"core"},{"id":"core-fix","status":"implemented","cluster":"core"},{"id":"core-gh","status":"implemented","cluster":"core"},{"id":"core-wp","status":"implemented","cluster":"core"},{"id":"core-comp","status":"implemented","cluster":"core"},{"id":"core-gsc","status":"implemented","cluster":"core"},{"id":"core-cwv","status":"implemented","cluster":"core"},{"id":"core-ai","status":"implemented","cluster":"core"},{"id":"core-queue","status":"implemented","cluster":"core"},{"id":"rule-engine","status":"implemented","cluster":"rules"},{"id":"rule-tech","status":"unverified","cluster":"rules"},{"id":"rule-onpage","status":"unverified","cluster":"rules"},{"id":"rule-arch","status":"unverified","cluster":"rules"},{"id":"rule-gsc","status":"implemented","cluster":"rules"},{"id":"rule-cwv","status":"implemented","cluster":"rules"},{"id":"rule-ast","status":"implemented","cluster":"rules"},{"id":"rule-wp","status":"implemented","cluster":"rules"},{"id":"rule-health","status":"implemented","cluster":"rules"},{"id":"db-client","status":"implemented","cluster":"db"},{"id":"db-core-tbl","status":"implemented","cluster":"db"},{"id":"db-audit-tbl","status":"implemented","cluster":"db"},{"id":"db-gsc-tbl","status":"implemented","cluster":"db"},{"id":"db-gh-tbl","status":"implemented","cluster":"db"},{"id":"db-cwv-tbl","status":"implemented","cluster":"db"},{"id":"db-fix-tbl","status":"implemented","cluster":"db"},{"id":"db-wp-tbl","status":"implemented","cluster":"db"},{"id":"db-comp-tbl","status":"implemented","cluster":"db"},{"id":"db-ops-tbl","status":"implemented","cluster":"db"},{"id":"infra-worker","status":"implemented","cluster":"infra"},{"id":"infra-vercel","status":"implemented","cluster":"infra"},{"id":"infra-supa","status":"implemented","cluster":"infra"},{"id":"infra-docs","status":"implemented","cluster":"infra"}],"edgeKeys":["ui-auth->api-auth","ui-dash->api-sites","ui-dash->ui-notif","ui-notif->api-sites","ui-site->api-sites","ui-site->api-audits","ui-site->api-zip","ui-gsc->api-gsc","ui-gh->api-gh","ui-fix->api-fix","ui-wp->api-wp","ui-comp->api-comp","ui-cwv->api-sites","ui-cwv->core-cwv","ui-invite->api-gsc","ui-ai->api-ai","ui-health->api-sites","ui-health->rule-health","ui-findings->api-ai","ui-findings->rule-health","api-auth->api-http","api-sites->api-http","api-audits->api-http","api-zip->api-http","api-gsc->api-http","api-gh->api-http","api-fix->api-http","api-fix->core-fix","api-fix->core-gh","api-wp->api-http","api-wp->core-wp","api-comp->api-http","api-comp->core-comp","api-ai->api-http","api-health->db-client","api-http->core-auth","api-http->db-client","api-sites->core-verify","api-audits->core-queue","api-audits->core-crawl","api-zip->core-zip","api-gsc->core-gsc","api-gh->core-gh","api-ai->core-ai","api-ai->rule-engine","api-sites->core-cwv","api-sites->rule-health","core-wp->core-ssrf","core-wp->db-wp-tbl","core-wp->db-ops-tbl","core-comp->core-ssrf","core-comp->db-comp-tbl","core-comp->db-audit-tbl","core-comp->db-ops-tbl","core-gh->core-zip","core-gh->core-ssrf","core-gh->db-gh-tbl","core-gh->db-ops-tbl","core-gh->db-fix-tbl","core-auth->db-core-tbl","core-auth->db-ops-tbl","core-verify->core-ssrf","core-verify->db-core-tbl","core-crawl->core-ssrf","core-crawl->rule-engine","core-crawl->db-audit-tbl","core-crawl->db-ops-tbl","core-zip->rule-ast","core-zip->rule-wp","core-zip->rule-engine","core-zip->core-fix","core-zip->db-audit-tbl","core-fix->rule-ast","core-fix->rule-wp","core-fix->db-fix-tbl","core-fix->db-ops-tbl","core-gsc->rule-gsc","core-gsc->db-gsc-tbl","core-gsc->db-audit-tbl","core-cwv->core-ssrf","core-cwv->rule-cwv","core-cwv->db-cwv-tbl","core-cwv->db-audit-tbl","core-cwv->db-ops-tbl","core-ai->db-audit-tbl","core-ai->db-gsc-tbl","core-ai->db-ops-tbl","core-queue->db-ops-tbl","rule-cwv->rule-engine","rule-cwv->rule-health","rule-engine->rule-tech","rule-engine->rule-onpage","rule-engine->rule-arch","rule-engine->db-audit-tbl","rule-arch->rule-health","rule-ast->rule-engine","rule-wp->rule-engine","rule-wp->rule-health","rule-gsc->rule-engine","rule-health->rule-engine","rule-health->db-audit-tbl","rule-health->db-gsc-tbl","db-core-tbl->db-client","db-audit-tbl->db-client","db-gsc-tbl->db-client","db-gh-tbl->db-client","db-cwv-tbl->db-client","db-fix-tbl->db-client","db-wp-tbl->db-client","db-comp-tbl->db-client","db-ops-tbl->db-client","infra-worker->core-queue","infra-worker->core-crawl","infra-worker->core-zip","infra-worker->core-gsc","infra-vercel->api-http","infra-vercel->api-audits","infra-vercel->infra-supa","infra-supa->db-client","infra-docs->infra-vercel","infra-docs->core-auth","core-auth->db-client","core-auth->rule-health","core-verify->db-client","core-verify->core-auth","core-ssrf->db-core-tbl","core-crawl->db-client","core-crawl->db-core-tbl","core-crawl->core-auth","core-zip->db-client","core-zip->db-core-tbl","core-zip->core-auth","core-fix->db-core-tbl","core-gh->core-fix","core-gh->db-client","core-gh->db-core-tbl","core-gh->core-auth","core-wp->db-client","core-wp->db-core-tbl","core-wp->core-auth","core-comp->db-client","core-comp->db-core-tbl","core-comp->core-auth","core-gsc->db-client","core-gsc->db-core-tbl","core-gsc->rule-engine","core-gsc->core-auth","core-cwv->db-client","core-cwv->db-core-tbl","core-cwv->rule-engine","core-cwv->core-auth","core-ai->db-core-tbl","core-queue->db-client","core-queue->db-core-tbl","core-queue->core-auth","rule-engine->db-client","rule-engine->db-core-tbl","rule-engine->core-auth","rule-gsc->db-core-tbl","rule-cwv->db-core-tbl","rule-health->db-core-tbl","db-client->db-core-tbl"]}]}
+  </script>
+
   <script>
     (function () {
       'use strict';
@@ -995,205 +1004,83 @@
         { id: 'infra', label: 'Vercel و Worker', short: 'INFRA', colorDark: '#34d399', colorLight: '#059669', col: 5 },
       ];
 
-      const NODES = [
-        // UI (14)
-        { id: 'ui-auth', label: 'AuthForm / Login / Register', cluster: 'ui', weight: 1.1, path: 'apps/web/src/components/AuthForm.tsx', summary: 'فرم ورود و ثبت‌نام چندمشتری همراه با کنترل نشست سرور.', symbols: ['AuthForm', 'LoginPage', 'RegisterPage'], note: 'از /api/auth/login و /api/auth/register استفاده می‌کند.' },
-        { id: 'ui-dash', label: 'DashboardClient', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/DashboardClient.tsx', summary: 'داشبورد اصلی فضای کاری: ثبت سایت، تغییر workspace، حذف فضای کاری و اعلان‌ها.', symbols: ['DashboardClient', 'DashboardPage'], note: 'در apps/web/src/app/dashboard/page.tsx رندر می‌شود.' },
-        { id: 'ui-site', label: 'SiteDetailClient', cluster: 'ui', weight: 1.45, path: 'apps/web/src/components/SiteDetailClient.tsx', summary: 'کنترل سایت: تایید دامنه، شروع خزش + رفرش خودکار ۳ثانیه‌ای، زمان‌بند و آپلود ZIP.', symbols: ['SiteDetailClient', 'SiteDetailPage'], note: 'خطای 413 حجم بالای ZIP را مدیریت می‌کند.' },
-        { id: 'ui-gsc', label: 'GscConnectionPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/GscConnectionPanel.tsx', summary: 'اتصال یک‌کلیکی گوگل، انتخاب Property، همگام‌سازی سرچ کنسول و لینک دعوت ۷۲ ساعته.', symbols: ['GscConnectionPanel'], note: 'نمایش کوئری‌های برتر، Quick Win، صفحات برتر و وضعیت ایندکس.' },
-        { id: 'ui-gh', label: 'GitHubConnectionPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/GitHubConnectionPanel.tsx', summary: 'اتصال یک‌کلیکی مخزن گیت‌هاب، انتخاب مخزن/شاخه و اجرای تحلیل AST بدون آپلود ZIP.', symbols: ['GitHubConnectionPanel'], note: 'بدون نیاز به دانلود و آپلود دستی ZIP روی Vercel.' },
-        { id: 'ui-fix', label: 'CodeFixProposalsPanel', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/CodeFixProposalsPanel.tsx', summary: 'نمایش Unified Diff رنگی، کپی کد/Diff، تأیید یا رد دستی اصلاح و ساخت اختیاری Draft PR در GitHub.', symbols: ['CodeFixProposalsPanel'], note: 'بدون تأیید دستی انسان هیچ تغییری ارسال نمی‌شود.' },
-        { id: 'ui-wp', label: 'WordPressCmsPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/WordPressCmsPanel.tsx', summary: 'اتصال زنده WordPress REST API، اسکن برگه‌ها/محصولات و اعمال تغییرات متا تنها با تأیید دستی.', symbols: ['WordPressCmsPanel'], note: 'Application Password هرگز در UI برگردانده نمی‌شود.' },
-        { id: 'ui-comp', label: 'CompetitorBenchmarkPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/CompetitorBenchmarkPanel.tsx', summary: 'مقایسه زنده صفحات رقیب با سایت خودی: شکاف محتوا، هدینگ، TTFB و اسکیمای Schema.org.', symbols: ['CompetitorBenchmarkPanel'], note: 'فقط برای سایت‌های تاییدشده و با محافظ SSRF.' },
-        { id: 'ui-cwv', label: 'PageSpeedPanel', cluster: 'ui', weight: 1.2, path: 'apps/web/src/components/PageSpeedPanel.tsx', summary: 'نمایش Core Web Vitals موبایل/دسکتاپ (LCP, CLS, INP/TBT, TTFB)، داده CrUX و پیشنهادهای سرعت Lighthouse.', symbols: ['PageSpeedPanel'], note: 'اتصال مستقیم به /api/sites/[siteId]/pagespeed.' },
-        { id: 'ui-invite', label: 'ConnectInviteClient (/connect)', cluster: 'ui', weight: 1.0, path: 'apps/web/src/components/ConnectInviteClient.tsx', summary: 'صفحه عمومی و بدون لاگین برای صاحب سایت جهت دادن دسترسی فقط‌خواندنی GSC.', symbols: ['ConnectInviteClient', 'ConnectInvitePage'], note: 'از طریق توکن HMAC لینک /connect/[token] کار می‌کند.' },
-        { id: 'ui-ai', label: 'AiInsightsPanel', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/AiInsightsPanel.tsx', summary: 'اجرای دستیار هوشمند و استراتژیست ارشد سئو (کد + خزش + GSC) همراه با نمایش سهمیه.', symbols: ['AiInsightsPanel'], note: '۴ مد وظیفه شامل seo_strategist.' },
-        { id: 'ui-health', label: 'SiteHealthScorePanel', cluster: 'ui', weight: 1.25, path: 'apps/web/src/components/SiteHealthScorePanel.tsx', summary: 'نمایش امتیاز سلامت ۰-۱۰۰ سئو، روند پیشرفت، نوار ۵ لایه و دکمه‌های دانلود Markdown/CSV/PDF.', symbols: ['SiteHealthScorePanel'], note: 'با window.print و کلاس no-print گزارش قابل چاپ می‌سازد.' },
-        { id: 'ui-findings', label: 'AuditFindingsList', cluster: 'ui', weight: 1.15, path: 'apps/web/src/components/AuditFindingsList.tsx', summary: 'لیست یافته‌های فنی، کد و GSC با اولویت‌بندی هوشمند ترافیک، فیلتر تطبیق چندلایه و تغییر وضعیت.', symbols: ['AuditFindingsList'], note: 'نمایش شواهد دقیق URL، خط فایل کد و ریسک کلیک/ایمپرشن GSC.' },
-        { id: 'ui-notif', label: 'NotificationCenter', cluster: 'ui', weight: 0.95, path: 'apps/web/src/components/NotificationCenter.tsx', summary: 'مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.', symbols: ['NotificationCenter'], note: 'متصل به /api/notifications.' },
+      const STATUS_META = {
+        implemented: { id: "implemented", label: "Implemented", fa: "پیاده‌سازی شده", colorDark: "#34d399", colorLight: "#059669" },
+        in_progress: { id: "in_progress", label: "In Progress", fa: "در حال توسعه", colorDark: "#38bdf8", colorLight: "#0284c7" },
+        planned: { id: "planned", label: "Planned", fa: "برنامه‌ریزی شده", colorDark: "#a78bfa", colorLight: "#7c3aed" },
+        deprecated: { id: "deprecated", label: "Deprecated", fa: "منسوخ شده", colorDark: "#94a3b8", colorLight: "#64748b" },
+        unverified: { id: "unverified", label: "Unverified", fa: "بررسی‌نشده", colorDark: "#f59e0b", colorLight: "#d97706" },
+      };
 
-        // API (12)
-        { id: 'api-http', label: 'http.ts & runtime.ts', cluster: 'api', weight: 1.4, path: 'apps/web/src/lib/http.ts', summary: 'لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.', symbols: ['getServerSession', 'verifySameOrigin', 'getServices', 'getDbConnection'], note: 'runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند.' },
-        { id: 'api-auth', label: '/api/auth/* & /api/me', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/auth/register/route.ts', summary: 'ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.', symbols: ['POST /register', 'POST /login', 'POST /logout', 'GET /me'], note: 'کوکی HttpOnly + SameSite=Lax صادر می‌کند.' },
-        { id: 'api-sites', label: '/api/sites/* & verify & report & cwv', cluster: 'api', weight: 1.25, path: 'apps/web/src/app/api/sites/[siteId]/report/route.ts', summary: 'ثبت و حذف سایت، تایید دامنه، زمان‌بندی، خروجی گزارش Markdown/CSV/JSON و سنجش PageSpeed/CWV.', symbols: ['/api/sites', '/verify', '/schedule', '/report', '/pagespeed'], note: 'maxDuration=300 روی /pagespeed و CSV دارای محافظ CSV Injection.' },
-        { id: 'api-audits', label: '/api/sites/[id]/audits (after)', cluster: 'api', weight: 1.45, path: 'apps/web/src/app/api/sites/[siteId]/audits/route.ts', summary: 'صف خزش سایت + اجرای درون‌برنامه‌ای after() در Vercel Fluid Compute (maxDuration=300).', symbols: ['POST /audits', 'after()', 'maxDuration=300'], note: 'در محیط VERCEL=1 با claimById خزش را تا سقف 220s اجرا می‌کند.' },
-        { id: 'api-zip', label: '/api/sites/[id]/code-snapshots', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/sites/[siteId]/code-snapshots/route.ts', summary: 'دریافت فایل ZIP سورس Next.js و اجرای تحلیل AST ایستا در حافظه/tmp.', symbols: ['POST /code-snapshots', 'GET /code-snapshots'], note: 'سقف بدنه در Vercel برابر 4.5MB و در workspace برابر 50MB است.' },
-        { id: 'api-fix', label: '/api/sites/[id]/code-fixes*', cluster: 'api', weight: 1.25, path: 'apps/web/src/app/api/sites/[siteId]/code-fixes/draft-pr/route.ts', summary: 'لیست پیشنهادهای اصلاح کد، ثبت تأیید/رد انسانی (PATCH) و ایجاد Draft PR در شاخه مجزا (POST /draft-pr).', symbols: ['GET /code-fixes', 'PATCH /code-fixes/[fixId]', 'POST /code-fixes/draft-pr'], note: 'maxDuration=60 روی /draft-pr و بررسی CSRF Origin.' },
-        { id: 'api-wp', label: '/api/sites/[id]/wp-cms*', cluster: 'api', weight: 1.2, path: 'apps/web/src/app/api/sites/[siteId]/wp-cms/route.ts', summary: 'اتصال/قطع WordPress REST، اسکن زنده (/sync) و تأیید یا اعمال تک‌تک تغییرات CMS (/proposals/[id]).', symbols: ['/wp-cms', '/wp-cms/sync', '/wp-cms/proposals/[proposalId]'], note: 'چک هم‌زمانی مقدار قبلی (409) قبل از ارسال به وردپرس.' },
-        { id: 'api-comp', label: '/api/sites/[id]/competitors*', cluster: 'api', weight: 1.15, path: 'apps/web/src/app/api/sites/[siteId]/competitors/route.ts', summary: 'ثبت، مقایسه و حذف گزارش‌های مقایسه رقیب در مقایسه با آخرین خزش سایت.', symbols: ['GET /competitors', 'POST /competitors', 'DELETE /competitors/[benchmarkId]'], note: 'maxDuration=60 و مسدودسازی دامنه خودی یا آی‌پی داخلی.' },
-        { id: 'api-gsc', label: '/api/sites/[id]/gsc* & callback', cluster: 'api', weight: 1.35, path: 'apps/web/src/app/api/integrations/gsc/callback/route.ts', summary: 'شروع OAuth، بازگشت PKCE از گوگل، همگام‌سازی سرچ کنسول، لینک دعوت /invites و /connect/[token].', symbols: ['/gsc', '/gsc/sync', '/invites', '/gsc/callback', '/connect/[token]'], note: 'maxDuration=300 روی /gsc/sync.' },
-        { id: 'api-gh', label: '/api/sites/[id]/github* & callback', cluster: 'api', weight: 1.3, path: 'apps/web/src/app/api/integrations/github/callback/route.ts', summary: 'اتصال GitHub App، دریافت لیست مخازن مجاز، انتخاب مخزن و تحلیل مستقیم zipball روی سرور.', symbols: ['/github', '/github/analyze', '/integrations/github/callback'], note: 'maxDuration=300 روی /github/analyze و کوکی امضاشده CSRF.' },
-        { id: 'api-ai', label: '/api/audits/[id]/ai & findings', cluster: 'api', weight: 1.2, path: 'apps/web/src/app/api/audits/[auditId]/ai/route.ts', summary: 'اجرای وظایف دستیار هوشمند، تحلیل مجدد قوانین و تغییر وضعیت یافته‌ها.', symbols: ['/audits/[id]/ai', '/reanalyze', '/findings/[id]/status'], note: 'maxDuration=300 روی /ai.' },
-        { id: 'api-health', label: '/api/health', cluster: 'api', weight: 0.95, path: 'apps/web/src/app/api/health/route.ts', summary: 'بررسی زنده اتصال دیتابیس (SELECT 1) و فلگ‌های قابلیت MVP.', symbols: ['GET /api/health', 'MVP_CAPABILITY_FLAGS'], note: 'برای مانیتور Production استفاده می‌شود.' },
+      function getStatusMeta(status) {
+        return STATUS_META[status] || STATUS_META.unverified;
+      }
 
-        // CORE (13)
-        { id: 'core-auth', label: 'AuthService & TenantRepository', cluster: 'core', weight: 1.45, path: 'packages/core/src/tenants/repository.ts', summary: 'ایزوله‌سازی کامل چندمشتری (workspaceId)، مدیریت نقش، سهمیه‌ها، scrypt و پاک‌سازی داده‌ها.', symbols: ['AuthService', 'TenantRepository', 'hashPassword', 'deleteWorkspace'], note: 'Role viewer همیشه از تغییرات مسدود است.' },
-        { id: 'core-verify', label: 'DomainVerificationService', cluster: 'core', weight: 1.05, path: 'packages/core/src/sites/verification.ts', summary: 'تایید اجباری مالکیت دامنه از طریق _seo-engine-verify TXT یا فایل well-known.', symbols: ['DomainVerificationService'], note: 'خزش قبل از تایید مالکیت مسدود است.' },
-        { id: 'core-ssrf', label: 'safeFetch & SSRF Policy', cluster: 'core', weight: 1.3, path: 'packages/core/src/security/safe-fetch.ts', summary: 'مسدودسازی IPهای خصوصی/لوکال/Metadata و تثبیت IP در تک‌تک Redirectها.', symbols: ['safeFetch', 'assertPublicHttpUrl', 'isBlockedIpAddress'], note: 'ضد DNS Rebinding و محدودکننده حجم پاسخ.' },
-        { id: 'core-crawl', label: 'SeoCrawlerService & Click Depth', cluster: 'core', weight: 1.5, path: 'packages/core/src/crawler/crawl-service.ts', summary: 'خزنده HTTP/HTML (پشتیبانی از robots.txt، sitemap.xml، URLهای فارسی، محاسبه کوتاه‌ترین فاصله کلیک BFS و اعتبارسنجی JSON-LD).', symbols: ['SeoCrawlerService', 'recomputeShortestClickDepths', 'extractHtmlSignals'], note: 'عمق کلیک واقعی حتی برای صفحات حاضر در sitemap را محاسبه می‌کند.' },
-        { id: 'core-zip', label: 'AnalyzeZipService & safeZip', cluster: 'core', weight: 1.25, path: 'packages/core/src/code-analysis/analyze-zip-service.ts', summary: 'استخراج امن ZIP (ضد Zip Bomb / Path Traversal / Symlink)، اجرای آداپتور کد و تولید پیشنهادهای اصلاح AST.', symbols: ['AnalyzeZipService', 'safeExtractZipBuffer', 'CodeAnalyzerRegistry'], note: 'بدون اجرای حتی یک خط از کد مشتری.' },
-        { id: 'core-fix', label: 'CodeFixService & fix-generator', cluster: 'core', weight: 1.3, path: 'packages/core/src/code-analysis/fix-generator.ts', summary: 'تولید اصلاح‌های قطعیتی با تایید نحوی TypeScript و Unified Diff و گردش کار تأیید/رد انسانی.', symbols: ['CodeFixService', 'generateNextJsFixProposals', 'buildUnifiedDiff', 'isSafeRelativeRepoPath'], note: 'از تغییر فایل‌های "use client" برای متادیتا خودداری می‌کند.' },
-        { id: 'core-gh', label: 'GitHubAppService & Draft PR', cluster: 'core', weight: 1.35, path: 'packages/core/src/github/github-service.ts', summary: 'اتصال GitHub App، واکشی امن zipball و ساخت Draft Pull Request فقط از اصلاح‌های تأییدشده روی شاخه مجزا.', symbols: ['GitHubAppService', 'createDraftPullRequestForFixes', 'signOAuthStatePayload'], note: 'چک هم‌زمانی SHA فایل‌ها (409) و راهنمای دسترسی 403.' },
-        { id: 'core-wp', label: 'WordPressCmsService', cluster: 'core', weight: 1.3, path: 'packages/core/src/cms/wordpress-cms-service.ts', summary: 'ادغام زنده WordPress REST API و WooCommerce با Application Password رمزگذاری‌شده و تایید انسانی.', symbols: ['WordPressCmsService', 'WordPressCmsError', 'createDefaultWordPressRestTransport'], note: 'از safeFetch + AES-256-GCM استفاده می‌کند.' },
-        { id: 'core-comp', label: 'CompetitorBenchmarkService', cluster: 'core', weight: 1.25, path: 'packages/core/src/competitors/competitor-service.ts', summary: 'استخراج متریک‌های سئو و اسکیمای صفحه رقیب و محاسبه امتیاز هم‌ترازی و شکاف رقابتی.', symbols: ['CompetitorBenchmarkService', 'CompetitorError'], note: 'نیازمند مالکیت تاییدشده دامنه است.' },
-        { id: 'core-gsc', label: 'GscOAuth / Sync / Onboarding', cluster: 'core', weight: 1.4, path: 'packages/core/src/gsc/sync-service.ts', summary: 'جریان کامل PKCE OAuth، رمزگذاری AES-256-GCM توکن‌ها، لینک دعوت 72h و دریافت آمار/ایندکس گوگل.', symbols: ['GscOAuthService', 'GscSyncService', 'SiteOnboardingService', 'GoogleSearchConsoleProvider'], note: 'در صورت نبود APP_URL از VERCEL_PROJECT_PRODUCTION_URL می‌خواند.' },
-        { id: 'core-cwv', label: 'PageSpeedService & CrUX', cluster: 'core', weight: 1.3, path: 'packages/core/src/pagespeed/pagespeed-service.ts', summary: 'اتصال به Google PageSpeed Insights v5، استخراج CrUX/Lighthouse و مقایسه رندر JS با HTML اولیه.', symbols: ['PageSpeedService', 'parsePageSpeedInsightsPayload', 'PageSpeedError'], note: 'فقط برای دامنه‌های تاییدشده و با کنترل SSRF اجرا می‌شود.' },
-        { id: 'core-ai', label: 'GuardedAiService & 7-Layer Guard', cluster: 'core', weight: 1.45, path: 'packages/core/src/ai/guard.ts', summary: 'گارد ۷ لایه: فهرست سفید مدل Gemini 4، قرنطینه داده نامطمئن، راستی‌آزمایی خروجی JSON و کش DB.', symbols: ['GuardedAiService', 'GeminiAIProvider', 'buildSanitizedAiInput', 'parseAndFactCheckAiOutput'], note: 'همبستگی هم‌زمان کد + خزش + GSC در حالت seo_strategist.' },
-        { id: 'core-queue', label: 'JobQueueService & Scheduler', cluster: 'core', weight: 1.3, path: 'packages/core/src/jobs/queue.ts', summary: 'صف مبتنی بر PostgreSQL (FOR UPDATE SKIP LOCKED)، dedupKey، claimById اتمیک و بازیابی Lease.', symbols: ['JobQueueService', 'SchedulerService', 'claimNext', 'claimById'], note: 'هم با apps/worker و هم با Vercel after() بدون تداخل کار می‌کند.' },
+      // Safe DOM Helpers (Zero innerHTML — XSS-safe for external/untrusted graph JSON)
+      function clearEl(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
 
-        // RULES (9)
-        { id: 'rule-engine', label: 'RuleEngine & AuditAnalysisService', cluster: 'rules', weight: 1.35, path: 'packages/core/src/rules/audit-diff.ts', summary: 'ارزیابی قوانین نسخه‌دار و مقایسه هوشمند یافته‌ها بین بررسی‌های متوالی (new/recurring/resolved).', symbols: ['RuleEngine', 'AuditAnalysisService', 'BUILTIN_SEO_RULES', 'sortFindingsByPriority'], note: 'وضعیت ignored و done را بین خزش‌ها حفظ می‌کند.' },
-        { id: 'rule-tech', label: 'قوانین فنی و ایندکس (۱۰ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/technical-rules.ts', summary: 'خطاهای 5xx/TLS/4xx، زنجیره ریدایرکت، بلاک شدن Sitemap در robots و تداخل Canonical/noindex.', symbols: ['TECHNICAL_RULES', 'INDEXATION_RULES'], note: 'شامل TECH_* و INDEX_* و CANONICAL_CONFLICT_OR_MISSING.' },
-        { id: 'rule-onpage', label: 'قوانین محتوا و فارسی (۸ قانون)', cluster: 'rules', weight: 1.05, path: 'packages/core/src/rules/content-and-onpage-rules.ts', summary: 'Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.', symbols: ['CONTENT_AND_ONPAGE_RULES', 'normalizePersianText'], note: 'نرمال‌سازی متن و URL فارسی در persian/normalize.ts.' },
-        { id: 'rule-arch', label: 'معماری لینک و Schema عمیق (۶ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/rules/architecture-and-schema-rules.ts', summary: 'عمق کلیک > ۳، صفحات گلوگاه ۱-لینکی، لینک‌های پارامتری UTM/فیلتر، لینک به غیرکانونیکال و نقص فیلدهای Product/Article/FAQ/Breadcrumb.', symbols: ['ARCHITECTURE_AND_SCHEMA_RULES', 'ARCH_DEEP_CLICK_DEPTH', 'SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES'], note: 'به دسته فنی و محتوا در Health Score متصل است.' },
-        { id: 'rule-gsc', label: 'قوانین همبستگی GSC (۵ قانون)', cluster: 'rules', weight: 1.1, path: 'packages/core/src/rules/gsc-rules.ts', summary: 'ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.', symbols: ['GSC_HIGH_IMPRESSION_LOW_CTR', 'GSC_CANONICAL_DIVERGENCE', 'GSC_KEYWORD_CANNIBALIZATION'], note: 'روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند.' },
-        { id: 'rule-cwv', label: 'قوانین Core Web Vitals و رندر JS (۵ قانون)', cluster: 'rules', weight: 1.2, path: 'packages/core/src/rules/cwv-rules.ts', summary: 'بررسی آستانه‌های LCP، CLS، INP/TBT، TTFB و اختلاف ایندکس‌پذیری/کنونیکال در رندر JS.', symbols: ['evaluateCwvDiagnosticRules', 'CWV_POOR_LCP', 'CWV_HIGH_CLS', 'CWV_SLOW_INP_OR_TBT', 'CWV_RENDERED_SEO_DIVERGENCE'], note: 'به دسته سرعت در Health Score و تطبیق چندلایه وصل است.' },
-        { id: 'rule-ast', label: 'NextJsCodeAnalyzerAdapter (۱۵ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/nextjs-adapter.ts', summary: 'تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.', symbols: ['NextJsCodeAnalyzerAdapter', 'NEXTJS_PAGE_MISSING_METADATA', 'NEXTJS_LAYOUT_HARDCODED_CANONICAL'], note: 'بررسی robots.ts، sitemap.ts، next.config و html lang.' },
-        { id: 'rule-wp', label: 'WordPress & WooCommerce (۱۲ قانون)', cluster: 'rules', weight: 1.25, path: 'packages/core/src/code-analysis/wordpress-adapter.ts', summary: 'تحلیل ایستا و ایمن قالب‌ها و افزونه‌های وردپرس و ووکامرس (noindex ثابت، wp_head، title-tag، canonical، H1 حلقه محصول و لینک‌های سبد/فیلتر).', symbols: ['WordPressCodeAnalyzerAdapter', 'WP_HEADER_HARDCODED_NOINDEX', 'WOO_LOOP_MULTIPLE_H1', 'WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS'], note: 'فایل‌های آپلود، کش و هسته wp-admin/wp-includes را به‌صورت ایمن نادیده می‌گیرد.' },
-        { id: 'rule-health', label: 'Health Score, Correlation & Reports', cluster: 'rules', weight: 1.3, path: 'packages/core/src/rules/health-and-report.ts', summary: 'امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.', symbols: ['computeAuditHealthScore', 'prioritizeFindingsWithTrafficCorrelation', 'formatSiteReportMarkdown', 'formatSiteReportCsv'], note: 'مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند.' },
+      function el(tag, props, ...children) {
+        const node = document.createElement(tag);
+        if (props) {
+          for (const [k, v] of Object.entries(props)) {
+            if (v === undefined || v === null) continue;
+            if (k === "className") node.className = v;
+            else if (k === "textContent") node.textContent = v;
+            else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
+            else if (k === "dataset" && typeof v === "object") {
+              for (const [dk, dv] of Object.entries(v)) node.dataset[dk] = String(dv);
+            } else if (k.startsWith("on") && typeof v === "function") {
+              node.addEventListener(k.slice(2).toLowerCase(), v);
+            } else {
+              node.setAttribute(k, String(v));
+            }
+          }
+        }
+        for (const ch of children.flat()) {
+          if (ch === undefined || ch === null || ch === false) continue;
+          node.appendChild(typeof ch === "string" || typeof ch === "number" ? document.createTextNode(String(ch)) : ch);
+        }
+        return node;
+      }
 
-        // DB (10)
-        { id: 'db-client', label: 'db/client.ts & migrate.ts', cluster: 'db', weight: 1.4, path: 'packages/core/src/db/client.ts', summary: 'مدیریت اتصال Postgres (DATABASE_URL یا POSTGRES_URL سوپابیس با SSL) + PGlite تنبل در dev/test.', symbols: ['createDatabaseConnection', 'buildPgPoolConfig', 'runMigrations', 'resolveDefaultMigrationsFolder'], note: 'در Production بدون دیتابیس خارجی خطا می‌دهد.' },
-        { id: 'db-core-tbl', label: 'Auth & Tenant Tables (5)', cluster: 'db', weight: 1.2, path: 'packages/core/src/db/schema.ts', summary: 'users, workspaces, workspace_members, sessions, sites (مرکز ایزوله‌سازی چندمشتری).', symbols: ['users', 'workspaces', 'workspaceMembers', 'sessions', 'sites'], note: 'دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth.' },
-        { id: 'db-audit-tbl', label: 'Crawl, Code & AI Tables (5)', cluster: 'db', weight: 1.3, path: 'packages/core/src/db/schema.ts', summary: 'audits, crawled_pages, findings, code_snapshots, ai_analyses.', symbols: ['audits', 'crawledPages', 'findings', 'codeSnapshots', 'aiAnalyses'], note: 'ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد.' },
-        { id: 'db-gsc-tbl', label: 'GSC Tables (4)', cluster: 'db', weight: 1.15, path: 'packages/core/src/db/schema.ts', summary: 'gsc_connections, site_onboarding_invites, gsc_search_metrics, gsc_url_inspections.', symbols: ['gscConnections', 'siteOnboardingInvites', 'gscSearchMetrics', 'gscUrlInspections'], note: 'توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند.' },
-        { id: 'db-gh-tbl', label: 'github_connections (1)', cluster: 'db', weight: 1.1, path: 'packages/core/src/db/schema.ts', summary: 'اتصال فقط‌خواندنی GitHub App به ازای هر سایت، لیست مخازن مجاز و شاخه انتخاب‌شده.', symbols: ['githubConnections', 'GitHubConnectionRow'], note: 'با migration 0006_stiff_scrambler.sql اضافه شده است.' },
-        { id: 'db-cwv-tbl', label: 'page_speed_metrics (1)', cluster: 'db', weight: 1.1, path: 'packages/core/src/db/schema.ts', summary: 'ذخیره متریک‌های موبایل/دسکتاپ CrUX و Lighthouse (LCP, CLS, INP, TBT, TTFB) و پیشنهادهای سرعت.', symbols: ['pageSpeedMetrics', 'PageSpeedMetricRow'], note: 'با migration 0007_fresh_scorpion.sql اضافه شده است.' },
-        { id: 'db-fix-tbl', label: 'code_fix_proposals (1)', cluster: 'db', weight: 1.15, path: 'packages/core/src/db/schema.ts', summary: 'نگهداری پیشنهادهای اصلاح AST، متن قبل/بعد، Unified Diff، وضعیت بررسی انسان و لینک Draft PR.', symbols: ['codeFixProposals', 'CodeFixProposalRow'], note: 'با migration 0008_stiff_unus.sql اضافه شده است.' },
-        { id: 'db-wp-tbl', label: 'WP CMS Tables (2)', cluster: 'db', weight: 1.15, path: 'packages/core/src/db/schema.ts', summary: 'wp_cms_connections و wp_cms_change_proposals با رمزگذاری AES-256-GCM رمز اپلیکیشن.', symbols: ['wpCmsConnections', 'wpCmsChangeProposals'], note: 'با migration 0010 اضافه شده است.' },
-        { id: 'db-comp-tbl', label: 'competitor_benchmarks (1)', cluster: 'db', weight: 1.1, path: 'packages/core/src/db/schema.ts', summary: 'ذخیره اسنپ‌شات متریک‌های صفحه رقیب، JSON-LD و گزارش شکاف سئو.', symbols: ['competitorBenchmarks', 'CompetitorBenchmarkRow'], note: 'با migration 0010 اضافه شده است.' },
-        { id: 'db-ops-tbl', label: 'Ops & Security Tables (3)', cluster: 'db', weight: 1.05, path: 'packages/core/src/db/schema.ts', summary: 'jobs, notifications, security_audit_logs + فایل‌های migration در packages/core/drizzle/0000..0010.', symbols: ['jobs', 'notifications', 'securityAuditLogs'], note: '۲۳ جدول کامل در PostgreSQL.' },
+      function safeVscodeHref(relPath) {
+        const clean = String(relPath || "").replace(/[^a-zA-Z0-9_./\-\[\]]/g, "");
+        return "vscode://file/" + REPO_ROOT + clean;
+      }
 
-        // INFRA (4)
-        { id: 'infra-worker', label: 'apps/worker (runWorker)', cluster: 'infra', weight: 1.15, path: 'apps/worker/src/index.ts', summary: 'پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.', symbols: ['runWorker', 'createDefaultJobHandlers'], note: 'برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود.' },
-        { id: 'infra-vercel', label: 'Vercel Production & Tracing', cluster: 'infra', weight: 1.4, path: 'apps/web/next.config.ts', summary: 'پروژه seo-engine روی Vercel (seo-engine-gamma.vercel.app) با Fluid Compute 300s و trace شدن drizzle/.', symbols: ['outputFileTracingIncludes', 'apps/web/vercel.json', '.vercelignore'], note: 'ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است.' },
-        { id: 'infra-supa', label: 'Supabase Postgres (seo-engine-db)', cluster: 'infra', weight: 1.2, path: 'packages/core/drizzle/meta/_journal.json', summary: 'دیتابیس رایگان PostgreSQL متصل روی Vercel با ۲۳ جدول مایگریت‌شده (0000 تا 0010).', symbols: ['POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'store_GVFvEigfwFpYGETW'], note: 'پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند.' },
-        { id: 'infra-docs', label: 'KNOWLEDGE_GRAPH & AGENTS.md', cluster: 'infra', weight: 1.0, path: 'KNOWLEDGE_GRAPH.md', summary: 'نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها، قوانین ایمنی و مجموعه تست‌های ۲۲گانه.', symbols: ['KNOWLEDGE_GRAPH.md', 'AGENTS.md', 'docs/CODEBASE_MAP.md'], note: 'تست‌ها: ۲۲ فایل و ۶۱ تست در vitest.' },
-      ];
+      // Load Live AST-Generated Knowledge Graph Data
+      let GRAPH_DATA = {};
+      try {
+        const rawEl = document.getElementById("embedded-graph-data");
+        if (rawEl && rawEl.textContent.trim()) {
+          GRAPH_DATA = JSON.parse(rawEl.textContent);
+        }
+      } catch (e) {
+        console.error("Failed to parse embedded graph data", e);
+      }
 
-      const EDGES = [
-        ['ui-auth', 'api-auth'],
-        ['ui-dash', 'api-sites'],
-        ['ui-dash', 'ui-notif'],
-        ['ui-notif', 'api-sites'],
-        ['ui-site', 'api-sites'],
-        ['ui-site', 'api-audits'],
-        ['ui-site', 'api-zip'],
-        ['ui-gsc', 'api-gsc'],
-        ['ui-gh', 'api-gh'],
-        ['ui-fix', 'api-fix'],
-        ['ui-wp', 'api-wp'],
-        ['ui-comp', 'api-comp'],
-        ['ui-cwv', 'api-sites'],
-        ['ui-cwv', 'core-cwv'],
-        ['ui-invite', 'api-gsc'],
-        ['ui-ai', 'api-ai'],
-        ['ui-health', 'api-sites'],
-        ['ui-health', 'rule-health'],
-        ['ui-findings', 'api-ai'],
-        ['ui-findings', 'rule-health'],
-        ['api-auth', 'api-http'],
-        ['api-sites', 'api-http'],
-        ['api-audits', 'api-http'],
-        ['api-zip', 'api-http'],
-        ['api-gsc', 'api-http'],
-        ['api-gh', 'api-http'],
-        ['api-fix', 'api-http'],
-        ['api-fix', 'core-fix'],
-        ['api-fix', 'core-gh'],
-        ['api-wp', 'api-http'],
-        ['api-wp', 'core-wp'],
-        ['api-comp', 'api-http'],
-        ['api-comp', 'core-comp'],
-        ['core-wp', 'core-ssrf'],
-        ['core-wp', 'db-wp-tbl'],
-        ['core-wp', 'db-ops-tbl'],
-        ['db-wp-tbl', 'db-client'],
-        ['core-comp', 'core-ssrf'],
-        ['core-comp', 'db-comp-tbl'],
-        ['core-comp', 'db-audit-tbl'],
-        ['core-comp', 'db-ops-tbl'],
-        ['db-comp-tbl', 'db-client'],
-        ['api-ai', 'api-http'],
-        ['api-health', 'db-client'],
-        ['api-http', 'core-auth'],
-        ['api-http', 'db-client'],
-        ['api-sites', 'core-verify'],
-        ['api-audits', 'core-queue'],
-        ['api-audits', 'core-crawl'],
-        ['api-zip', 'core-zip'],
-        ['api-gsc', 'core-gsc'],
-        ['api-gh', 'core-gh'],
-        ['core-gh', 'core-zip'],
-        ['core-gh', 'core-ssrf'],
-        ['core-gh', 'db-gh-tbl'],
-        ['core-gh', 'db-ops-tbl'],
-        ['api-ai', 'core-ai'],
-        ['api-ai', 'rule-engine'],
-        ['core-auth', 'db-core-tbl'],
-        ['core-auth', 'db-ops-tbl'],
-        ['core-verify', 'core-ssrf'],
-        ['core-verify', 'db-core-tbl'],
-        ['core-crawl', 'core-ssrf'],
-        ['core-crawl', 'rule-engine'],
-        ['core-crawl', 'db-audit-tbl'],
-        ['core-crawl', 'db-ops-tbl'],
-        ['core-zip', 'rule-ast'],
-        ['core-zip', 'rule-wp'],
-        ['core-zip', 'rule-engine'],
-        ['core-zip', 'core-fix'],
-        ['core-zip', 'db-audit-tbl'],
-        ['core-fix', 'rule-ast'],
-        ['core-fix', 'rule-wp'],
-        ['core-fix', 'db-fix-tbl'],
-        ['core-fix', 'db-ops-tbl'],
-        ['core-gh', 'db-fix-tbl'],
-        ['db-fix-tbl', 'db-client'],
-        ['core-gsc', 'rule-gsc'],
-        ['core-gsc', 'db-gsc-tbl'],
-        ['core-gsc', 'db-audit-tbl'],
-        ['api-sites', 'core-cwv'],
-        ['core-cwv', 'core-ssrf'],
-        ['core-cwv', 'rule-cwv'],
-        ['core-cwv', 'db-cwv-tbl'],
-        ['core-cwv', 'db-audit-tbl'],
-        ['core-cwv', 'db-ops-tbl'],
-        ['rule-cwv', 'rule-engine'],
-        ['rule-cwv', 'rule-health'],
-        ['db-cwv-tbl', 'db-client'],
-        ['core-ai', 'db-audit-tbl'],
-        ['core-ai', 'db-gsc-tbl'],
-        ['core-ai', 'db-ops-tbl'],
-        ['core-queue', 'db-ops-tbl'],
-        ['rule-engine', 'rule-tech'],
-        ['rule-engine', 'rule-onpage'],
-        ['rule-engine', 'rule-arch'],
-        ['rule-arch', 'rule-health'],
-        ['rule-engine', 'db-audit-tbl'],
-        ['rule-ast', 'rule-engine'],
-        ['rule-wp', 'rule-engine'],
-        ['rule-wp', 'rule-health'],
-        ['rule-gsc', 'rule-engine'],
-        ['rule-health', 'rule-engine'],
-        ['rule-health', 'db-audit-tbl'],
-        ['rule-health', 'db-gsc-tbl'],
-        ['api-sites', 'rule-health'],
-        ['db-core-tbl', 'db-client'],
-        ['db-audit-tbl', 'db-client'],
-        ['db-gsc-tbl', 'db-client'],
-        ['db-gh-tbl', 'db-client'],
-        ['db-ops-tbl', 'db-client'],
-        ['infra-worker', 'core-queue'],
-        ['infra-worker', 'core-crawl'],
-        ['infra-worker', 'core-zip'],
-        ['infra-worker', 'core-gsc'],
-        ['infra-vercel', 'api-http'],
-        ['infra-vercel', 'api-audits'],
-        ['infra-vercel', 'infra-supa'],
-        ['infra-supa', 'db-client'],
-        ['infra-docs', 'infra-vercel'],
-        ['infra-docs', 'core-auth'],
-      ];
+      const NODES = Array.isArray(GRAPH_DATA.nodes) ? GRAPH_DATA.nodes.map((n) => ({
+        ...n,
+        symbols: Array.isArray(n.symbols) ? n.symbols : [],
+        testFiles: Array.isArray(n.testFiles) ? n.testFiles : [],
+        status: n.status || "unverified",
+        weight: n.weight || 1.1,
+      })) : [];
+      const EDGES = Array.isArray(GRAPH_DATA.edges) ? GRAPH_DATA.edges : [];
+      const GRAPH_METRICS = GRAPH_DATA.metrics || {
+        nodeCount: NODES.length,
+        edgeCount: EDGES.length,
+        rulesCount: 0,
+        dbTablesCount: 0,
+        migrationsCount: 0,
+        testFilesCount: 0,
+        statusCounts: {},
+      };
+      const GRAPH_VALIDATION = GRAPH_DATA.validation || { valid: true, danglingEdges: [], missingFiles: [] };
+      const DIFF_FROM_PREV = GRAPH_DATA.diffFromPrevious || { hasPrevious: false, addedNodes: [], removedNodes: [], statusChanged: [], addedEdgesCount: 0, removedEdgesCount: 0 };
+      const HISTORY_TIMELINE = Array.isArray(GRAPH_DATA.historyTimeline) ? GRAPH_DATA.historyTimeline : [];
 
       const FLOW_PRESETS = [
         { id: 'auth', label: 'احراز هویت و نشست', nodes: ['ui-auth', 'api-auth', 'api-http', 'core-auth', 'db-core-tbl', 'db-client'] },
@@ -1204,111 +1091,14 @@
         { id: 'comp-cwv', label: 'بنچمارک رقبا و CWV', nodes: ['ui-comp', 'api-comp', 'core-comp', 'ui-cwv', 'api-sites', 'core-cwv', 'rule-cwv', 'core-ssrf', 'db-comp-tbl', 'db-cwv-tbl'] },
       ];
 
-      // Exact 61 rules verified against KNOWLEDGE_GRAPH.md
-      const RULES_CATALOG = [
-        { id: 'TECH_5XX_ERRORS', cat: 'Technical', nodeId: 'rule-tech' },
-        { id: 'TECH_CONNECTION_OR_TLS_ERRORS', cat: 'Technical', nodeId: 'rule-tech' },
-        { id: 'TECH_BROKEN_INTERNAL_LINKS', cat: 'Technical', nodeId: 'rule-tech' },
-        { id: 'TECH_REDIRECT_LOOP_OR_LONG_CHAIN', cat: 'Technical', nodeId: 'rule-tech' },
-        { id: 'TECH_INTERNAL_REDIRECT_LINKS', cat: 'Technical', nodeId: 'rule-tech' },
-        { id: 'INDEX_SITEMAP_URL_BLOCKED_BY_ROBOTS', cat: 'Indexation', nodeId: 'rule-tech' },
-        { id: 'INDEX_SITEMAP_NON_200_OR_NOINDEX', cat: 'Indexation', nodeId: 'rule-tech' },
-        { id: 'INDEX_MISSING_OR_MALFORMED_SITEMAP_OR_ROBOTS', cat: 'Indexation', nodeId: 'rule-tech' },
-        { id: 'INDEX_NOINDEX_ON_PAGES', cat: 'Indexation', nodeId: 'rule-tech' },
-        { id: 'CANONICAL_CONFLICT_OR_MISSING', cat: 'Indexation', nodeId: 'rule-tech' },
-        { id: 'META_MISSING_OR_DUPLICATE_TITLE', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'META_MISSING_OR_DUPLICATE_DESCRIPTION', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'HEADING_MISSING_OR_MULTIPLE_H1', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'CONTENT_DUPLICATE_PERSIAN', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'CONTENT_THIN_HTML', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'MEDIA_IMAGES_MISSING_ALT', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'STRUCTURED_DATA_AND_HREFLANG_ISSUES', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'ORPHAN_SITEMAP_PAGES', cat: 'On-Page', nodeId: 'rule-onpage' },
-        { id: 'ARCH_DEEP_CLICK_DEPTH', cat: 'Architecture', nodeId: 'rule-arch' },
-        { id: 'ARCH_LOW_INTERNAL_INLINKS_BOTTLENECK', cat: 'Architecture', nodeId: 'rule-arch' },
-        { id: 'ARCH_PARAMETERIZED_CRAWL_BUDGET_WASTE', cat: 'Architecture', nodeId: 'rule-arch' },
-        { id: 'ARCH_NON_CANONICAL_INTERNAL_LINKS', cat: 'Architecture', nodeId: 'rule-arch' },
-        { id: 'SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES', cat: 'Schema', nodeId: 'rule-arch' },
-        { id: 'SCHEMA_MISSING_HOMEPAGE_ENTITY', cat: 'Schema', nodeId: 'rule-arch' },
-        { id: 'GSC_HIGH_IMPRESSION_LOW_CTR', cat: 'GSC', nodeId: 'rule-gsc' },
-        { id: 'GSC_STRIKING_DISTANCE_OPPORTUNITY', cat: 'GSC', nodeId: 'rule-gsc' },
-        { id: 'GSC_INDEXABILITY_MISMATCH', cat: 'GSC', nodeId: 'rule-gsc' },
-        { id: 'GSC_CANONICAL_DIVERGENCE', cat: 'GSC', nodeId: 'rule-gsc' },
-        { id: 'GSC_KEYWORD_CANNIBALIZATION', cat: 'GSC', nodeId: 'rule-gsc' },
-        { id: 'CWV_POOR_LCP', cat: 'CWV', nodeId: 'rule-cwv' },
-        { id: 'CWV_HIGH_CLS', cat: 'CWV', nodeId: 'rule-cwv' },
-        { id: 'CWV_SLOW_INP_OR_TBT', cat: 'CWV', nodeId: 'rule-cwv' },
-        { id: 'CWV_SLOW_TTFB', cat: 'CWV', nodeId: 'rule-cwv' },
-        { id: 'CWV_RENDERED_SEO_DIVERGENCE', cat: 'CWV', nodeId: 'rule-cwv' },
-        { id: 'NEXTJS_USE_CLIENT_PAGE_NO_METADATA', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_DYNAMIC_ROUTE_STATIC_METADATA', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_PAGE_MISSING_METADATA', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_PAGE_NOINDEX_IN_CODE', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_LAYOUT_SHARED_NOINDEX', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_LAYOUT_HARDCODED_CANONICAL', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_ROOT_LAYOUT_MISSING_HTML_LANG', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_DOCUMENT_MISSING_HTML_LANG', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_PAGES_HEAD_NOINDEX', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_CODE_ROBOTS_DISALLOW_ALL', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_CODE_MISSING_ROBOTS', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_CODE_MISSING_SITEMAP', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_CONFIG_X_ROBOTS_NOINDEX', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_CONFIG_TEMPORARY_REDIRECT', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'NEXTJS_MISSING_CUSTOM_NOT_FOUND', cat: 'Next.js AST', nodeId: 'rule-ast' },
-        { id: 'WP_HEADER_HARDCODED_NOINDEX', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_ROBOTS_DISALLOW_ALL', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_HARDCODED_CANONICAL_IN_TEMPLATE', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_MISSING_WP_HEAD_OR_FOOTER', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_THEME_MISSING_TITLE_TAG_SUPPORT', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_THEME_MISSING_HTML_LANG', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_HEADER_LOGO_USES_H1', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_HTACCESS_TEMPORARY_REDIRECT', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WP_CONFIG_LOCALHOST_URL', cat: 'WordPress', nodeId: 'rule-wp' },
-        { id: 'WOO_LOOP_MULTIPLE_H1', cat: 'WooCommerce', nodeId: 'rule-wp' },
-        { id: 'WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS', cat: 'WooCommerce', nodeId: 'rule-wp' },
-        { id: 'WOO_REMOVED_STRUCTURED_DATA_HOOK', cat: 'WooCommerce', nodeId: 'rule-wp' },
-      ];
-
-      // Exact 23 PostgreSQL tables + 11 migrations
-      const DB_TABLES_CATALOG = [
-        { name: 'users', nodeId: 'db-core-tbl', desc: 'حساب‌های کاربری و هش رمز عبور scrypt' },
-        { name: 'workspaces', nodeId: 'db-core-tbl', desc: 'فضاهای کاری ایزوله + سهمیه maxSites / maxPagesPerCrawl / maxAiCallsPerMonth' },
-        { name: 'workspace_members', nodeId: 'db-core-tbl', desc: 'عضویت و نقش‌های owner / admin / member / viewer' },
-        { name: 'sessions', nodeId: 'db-core-tbl', desc: 'نشست‌های سرور و workspace فعال هر نشست' },
-        { name: 'sites', nodeId: 'db-core-tbl', desc: 'سایت‌های ثبت‌شده، توکن تایید دامنه و تنظیمات زمان‌بندی' },
-        { name: 'audits', nodeId: 'db-audit-tbl', desc: 'اجراهای خزش و تحلیل کد به همراه Health Score' },
-        { name: 'crawled_pages', nodeId: 'db-audit-tbl', desc: 'صفحات خزش‌شده، عمق کلیک BFS و structured_data_issues' },
-        { name: 'findings', nodeId: 'db-audit-tbl', desc: 'یافته‌های سئو، وضعیت open/ignored/done و مقایسه diff' },
-        { name: 'code_snapshots', nodeId: 'db-audit-tbl', desc: 'اسنپ‌شات تحلیل ایستا از ZIP یا مخزن GitHub' },
-        { name: 'ai_analyses', nodeId: 'db-audit-tbl', desc: 'خروجی کش‌شده و راستی‌آزمایی‌شده دستیار هوشمند (inputHash)' },
-        { name: 'gsc_connections', nodeId: 'db-gsc-tbl', desc: 'اتصال OAuth سرچ کنسول با رمزگذاری AES-256-GCM' },
-        { name: 'site_onboarding_invites', nodeId: 'db-gsc-tbl', desc: 'توکن‌های دعوت ۷۲ ساعته /connect/[token]' },
-        { name: 'gsc_search_metrics', nodeId: 'db-gsc-tbl', desc: 'داده‌های Search Analytics (کلیک، ایمپرشن، CTR، جایگاه)' },
-        { name: 'gsc_url_inspections', nodeId: 'db-gsc-tbl', desc: 'وضعیت ایندکس و کنونیکال از URL Inspection API' },
-        { name: 'github_connections', nodeId: 'db-gh-tbl', desc: 'اتصال فقط‌خواندنی GitHub App و مخزن/شاخه انتخابی' },
-        { name: 'page_speed_metrics', nodeId: 'db-cwv-tbl', desc: 'متریک‌های CrUX/Lighthouse موبایل و دسکتاپ (LCP/CLS/INP/TTFB)' },
-        { name: 'code_fix_proposals', nodeId: 'db-fix-tbl', desc: 'پیشنهادهای اصلاح AST، Unified Diff، تایید انسانی و لینک Draft PR' },
-        { name: 'wp_cms_connections', nodeId: 'db-wp-tbl', desc: 'اتصال REST وردپرس و Application Password رمزگذاری‌شده' },
-        { name: 'wp_cms_change_proposals', nodeId: 'db-wp-tbl', desc: 'پیشنهاد تغییرات متا/سئو روی برگه‌ها و محصولات با چک هم‌زمانی' },
-        { name: 'competitor_benchmarks', nodeId: 'db-comp-tbl', desc: 'اسنپ‌شات متریک رقیب، Schema.org و گزارش شکاف رقابتی' },
-        { name: 'jobs', nodeId: 'db-ops-tbl', desc: 'صف کارها با FOR UPDATE SKIP LOCKED و dedupKey' },
-        { name: 'notifications', nodeId: 'db-ops-tbl', desc: 'اعلان‌های درون‌برنامه‌ای اتمام خزش و خطاها' },
-        { name: 'security_audit_logs', nodeId: 'db-ops-tbl', desc: 'ثبت رویدادهای امنیتی با سانسور خودکار داده‌های حساس' },
-      ];
-
-      const MIGRATIONS_LIST = [
-        '0000_silly_felicia_hardy.sql',
-        '0001_easy_killraven.sql',
-        '0002_old_the_stranger.sql',
-        '0003_white_next_avengers.sql',
-        '0004_nostalgic_ink.sql',
-        '0005_slow_sugar_man.sql',
-        '0006_stiff_scrambler.sql',
-        '0007_fresh_scorpion.sql',
-        '0008_stiff_unus.sql',
-        '0009_daily_scourge.sql',
-        '0010_absurd_johnny_blaze.sql',
-      ];
+      const RULES_CATALOG = Array.isArray(GRAPH_DATA.rulesCatalog) ? GRAPH_DATA.rulesCatalog : [];
+      const DB_TABLES_CATALOG = Array.isArray(GRAPH_DATA.dbTables) ? GRAPH_DATA.dbTables.map((t) => ({
+        name: t.name,
+        symbol: t.symbol || t.name,
+        nodeId: t.nodeId || "db-client",
+        desc: t.desc || ("Drizzle table symbol: " + (t.symbol || t.name)),
+      })) : [];
+      const MIGRATIONS_LIST = Array.isArray(GRAPH_DATA.migrations) ? GRAPH_DATA.migrations : [];
 
       const INVARIANTS = [
         { title: 'ایزوله‌سازی چندمشتری (Tenant Isolation)', body: 'تمام کوئری‌ها و سرویس‌ها TenantScope (workspaceId, userId, role) می‌گیرند و نقش viewer از هرگونه تغییر مسدود است.' },
@@ -1358,8 +1148,10 @@
         const targets = new Map();
         const rowPitch = 78;
         for (const [cluster, ids] of Object.entries(PIPELINE_ORDER)) {
-          const totalH = (ids.length - 1) * rowPitch;
-          ids.forEach((id, idx) => {
+          const extraIds = NODES.filter((n) => n.cluster === cluster && !ids.includes(n.id)).map((n) => n.id);
+          const allIds = [...ids, ...extraIds];
+          const totalH = (allIds.length - 1) * rowPitch;
+          allIds.forEach((id, idx) => {
             // Slight stagger for db-client and rule-engine so converging edges stay crystal-clear
             let x = LANE_X[cluster];
             if (id === 'db-client') x += 48;
@@ -1435,15 +1227,18 @@
         theme: localStorage.getItem('seo_kg_theme') || 'dark',
         layout: 'pipeline', // 'pipeline' | 'orbit' | 'force'
         activeCluster: 'all',
+        activeStatus: 'all',
         activeFlow: null, // flow preset id
         selectedId: null,
         hoveredId: null,
         impactDepth: 'full', // '1hop' | 'full'
         motionOn: true,
-        drawerTab: 'inspector', // 'inspector' | 'rules' | 'db'
+        drawerTab: 'inspector', // 'inspector' | 'rules' | 'db' | 'history'
         drawerOpen: true,
         rulesFilter: '',
         dbFilter: '',
+        historyIdxA: 0,
+        historyIdxB: 1,
         cmdOpen: false,
         cmdSelectedIdx: 0,
       };
@@ -1470,6 +1265,7 @@
       const minimapCanvas = document.getElementById('minimapCanvas');
       const mctx = minimapCanvas.getContext('2d');
       const clusterBar = document.getElementById('clusterBar');
+      const statusBar = document.getElementById('statusBar');
       const flowBar = document.getElementById('flowBar');
       const drawer = document.getElementById('drawer');
       const drawerBody = document.getElementById('drawerBody');
@@ -1481,6 +1277,16 @@
 
       document.getElementById('statsNodes').textContent = `${NODES.length} گره`;
       document.getElementById('statsEdges').textContent = `${EDGES.length} اتصال`;
+      document.getElementById('statsRules').textContent = `${GRAPH_METRICS.rulesCount || RULES_CATALOG.length} قانون SEO/AST`;
+      document.getElementById('statsDb').textContent = `${GRAPH_METRICS.dbTablesCount || DB_TABLES_CATALOG.length} جدول PostgreSQL`;
+      document.getElementById('statsTests').textContent = `${GRAPH_METRICS.testFilesCount || 0} فایل تست`;
+      const validEl = document.getElementById('statsValid');
+      validEl.textContent = GRAPH_VALIDATION.valid ? 'اعتبارسنجی: سالم' : `خطای گراف (${(GRAPH_VALIDATION.danglingEdges || []).length + (GRAPH_VALIDATION.missingFiles || []).length})`;
+      validEl.style.color = GRAPH_VALIDATION.valid ? 'var(--accent-emerald)' : 'var(--accent-amber)';
+      document.getElementById('statsSha').textContent = `SHA: ${GRAPH_DATA.gitSha || 'local'}`;
+      document.getElementById('tabRules').textContent = `قوانین (${RULES_CATALOG.length})`;
+      document.getElementById('tabDb').textContent = `دیتابیس (${DB_TABLES_CATALOG.length})`;
+      document.getElementById('tabHistory').textContent = `تاریخچه (${HISTORY_TIMELINE.length})`;
 
       // Helpers
       function isRtlText(str) {
@@ -1527,41 +1333,57 @@
         document.body.removeChild(ta);
       }
 
-      // Compute Upstream & Downstream sets (1-hop or Full BFS)
+      // Compute Direct (1-hop) & Indirect (2+ hop) Upstream/Downstream sets
       function computeImpactSets(rootId) {
+        const directUpstream = new Set();
+        const indirectUpstream = new Set();
+        const directDownstream = new Set();
+        const indirectDownstream = new Set();
         const upstream = new Set();
         const downstream = new Set();
-        if (!rootId || !nodeById.has(rootId)) return { upstream, downstream };
+        if (!rootId || !nodeById.has(rootId)) {
+          return { directUpstream, indirectUpstream, directDownstream, indirectDownstream, upstream, downstream };
+        }
+
+        // Direct 1-hop
+        for (const p of incoming.get(rootId) || []) {
+          if (p !== rootId) { directUpstream.add(p); upstream.add(p); }
+        }
+        for (const c of outgoing.get(rootId) || []) {
+          if (c !== rootId) { directDownstream.add(c); downstream.add(c); }
+        }
 
         if (state.impactDepth === '1hop') {
-          for (const p of incoming.get(rootId)) upstream.add(p);
-          for (const c of outgoing.get(rootId)) downstream.add(c);
-          return { upstream, downstream };
+          return { directUpstream, indirectUpstream, directDownstream, indirectDownstream, upstream, downstream };
         }
 
-        // Full BFS Upstream
-        const upQueue = [...incoming.get(rootId)];
+        // Indirect Upstream (2+ hops)
+        const upQueue = [...directUpstream];
         while (upQueue.length) {
           const cur = upQueue.shift();
-          if (cur === rootId || upstream.has(cur)) continue;
-          upstream.add(cur);
-          for (const p of incoming.get(cur)) {
-            if (!upstream.has(p) && p !== rootId) upQueue.push(p);
+          for (const p of incoming.get(cur) || []) {
+            if (p !== rootId && !upstream.has(p)) {
+              upstream.add(p);
+              indirectUpstream.add(p);
+              upQueue.push(p);
+            }
           }
         }
 
-        // Full BFS Downstream
-        const downQueue = [...outgoing.get(rootId)];
+        // Indirect Downstream (2+ hops)
+        const downQueue = [...directDownstream];
         while (downQueue.length) {
           const cur = downQueue.shift();
-          if (cur === rootId || downstream.has(cur)) continue;
-          downstream.add(cur);
-          for (const c of outgoing.get(cur)) {
-            if (!downstream.has(c) && c !== rootId) downQueue.push(c);
+          for (const c of outgoing.get(cur) || []) {
+            if (c !== rootId && !downstream.has(c)) {
+              downstream.add(c);
+              indirectDownstream.add(c);
+              downQueue.push(c);
+            }
           }
         }
 
-        return { upstream, downstream };
+        return { directUpstream, indirectUpstream, directDownstream, indirectDownstream, upstream, downstream };
       }
 
       function getActiveFlowSet() {
@@ -1572,6 +1394,7 @@
 
       function isNodeVisible(n) {
         if (state.activeCluster !== 'all' && n.cluster !== state.activeCluster) return false;
+        if (state.activeStatus !== 'all' && n.status !== state.activeStatus) return false;
         return true;
       }
 
@@ -1582,50 +1405,89 @@
         localStorage.setItem('seo_kg_theme', theme);
         document.getElementById('themeToggleBtn').textContent = theme === 'dark' ? 'تم: تاریک' : 'تم: روشن';
         renderClusterBar();
+        renderStatusBar();
       }
 
-      // Render Filter Bars
+      // Render Filter Bars (Zero innerHTML)
       function renderClusterBar() {
-        clusterBar.innerHTML = '';
+        clearEl(clusterBar);
         for (const c of CLUSTERS) {
           const count = c.id === 'all' ? NODES.length : NODES.filter((n) => n.cluster === c.id).length;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'filter-pill' + (state.activeCluster === c.id ? ' active' : '');
           const color = getClusterColor(c.id);
-          btn.innerHTML = `<span class="dot-swatch" style="background:${color}"></span><span>${c.label}</span><span class="mono tabular" style="opacity:0.65">(${count})</span>`;
-          btn.addEventListener('click', () => {
-            state.activeCluster = c.id;
-            state.activeFlow = null;
-            renderClusterBar();
-            renderFlowBar();
-            fitToVisible();
-          });
+          const btn = el('button', {
+            type: 'button',
+            className: 'filter-pill' + (state.activeCluster === c.id ? ' active' : ''),
+            onClick: () => {
+              state.activeCluster = c.id;
+              state.activeFlow = null;
+              renderClusterBar();
+              renderFlowBar();
+              fitToVisible();
+            },
+          },
+            el('span', { className: 'dot-swatch', style: { background: color } }),
+            el('span', { textContent: c.label }),
+            el('span', { className: 'mono tabular', style: { opacity: '0.65' }, textContent: `(${count})` }),
+          );
           clusterBar.appendChild(btn);
         }
       }
 
+      function renderStatusBar() {
+        clearEl(statusBar);
+        statusBar.appendChild(el('span', { className: 'strip-label', textContent: 'وضعیت پیاده‌سازی:' }));
+        const statusItems = [
+          { id: 'all', label: 'همه', color: 'var(--text-muted)' },
+          ...Object.values(STATUS_META).map((s) => ({
+            id: s.id,
+            label: `${s.label} (${s.fa})`,
+            color: state.theme === 'light' ? s.colorLight : s.colorDark,
+          })),
+        ];
+        for (const item of statusItems) {
+          const count = item.id === 'all' ? NODES.length : NODES.filter((n) => n.status === item.id).length;
+          if (item.id !== 'all' && count === 0 && state.activeStatus !== item.id) continue;
+          const btn = el('button', {
+            type: 'button',
+            className: 'filter-pill' + (state.activeStatus === item.id ? ' active' : ''),
+            onClick: () => {
+              state.activeStatus = item.id;
+              renderStatusBar();
+              fitToVisible();
+            },
+          },
+            el('span', { className: 'dot-swatch', style: { background: item.color } }),
+            el('span', { textContent: item.label }),
+            el('span', { className: 'mono tabular', style: { opacity: '0.65' }, textContent: `(${count})` }),
+          );
+          statusBar.appendChild(btn);
+        }
+      }
+
       function renderFlowBar() {
-        const label = flowBar.querySelector('.strip-label');
-        flowBar.innerHTML = '';
+        const label = el('span', { className: 'strip-label', textContent: 'ردیابی جریان:' });
+        clearEl(flowBar);
         flowBar.appendChild(label);
         for (const f of FLOW_PRESETS) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'flow-pill' + (state.activeFlow === f.id ? ' active' : '');
-          btn.textContent = f.label;
-          btn.addEventListener('click', () => {
-            state.activeFlow = state.activeFlow === f.id ? null : f.id;
-            state.activeCluster = 'all';
-            state.selectedId = null;
-            renderClusterBar();
-            renderFlowBar();
-            if (state.activeFlow) {
-              fitToSet(new Set(f.nodes));
-            } else {
-              fitToVisible();
-            }
-            renderDrawer();
+          const btn = el('button', {
+            type: 'button',
+            className: 'flow-pill' + (state.activeFlow === f.id ? ' active' : ''),
+            textContent: f.label,
+            onClick: () => {
+              state.activeFlow = state.activeFlow === f.id ? null : f.id;
+              state.activeCluster = 'all';
+              state.activeStatus = 'all';
+              state.selectedId = null;
+              renderClusterBar();
+              renderStatusBar();
+              renderFlowBar();
+              if (state.activeFlow) {
+                fitToSet(new Set(f.nodes));
+              } else {
+                fitToVisible();
+              }
+              renderDrawer();
+            },
           });
           flowBar.appendChild(btn);
         }
@@ -1719,220 +1581,380 @@
           renderDbTab();
           return;
         }
+        if (state.drawerTab === 'history') {
+          renderHistoryTab();
+          return;
+        }
         renderInspectorTab();
       }
 
+      function buildConnSection(title, colorVar, directNodes, indirectNodes, emptyMsg) {
+        const total = directNodes.length + indirectNodes.length;
+        const listEl = el('div', { className: 'conn-list' });
+        if (!total) {
+          listEl.appendChild(el('span', { style: { color: 'var(--text-muted)', fontSize: '11px' }, textContent: emptyMsg }));
+        } else {
+          for (const p of directNodes) {
+            listEl.appendChild(el('button', {
+              type: 'button',
+              className: 'conn-item',
+              onClick: () => selectNode(p.id, true),
+            },
+              el('span', { className: 'mono', style: { fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, textContent: p.label }),
+              el('span', { style: { display: 'flex', alignItems: 'center', gap: '5px', flexShrink: '0' } },
+                el('span', { className: 'stat-pill', style: { fontSize: '9.5px', padding: '1px 5px' }, textContent: 'مستقیم' }),
+                el('span', { className: 'dot-swatch', style: { background: getClusterColor(p.cluster) } }),
+              ),
+            ));
+          }
+          for (const p of indirectNodes) {
+            listEl.appendChild(el('button', {
+              type: 'button',
+              className: 'conn-item',
+              style: { opacity: '0.82', borderStyle: 'dashed' },
+              onClick: () => selectNode(p.id, true),
+            },
+              el('span', { className: 'mono', style: { fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, textContent: p.label }),
+              el('span', { style: { display: 'flex', alignItems: 'center', gap: '5px', flexShrink: '0' } },
+                el('span', { className: 'stat-pill', style: { fontSize: '9.5px', padding: '1px 5px', opacity: '0.75' }, textContent: 'غیرمستقیم' }),
+                el('span', { className: 'dot-swatch', style: { background: getClusterColor(p.cluster) } }),
+              ),
+            ));
+          }
+        }
+        return el('div', { className: 'card' },
+          el('div', { className: 'section-heading' },
+            el('span', { style: { color: colorVar }, textContent: title }),
+            el('span', { className: 'mono', textContent: `${directNodes.length} مستقیم / ${indirectNodes.length} غیرمستقیم` }),
+          ),
+          listEl,
+        );
+      }
+
       function renderInspectorTab() {
+        clearEl(drawerBody);
         if (!state.selectedId || !nodeById.has(state.selectedId)) {
           const flowObj = state.activeFlow ? FLOW_PRESETS.find((f) => f.id === state.activeFlow) : null;
-          drawerBody.innerHTML = `
-            <div class="card">
-              <div class="section-heading"><span>راهنمای استفاده سریع</span><span class="mono" style="color:var(--accent-primary)">v2.0</span></div>
-              <p class="hero-summary">
-                روی هر گره کلیک کنید تا <strong>شعاع تاثیر (Blast Radius)</strong>، مسیر دقیق فایل، نمادهای خروجی و وابستگی‌های بالادست و پایین‌دست آن را ببینید.
-              </p>
-              ${flowObj ? `
-                <div style="margin-top:8px;padding:7px 9px;border-radius:7px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);font-size:11.5px;">
-                  <strong>جریان فعال:</strong> ${flowObj.label} (${flowObj.nodes.length} گره)
-                </div>
-              ` : ''}
-            </div>
+          const sc = GRAPH_METRICS.statusCounts || {};
+          const heroCard = el('div', { className: 'card' },
+            el('div', { className: 'section-heading' },
+              el('span', { textContent: 'وضعیت گراف زنده (AST + DB + Tests)' }),
+              el('span', { className: 'mono', style: { color: GRAPH_VALIDATION.valid ? 'var(--accent-emerald)' : 'var(--accent-amber)' }, textContent: GRAPH_VALIDATION.valid ? 'VALID' : 'INVALID' }),
+            ),
+            el('p', { className: 'hero-summary', textContent: 'روی هر گره کلیک کنید تا شعاع تاثیر مستقیم و غیرمستقیم، وضعیت واقعی پیاده‌سازی، مسیر دقیق فایل، نمادهای AST و فایل‌های تست مرتبط را ببینید.' }),
+            el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' } },
+              ...Object.values(STATUS_META).map((s) => {
+                const cnt = sc[s.id] ?? NODES.filter((n) => n.status === s.id).length;
+                const col = state.theme === 'light' ? s.colorLight : s.colorDark;
+                return el('span', { className: 'stat-pill', style: { borderColor: col + '55', color: col }, textContent: `${s.label}: ${cnt}` });
+              }),
+            ),
+            flowObj ? el('div', { style: { marginTop: '8px', padding: '7px 9px', borderRadius: '7px', background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.3)', fontSize: '11.5px' } },
+              el('strong', { textContent: 'جریان فعال: ' }),
+              `${flowObj.label} (${flowObj.nodes.length} گره)`,
+            ) : null,
+          );
 
-            <div class="card">
-              <div class="section-heading"><span>میانبرهای صفحه‌کلید</span></div>
-              <div style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:11.5px;color:var(--text-secondary);">
-                <span>جستجوی سریع گره، قانون و جدول</span><span class="kbd">Ctrl + K</span>
-                <span>چیدمان معماری لایه‌ای</span><span class="kbd">1</span>
-                <span>چیدمان مدار خوشه‌ای</span><span class="kbd">2</span>
-                <span>چیدمان فیزیک زنده</span><span class="kbd">3</span>
-                <span>نمای کامل روی تمام گره‌ها</span><span class="kbd">F</span>
-                <span>پاک کردن انتخاب</span><span class="kbd">Esc</span>
-              </div>
-            </div>
+          const shortcutsCard = el('div', { className: 'card' },
+            el('div', { className: 'section-heading' }, el('span', { textContent: 'میانبرهای صفحه‌کلید' })),
+            el('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px 10px', fontSize: '11.5px', color: 'var(--text-secondary)' } },
+              el('span', { textContent: 'جستجوی سریع گره، قانون و جدول' }), el('span', { className: 'kbd', textContent: 'Ctrl + K' }),
+              el('span', { textContent: 'چیدمان معماری لایه‌ای' }), el('span', { className: 'kbd', textContent: '1' }),
+              el('span', { textContent: 'چیدمان مدار خوشه‌ای' }), el('span', { className: 'kbd', textContent: '2' }),
+              el('span', { textContent: 'چیدمان فیزیک زنده' }), el('span', { className: 'kbd', textContent: '3' }),
+              el('span', { textContent: 'نمای کامل روی تمام گره‌ها' }), el('span', { className: 'kbd', textContent: 'F' }),
+              el('span', { textContent: 'پاک کردن انتخاب' }), el('span', { className: 'kbd', textContent: 'Esc' }),
+            ),
+          );
 
-            <div class="section-heading" style="margin-top:4px;"><span>اصول ثابت امنیتی و معماری (${INVARIANTS.length})</span></div>
-            ${INVARIANTS.map((inv) => `
-              <div class="invariant-box">
-                <strong style="color:var(--text-primary);display:block;margin-bottom:2px;">${inv.title}</strong>
-                ${inv.body}
-              </div>
-            `).join('')}
-          `;
+          drawerBody.appendChild(heroCard);
+          drawerBody.appendChild(shortcutsCard);
+          drawerBody.appendChild(el('div', { className: 'section-heading', style: { marginTop: '4px' } }, el('span', { textContent: `اصول ثابت امنیتی و معماری (${INVARIANTS.length})` })));
+          for (const inv of INVARIANTS) {
+            drawerBody.appendChild(el('div', { className: 'invariant-box' },
+              el('strong', { style: { color: 'var(--text-primary)', display: 'block', marginBottom: '2px' }, textContent: inv.title }),
+              inv.body,
+            ));
+          }
           return;
         }
 
         const n = nodeById.get(state.selectedId);
         const clusterMeta = getClusterMeta(n.cluster);
         const color = getClusterColor(n.cluster);
+        const stMeta = getStatusMeta(n.status);
+        const stColor = state.theme === 'light' ? stMeta.colorLight : stMeta.colorDark;
         const impact = computeImpactSets(n.id);
-        const directIn = incoming.get(n.id).map((id) => nodeById.get(id)).filter(Boolean);
-        const directOut = outgoing.get(n.id).map((id) => nodeById.get(id)).filter(Boolean);
-        const vscodeUri = `vscode://file/${REPO_ROOT}${n.path}`;
+        const directUpNodes = [...impact.directUpstream].map((id) => nodeById.get(id)).filter(Boolean);
+        const indirectUpNodes = [...impact.indirectUpstream].map((id) => nodeById.get(id)).filter(Boolean);
+        const directDownNodes = [...impact.directDownstream].map((id) => nodeById.get(id)).filter(Boolean);
+        const indirectDownNodes = [...impact.indirectDownstream].map((id) => nodeById.get(id)).filter(Boolean);
 
-        drawerBody.innerHTML = `
-          <div class="node-hero">
-            <div class="hero-top">
-              <span class="cluster-tag" style="color:${color};border-color:${color}44;">
-                <span class="dot-swatch" style="background:${color}"></span>
-                ${clusterMeta.label}
-              </span>
-              <button id="clearNodeBtn" type="button" class="chip-btn">پاک کردن انتخاب</button>
-            </div>
-            <h2 class="hero-title">${n.label}</h2>
-            <p class="hero-summary">${n.summary}</p>
-            <div class="path-bar">
-              <span class="path-text mono" title="${n.path}">${n.path}</span>
-              <div class="mini-actions">
-                <button id="copyPathBtn" type="button" class="chip-btn" title="کپی مسیر نسبی فایل">کپی مسیر</button>
-                <a href="${vscodeUri}" class="chip-btn" title="باز کردن در VS Code">VS Code</a>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;font-size:11px;color:var(--text-muted);">
-              <span>شعاع تاثیر (${state.impactDepth === 'full' ? 'کل زنجیره' : '۱ هاپ'}):</span>
-              <span style="color:var(--accent-cyan);" class="tabular">${impact.upstream.size} بالادست</span>
-              <span>•</span>
-              <span style="color:var(--accent-primary);" class="tabular">${impact.downstream.size} پایین‌دست</span>
-            </div>
-          </div>
+        const hero = el('div', { className: 'node-hero' },
+          el('div', { className: 'hero-top' },
+            el('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+              el('span', { className: 'cluster-tag', style: { color, borderColor: color + '44' } },
+                el('span', { className: 'dot-swatch', style: { background: color } }),
+                clusterMeta.label,
+              ),
+              el('span', { className: 'cluster-tag', style: { color: stColor, borderColor: stColor + '55' } },
+                el('span', { className: 'dot-swatch', style: { background: stColor } }),
+                `${stMeta.label} • ${stMeta.fa}`,
+              ),
+            ),
+            el('button', { type: 'button', className: 'chip-btn', textContent: 'پاک کردن انتخاب', onClick: () => selectNode(null, false) }),
+          ),
+          el('h2', { className: 'hero-title', textContent: n.label }),
+          el('p', { className: 'hero-summary', textContent: n.summary || '' }),
+          el('div', { className: 'path-bar' },
+            el('span', { className: 'path-text mono', title: n.path || '', textContent: n.path || '' }),
+            el('div', { className: 'mini-actions' },
+              el('button', { type: 'button', className: 'chip-btn', title: 'کپی مسیر نسبی فایل', textContent: 'کپی مسیر', onClick: () => copyText(n.path, 'مسیر فایل') }),
+              el('a', { href: safeVscodeHref(n.path), className: 'chip-btn', title: 'باز کردن در VS Code', textContent: 'VS Code' }),
+            ),
+          ),
+          el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px', color: 'var(--text-muted)' } },
+            el('span', { textContent: `فایل: ${n.fileExists === false ? 'ناموجود' : `${n.lineCount || 0} خط`}` }),
+            el('span', { textContent: '•' }),
+            el('span', { style: { color: 'var(--accent-cyan)' }, className: 'tabular', textContent: `بالادست: ${impact.directUpstream.size} مستقیم + ${impact.indirectUpstream.size} غیرمستقیم` }),
+            el('span', { textContent: '•' }),
+            el('span', { style: { color: 'var(--accent-primary)' }, className: 'tabular', textContent: `پایین‌دست: ${impact.directDownstream.size} مستقیم + ${impact.indirectDownstream.size} غیرمستقیم` }),
+          ),
+        );
+        drawerBody.appendChild(hero);
 
-          ${n.note ? `
-            <div class="invariant-box">
-              <strong style="color:var(--text-primary);">نکته کلیدی و قید اجرایی:</strong> ${n.note}
-            </div>
-          ` : ''}
+        if (n.note) {
+          drawerBody.appendChild(el('div', { className: 'invariant-box' },
+            el('strong', { style: { color: 'var(--text-primary)' }, textContent: 'نکته کلیدی و قید اجرایی: ' }),
+            n.note,
+          ));
+        }
 
-          <div class="card">
-            <div class="section-heading"><span>نمادها و مسیرهای کلیدی (کلیک برای کپی)</span><span class="mono">${n.symbols.length}</span></div>
-            <div class="symbol-grid">
-              ${n.symbols.map((s) => `<button type="button" class="symbol-pill mono" data-copy="${s}">${s}</button>`).join('')}
-            </div>
-          </div>
+        const symGrid = el('div', { className: 'symbol-grid' });
+        for (const s of n.symbols) {
+          symGrid.appendChild(el('button', { type: 'button', className: 'symbol-pill mono', textContent: s, onClick: () => copyText(s, s) }));
+        }
+        drawerBody.appendChild(el('div', { className: 'card' },
+          el('div', { className: 'section-heading' },
+            el('span', { textContent: 'نمادهای استخراج‌شده از AST (کلیک برای کپی)' }),
+            el('span', { className: 'mono', textContent: String(n.symbols.length) }),
+          ),
+          symGrid,
+        ));
 
-          <div class="card">
-            <div class="section-heading">
-              <span style="color:var(--accent-cyan);">فراخوانی‌کننده‌ها (Upstream)</span>
-              <span class="mono">${directIn.length}</span>
-            </div>
-            <div class="conn-list">
-              ${directIn.length ? directIn.map((p) => `
-                <button type="button" class="conn-item" data-jump="${p.id}">
-                  <span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.label}</span>
-                  <span class="dot-swatch" style="background:${getClusterColor(p.cluster)}"></span>
-                </button>
-              `).join('') : '<span style="color:var(--text-muted);font-size:11px;">ورودی مستقیم ندارد (نقطه شروع جریان)</span>'}
-            </div>
-          </div>
+        if (n.testFiles && n.testFiles.length) {
+          const testGrid = el('div', { className: 'symbol-grid' });
+          for (const tf of n.testFiles) {
+            testGrid.appendChild(el('span', { className: 'symbol-pill mono', textContent: tf }));
+          }
+          drawerBody.appendChild(el('div', { className: 'card' },
+            el('div', { className: 'section-heading' },
+              el('span', { textContent: 'فایل‌های تست مرتبط' }),
+              el('span', { className: 'mono', textContent: String(n.testFiles.length) }),
+            ),
+            testGrid,
+          ));
+        }
 
-          <div class="card">
-            <div class="section-heading">
-              <span style="color:var(--accent-primary);">وابستگی‌ها (Downstream)</span>
-              <span class="mono">${directOut.length}</span>
-            </div>
-            <div class="conn-list">
-              ${directOut.length ? directOut.map((c) => `
-                <button type="button" class="conn-item" data-jump="${c.id}">
-                  <span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.label}</span>
-                  <span class="dot-swatch" style="background:${getClusterColor(c.cluster)}"></span>
-                </button>
-              `).join('') : '<span style="color:var(--text-muted);font-size:11px;">خروجی مستقیم ندارد (لایه انتهایی)</span>'}
-            </div>
-          </div>
-        `;
-
-        document.getElementById('clearNodeBtn').addEventListener('click', () => selectNode(null, false));
-        document.getElementById('copyPathBtn').addEventListener('click', () => copyText(n.path, 'مسیر فایل'));
-        drawerBody.querySelectorAll('[data-copy]').forEach((el) => {
-          el.addEventListener('click', () => copyText(el.dataset.copy, el.dataset.copy));
-        });
-        drawerBody.querySelectorAll('[data-jump]').forEach((el) => {
-          el.addEventListener('click', () => selectNode(el.dataset.jump, true));
-        });
+        drawerBody.appendChild(buildConnSection('فراخوانی‌کننده‌ها (Upstream)', 'var(--accent-cyan)', directUpNodes, indirectUpNodes, 'ورودی مستقیم ندارد (نقطه شروع جریان)'));
+        drawerBody.appendChild(buildConnSection('وابستگی‌ها (Downstream)', 'var(--accent-primary)', directDownNodes, indirectDownNodes, 'خروجی مستقیم ندارد (لایه انتهایی)'));
       }
 
       function renderRulesTab() {
         const q = state.rulesFilter.trim().toLowerCase();
         const filtered = RULES_CATALOG.filter((r) => !q || r.id.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q));
-        drawerBody.innerHTML = `
-          <input id="rulesSearchInput" class="drawer-search" type="search" placeholder="فیلتر ۶۱ قانون (مثلاً WP_, ARCH_, GSC_, NEXTJS_)..." value="${state.rulesFilter.replace(/"/g, '&quot;')}" />
-          <div class="section-heading" style="margin:2px 0;">
-            <span>نمایش ${filtered.length} از ${RULES_CATALOG.length} قانون</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:7px;">
-            ${filtered.map((r) => `
-              <div class="catalog-item">
-                <div class="catalog-top">
-                  <span class="stat-pill">${r.cat}</span>
-                  <div class="mini-actions">
-                    <button type="button" class="chip-btn" data-copy-rule="${r.id}">کپی ID</button>
-                    <button type="button" class="chip-btn" data-jump-rule="${r.nodeId}">روی گراف</button>
-                  </div>
-                </div>
-                <span class="rule-id mono">${r.id}</span>
-              </div>
-            `).join('')}
-          </div>
-        `;
-        const inp = document.getElementById('rulesSearchInput');
+        clearEl(drawerBody);
+
+        const inp = el('input', {
+          id: 'rulesSearchInput',
+          className: 'drawer-search',
+          type: 'search',
+          placeholder: `فیلتر ${RULES_CATALOG.length} قانون (مثلاً WP_, ARCH_, GSC_, NEXTJS_)...`,
+          value: state.rulesFilter,
+        });
+        inp.value = state.rulesFilter;
         inp.addEventListener('input', (e) => {
           state.rulesFilter = e.target.value;
           const pos = inp.selectionStart;
           renderRulesTab();
           const newInp = document.getElementById('rulesSearchInput');
-          newInp.focus();
-          newInp.setSelectionRange(pos, pos);
+          if (newInp) { newInp.focus(); newInp.setSelectionRange(pos, pos); }
         });
-        drawerBody.querySelectorAll('[data-copy-rule]').forEach((b) => {
-          b.addEventListener('click', () => copyText(b.dataset.copyRule, b.dataset.copyRule));
-        });
-        drawerBody.querySelectorAll('[data-jump-rule]').forEach((b) => {
-          b.addEventListener('click', () => selectNode(b.dataset.jumpRule, true));
-        });
+
+        const listEl = el('div', { style: { display: 'flex', flexDirection: 'column', gap: '7px' } });
+        for (const r of filtered) {
+          listEl.appendChild(el('div', { className: 'catalog-item' },
+            el('div', { className: 'catalog-top' },
+              el('span', { className: 'stat-pill', textContent: r.cat }),
+              el('div', { className: 'mini-actions' },
+                el('button', { type: 'button', className: 'chip-btn', textContent: 'کپی ID', onClick: () => copyText(r.id, r.id) }),
+                el('button', { type: 'button', className: 'chip-btn', textContent: 'روی گراف', onClick: () => selectNode(r.nodeId, true) }),
+              ),
+            ),
+            el('span', { className: 'rule-id mono', textContent: r.id }),
+          ));
+        }
+
+        drawerBody.appendChild(inp);
+        drawerBody.appendChild(el('div', { className: 'section-heading', style: { margin: '2px 0' } },
+          el('span', { textContent: `نمایش ${filtered.length} از ${RULES_CATALOG.length} قانون` }),
+        ));
+        drawerBody.appendChild(listEl);
       }
 
       function renderDbTab() {
         const q = state.dbFilter.trim().toLowerCase();
         const filtered = DB_TABLES_CATALOG.filter((t) => !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q));
-        drawerBody.innerHTML = `
-          <input id="dbSearchInput" class="drawer-search" type="search" placeholder="جستجوی جدول (مثلاً crawled_pages, wp_cms)..." value="${state.dbFilter.replace(/"/g, '&quot;')}" />
-          <div class="section-heading" style="margin:2px 0;">
-            <span>جداول PostgreSQL (${filtered.length} / ${DB_TABLES_CATALOG.length})</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:7px;">
-            ${filtered.map((t) => `
-              <div class="catalog-item">
-                <div class="catalog-top">
-                  <span class="table-name mono">${t.name}</span>
-                  <div class="mini-actions">
-                    <button type="button" class="chip-btn" data-copy-tbl="${t.name}">کپی نام</button>
-                    <button type="button" class="chip-btn" data-jump-tbl="${t.nodeId}">روی گراف</button>
-                  </div>
-                </div>
-                <span style="font-size:11.5px;color:var(--text-secondary);">${t.desc}</span>
-              </div>
-            `).join('')}
-          </div>
-          <div class="card" style="margin-top:6px;">
-            <div class="section-heading"><span>زنجیره مایگریشن‌ها (0000 تا 0010)</span><span class="mono">${MIGRATIONS_LIST.length}</span></div>
-            <div style="display:flex;flex-direction:column;gap:3px;">
-              ${MIGRATIONS_LIST.map((m) => `<span class="mono" style="font-size:10.5px;color:var(--text-secondary);">${m}</span>`).join('')}
-            </div>
-          </div>
-        `;
-        const inp = document.getElementById('dbSearchInput');
+        clearEl(drawerBody);
+
+        const inp = el('input', {
+          id: 'dbSearchInput',
+          className: 'drawer-search',
+          type: 'search',
+          placeholder: 'جستجوی جدول (مثلاً crawled_pages, wp_cms)...',
+          value: state.dbFilter,
+        });
+        inp.value = state.dbFilter;
         inp.addEventListener('input', (e) => {
           state.dbFilter = e.target.value;
           const pos = inp.selectionStart;
           renderDbTab();
           const newInp = document.getElementById('dbSearchInput');
-          newInp.focus();
-          newInp.setSelectionRange(pos, pos);
+          if (newInp) { newInp.focus(); newInp.setSelectionRange(pos, pos); }
         });
-        drawerBody.querySelectorAll('[data-copy-tbl]').forEach((b) => {
-          b.addEventListener('click', () => copyText(b.dataset.copyTbl, b.dataset.copyTbl));
-        });
-        drawerBody.querySelectorAll('[data-jump-tbl]').forEach((b) => {
-          b.addEventListener('click', () => selectNode(b.dataset.jumpTbl, true));
-        });
+
+        const listEl = el('div', { style: { display: 'flex', flexDirection: 'column', gap: '7px' } });
+        for (const t of filtered) {
+          listEl.appendChild(el('div', { className: 'catalog-item' },
+            el('div', { className: 'catalog-top' },
+              el('span', { className: 'table-name mono', textContent: t.name }),
+              el('div', { className: 'mini-actions' },
+                el('button', { type: 'button', className: 'chip-btn', textContent: 'کپی نام', onClick: () => copyText(t.name, t.name) }),
+                el('button', { type: 'button', className: 'chip-btn', textContent: 'روی گراف', onClick: () => selectNode(t.nodeId, true) }),
+              ),
+            ),
+            el('span', { style: { fontSize: '11.5px', color: 'var(--text-secondary)' }, textContent: t.desc }),
+          ));
+        }
+
+        const migList = el('div', { style: { display: 'flex', flexDirection: 'column', gap: '3px' } });
+        for (const m of MIGRATIONS_LIST) {
+          migList.appendChild(el('span', { className: 'mono', style: { fontSize: '10.5px', color: 'var(--text-secondary)' }, textContent: m }));
+        }
+
+        drawerBody.appendChild(inp);
+        drawerBody.appendChild(el('div', { className: 'section-heading', style: { margin: '2px 0' } },
+          el('span', { textContent: `جداول PostgreSQL (${filtered.length} / ${DB_TABLES_CATALOG.length})` }),
+        ));
+        drawerBody.appendChild(listEl);
+        drawerBody.appendChild(el('div', { className: 'card', style: { marginTop: '6px' } },
+          el('div', { className: 'section-heading' },
+            el('span', { textContent: 'زنجیره مایگریشن‌ها' }),
+            el('span', { className: 'mono', textContent: String(MIGRATIONS_LIST.length) }),
+          ),
+          migList,
+        ));
+      }
+
+      function computeVersionDiff(snapNew, snapOld) {
+        if (!snapNew || !snapOld) return null;
+        const oldMap = new Map((snapOld.nodes || []).map((n) => [n.id, n]));
+        const newMap = new Map((snapNew.nodes || []).map((n) => [n.id, n]));
+        const addedNodes = [];
+        const removedNodes = [];
+        const statusChanged = [];
+        for (const n of snapNew.nodes || []) {
+          const prev = oldMap.get(n.id);
+          if (!prev) addedNodes.push(n.id);
+          else if (prev.status !== n.status) statusChanged.push({ id: n.id, from: prev.status, to: n.status });
+        }
+        for (const pn of snapOld.nodes || []) {
+          if (!newMap.has(pn.id)) removedNodes.push(pn.id);
+        }
+        const oldEdges = new Set(snapOld.edgeKeys || []);
+        const newEdges = new Set(snapNew.edgeKeys || []);
+        let addedEdges = 0;
+        let removedEdges = 0;
+        for (const k of newEdges) if (!oldEdges.has(k)) addedEdges++;
+        for (const k of oldEdges) if (!newEdges.has(k)) removedEdges++;
+        return { addedNodes, removedNodes, statusChanged, addedEdges, removedEdges };
+      }
+
+      function renderHistoryTab() {
+        clearEl(drawerBody);
+
+        const diffCard = el('div', { className: 'card' },
+          el('div', { className: 'section-heading' },
+            el('span', { textContent: 'تغییرات نسبت به نسخه قبلی' }),
+            el('span', { className: 'mono', textContent: DIFF_FROM_PREV.hasPrevious ? (DIFF_FROM_PREV.previousSha || 'prev') : 'اولین نسخه' }),
+          ),
+        );
+        if (!DIFF_FROM_PREV.hasPrevious) {
+          diffCard.appendChild(el('p', { className: 'hero-summary', textContent: 'هنوز نسخه قبلی برای مقایسه ثبت نشده است. پس از تغییر کد و اجرای graph:build، تغییرات اینجا نمایش داده می‌شود.' }));
+        } else {
+          diffCard.appendChild(el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11px' } },
+            el('span', { className: 'stat-pill', style: { color: 'var(--accent-emerald)' }, textContent: `+${(DIFF_FROM_PREV.addedNodes || []).length} گره` }),
+            el('span', { className: 'stat-pill', style: { color: 'var(--accent-rose)' }, textContent: `-${(DIFF_FROM_PREV.removedNodes || []).length} گره` }),
+            el('span', { className: 'stat-pill', style: { color: 'var(--accent-amber)' }, textContent: `${(DIFF_FROM_PREV.statusChanged || []).length} تغییر وضعیت` }),
+            el('span', { className: 'stat-pill', textContent: `+${DIFF_FROM_PREV.addedEdgesCount || 0} / -${DIFF_FROM_PREV.removedEdgesCount || 0} یال` }),
+          ));
+        }
+        drawerBody.appendChild(diffCard);
+
+        if (HISTORY_TIMELINE.length >= 2) {
+          if (state.historyIdxA >= HISTORY_TIMELINE.length) state.historyIdxA = 0;
+          if (state.historyIdxB >= HISTORY_TIMELINE.length) state.historyIdxB = HISTORY_TIMELINE.length - 1;
+
+          const selA = el('select', { className: 'drawer-search', style: { marginBottom: '6px' } });
+          const selB = el('select', { className: 'drawer-search', style: { marginBottom: '8px' } });
+          HISTORY_TIMELINE.forEach((h, idx) => {
+            const label = `#${HISTORY_TIMELINE.length - idx} • ${h.gitSha || 'local'} • ${String(h.generatedAt || '').slice(0, 16).replace('T', ' ')}`;
+            selA.appendChild(el('option', { value: String(idx), textContent: `جدیدتر: ${label}` }));
+            selB.appendChild(el('option', { value: String(idx), textContent: `قدیمی‌تر: ${label}` }));
+          });
+          selA.value = String(state.historyIdxA);
+          selB.value = String(state.historyIdxB);
+          selA.addEventListener('change', (e) => { state.historyIdxA = Number(e.target.value); renderHistoryTab(); });
+          selB.addEventListener('change', (e) => { state.historyIdxB = Number(e.target.value); renderHistoryTab(); });
+
+          const cmp = computeVersionDiff(HISTORY_TIMELINE[state.historyIdxA], HISTORY_TIMELINE[state.historyIdxB]);
+          const cmpCard = el('div', { className: 'card' },
+            el('div', { className: 'section-heading' }, el('span', { textContent: 'مقایسه دو نسخه دلخواه' })),
+            selA,
+            selB,
+          );
+          if (cmp) {
+            cmpCard.appendChild(el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '6px' } },
+              el('span', { className: 'stat-pill', style: { color: 'var(--accent-emerald)' }, textContent: `+${cmp.addedNodes.length} گره` }),
+              el('span', { className: 'stat-pill', style: { color: 'var(--accent-rose)' }, textContent: `-${cmp.removedNodes.length} گره` }),
+              el('span', { className: 'stat-pill', style: { color: 'var(--accent-amber)' }, textContent: `${cmp.statusChanged.length} تغییر وضعیت` }),
+              el('span', { className: 'stat-pill', textContent: `+${cmp.addedEdges} / -${cmp.removedEdges} یال` }),
+            ));
+            for (const id of cmp.addedNodes.slice(0, 10)) {
+              cmpCard.appendChild(el('div', { className: 'mono', style: { fontSize: '11px', color: 'var(--accent-emerald)' }, textContent: `+ node: ${id}` }));
+            }
+            for (const id of cmp.removedNodes.slice(0, 10)) {
+              cmpCard.appendChild(el('div', { className: 'mono', style: { fontSize: '11px', color: 'var(--accent-rose)' }, textContent: `- node: ${id}` }));
+            }
+            for (const sc of cmp.statusChanged.slice(0, 10)) {
+              cmpCard.appendChild(el('div', { className: 'mono', style: { fontSize: '11px', color: 'var(--accent-amber)' }, textContent: `~ ${sc.id}: ${sc.from} -> ${sc.to}` }));
+            }
+          }
+          drawerBody.appendChild(cmpCard);
+        }
+
+        drawerBody.appendChild(el('div', { className: 'section-heading' },
+          el('span', { textContent: `تایم‌لاین اسنپ‌شات‌ها (${HISTORY_TIMELINE.length})` }),
+        ));
+        for (const h of HISTORY_TIMELINE) {
+          drawerBody.appendChild(el('div', { className: 'catalog-item' },
+            el('div', { className: 'catalog-top' },
+              el('span', { className: 'mono', style: { fontSize: '11.5px', color: 'var(--accent-primary)' }, textContent: `SHA: ${h.gitSha || 'local'}` }),
+              el('span', { className: 'mono', style: { fontSize: '10.5px', color: 'var(--text-muted)' }, textContent: String(h.generatedAt || '').slice(0, 19).replace('T', ' ') }),
+            ),
+            el('span', { style: { fontSize: '11px', color: 'var(--text-secondary)' }, textContent: `${h.nodeCount} گره • ${h.edgeCount} یال • ${h.rulesCount} قانون • ${h.dbTablesCount} جدول` }),
+          ));
+        }
       }
 
       // Command Palette
@@ -1970,27 +1992,26 @@
       function renderCmdResults() {
         currentCmdItems = buildCmdMatches(cmdInput.value);
         if (state.cmdSelectedIdx >= currentCmdItems.length) state.cmdSelectedIdx = 0;
+        clearEl(cmdResults);
         if (!currentCmdItems.length) {
-          cmdResults.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">نتیجه‌ای یافت نشد.</div>`;
+          cmdResults.appendChild(el('div', { style: { padding: '18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }, textContent: 'نتیجه‌ای یافت نشد.' }));
           return;
         }
-        cmdResults.innerHTML = currentCmdItems.map((it, idx) => `
-          <button type="button" class="cmd-row ${idx === state.cmdSelectedIdx ? 'selected' : ''}" data-cmd-idx="${idx}">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <span class="dot-swatch" style="background:${it.color}"></span>
-              <span class="mono" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.title}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-              <span style="font-size:10.5px;color:var(--text-muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono">${it.sub}</span>
-              <span class="kbd">${it.kind}</span>
-            </div>
-          </button>
-        `).join('');
-        cmdResults.querySelectorAll('[data-cmd-idx]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const item = currentCmdItems[Number(btn.dataset.cmdIdx)];
-            if (item) { closeCmd(); item.action(); }
-          });
+        currentCmdItems.forEach((it, idx) => {
+          cmdResults.appendChild(el('button', {
+            type: 'button',
+            className: 'cmd-row ' + (idx === state.cmdSelectedIdx ? 'selected' : ''),
+            onClick: () => { closeCmd(); it.action(); },
+          },
+            el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0' } },
+              el('span', { className: 'dot-swatch', style: { background: it.color } }),
+              el('span', { className: 'mono', style: { fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, textContent: it.title }),
+            ),
+            el('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexShrink: '0' } },
+              el('span', { className: 'mono', style: { fontSize: '10.5px', color: 'var(--text-muted)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, textContent: it.sub }),
+              el('span', { className: 'kbd', textContent: it.kind }),
+            ),
+          ));
         });
       }
 
@@ -2244,15 +2265,24 @@
 
           const curve = getEdgeCurve(s, t);
           let edgeMode = 'normal'; // 'normal' | 'upstream' | 'downstream' | 'flow' | 'dim'
+          let isDirectImpact = true;
 
           if (focusId) {
             const touchesFocus = sId === focusId || tId === focusId;
             const inUp = (sId === focusId || impact.upstream.has(sId)) && (tId === focusId || impact.upstream.has(tId));
             const inDown = (sId === focusId || impact.downstream.has(sId)) && (tId === focusId || impact.downstream.has(tId));
-            if (inUp && (tId === focusId || state.impactDepth === 'full')) edgeMode = 'upstream';
-            else if (inDown && (sId === focusId || state.impactDepth === 'full')) edgeMode = 'downstream';
-            else if (touchesFocus) edgeMode = tId === focusId ? 'upstream' : 'downstream';
-            else edgeMode = 'dim';
+            if (inUp && (tId === focusId || state.impactDepth === 'full')) {
+              edgeMode = 'upstream';
+              isDirectImpact = tId === focusId;
+            } else if (inDown && (sId === focusId || state.impactDepth === 'full')) {
+              edgeMode = 'downstream';
+              isDirectImpact = sId === focusId;
+            } else if (touchesFocus) {
+              edgeMode = tId === focusId ? 'upstream' : 'downstream';
+              isDirectImpact = true;
+            } else {
+              edgeMode = 'dim';
+            }
           } else if (flowSet) {
             edgeMode = flowSet.has(sId) && flowSet.has(tId) ? 'flow' : 'dim';
           }
@@ -2263,10 +2293,12 @@
             ctx.lineWidth = 1;
           } else if (edgeMode === 'upstream') {
             ctx.strokeStyle = cyanColor;
-            ctx.lineWidth = 2.1;
+            ctx.lineWidth = isDirectImpact ? 2.4 : 1.5;
+            if (!isDirectImpact) { ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.72; }
           } else if (edgeMode === 'downstream') {
             ctx.strokeStyle = primaryColor;
-            ctx.lineWidth = 2.1;
+            ctx.lineWidth = isDirectImpact ? 2.4 : 1.5;
+            if (!isDirectImpact) { ctx.setLineDash([6, 4]); ctx.globalAlpha = 0.72; }
           } else if (edgeMode === 'flow') {
             ctx.strokeStyle = cyanColor;
             ctx.lineWidth = 2.2;
@@ -2368,11 +2400,22 @@
           // Card Border
           ctx.strokeStyle = isSelected ? color : isUp ? cyanColor : isDown ? primaryColor : isHovered ? color : (isLight ? 'rgba(15,23,42,0.16)' : 'rgba(148,163,184,0.22)');
           ctx.lineWidth = isSelected || isHovered ? 2 : 1.1;
+          if (n.status === 'planned' || n.status === 'unverified' || n.status === 'deprecated') {
+            ctx.setLineDash([4, 3]);
+          }
           ctx.stroke();
+          ctx.setLineDash([]);
 
           // Left Accent Strip
           ctx.fillStyle = isUp ? cyanColor : isDown ? primaryColor : color;
           roundRectPath(ctx, x, y, 4.5, n.cardH, [9, 0, 0, 9]);
+          ctx.fill();
+
+          // Status Indicator Dot (top-right)
+          const stMeta = getStatusMeta(n.status);
+          ctx.fillStyle = isLight ? stMeta.colorLight : stMeta.colorDark;
+          ctx.beginPath();
+          ctx.arc(x + n.cardW - 12, y + 13, 3.5, 0, Math.PI * 2);
           ctx.fill();
 
           if (cam.zoom >= 0.34) {
@@ -2644,6 +2687,7 @@
       // Boot
       applyTheme(state.theme);
       renderClusterBar();
+      renderStatusBar();
       renderFlowBar();
       renderDrawer();
       resizeCanvases();

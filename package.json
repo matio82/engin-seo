@@ -17,7 +17,10 @@
     "test": "vitest run",
     "db:generate": "npm run db:generate --workspace=@seo-engine/core",
     "db:migrate": "npm run db:migrate --workspace=@seo-engine/core",
-    "eval:field": "npm run build:core && node packages/core/dist/audit-cli/field-eval.js"
+    "eval:field": "npm run build:core && node packages/core/dist/audit-cli/field-eval.js",
+    "graph:build": "node scripts/knowledge-graph-engine.mjs",
+    "graph:check": "node scripts/knowledge-graph-engine.mjs --check",
+    "graph:watch": "node scripts/knowledge-graph-engine.mjs --watch"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
