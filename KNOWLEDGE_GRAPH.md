@@ -9,7 +9,7 @@
 
 ```mermaid
 flowchart LR
-  subgraph Client["Web UI (apps/web)"]
+  subgraph Client["Web UI (frontend)"]
     AuthUI["AuthForm.tsx (/login, /register)"]
     DashUI["DashboardClient.tsx (/dashboard)"]
     SiteUI["SiteDetailClient.tsx (/dashboard/sites/[siteId])"]
@@ -25,7 +25,7 @@ flowchart LR
     FindUI["AuditFindingsList.tsx"]
   end
 
-  subgraph Api["Next.js App Router API (apps/web/src/app/api)"]
+  subgraph Api["Next.js App Router API (backend/api/src/routes)"]
     AuthAPI["/api/auth/* & /api/me"]
     WsAPI["/api/workspaces/*"]
     SiteAPI["/api/sites/* (audits, verify, schedule, code-snapshots, code-fixes*, wp-cms*, competitors*, report, pagespeed)"]
@@ -35,7 +35,7 @@ flowchart LR
     HealthAPI["/api/health"]
   end
 
-  subgraph Core["@seo-engine/core (packages/core/src)"]
+  subgraph Core["@seo-engine/core (backend/core/src)"]
     AuthSvc["AuthService & TenantRepository"]
     VerifySvc["DomainVerificationService"]
     CrawlSvc["SeoCrawlerService + RuleEngine + AuditAnalysisService + rules/health-and-report.ts"]
@@ -88,11 +88,11 @@ flowchart LR
 
 | Task / Feature Area | UI Component / Page | API Route(s) | Core Module(s) & Key Symbols | DB Tables | Companion Test(s) |
 |---|---|---|---|---|---|
-| **Auth, Sessions, CSRF, Cookies** | `apps/web/src/components/AuthForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `src/lib/http.ts` (`verifySameOrigin`, `shouldUseSecureCookies`, `getServerSession`) | `packages/core/src/auth/service.ts` (`AuthService`), `auth/password.ts` (`hashPassword`), `auth/session.ts`, `security/rate-limit.ts` (`PostgresRateLimiter`) | `users`, `sessions`, `workspaces`, `workspace_members`, `rate_limits` | `packages/core/src/__tests__/auth-and-isolation.test.ts`, `phase1-reliability.test.ts`, `apps/web/src/__tests__/http.test.ts` |
-| **Multi-Tenant, Quotas, Retention, Delete** | `apps/web/src/components/DashboardClient.tsx`, `app/dashboard/page.tsx` | `/api/workspaces/switch`, `/api/workspaces/current`, `/api/sites` | `packages/core/src/tenants/repository.ts` (`TenantRepository`: `deleteWorkspace`, `purgeExpiredAuditData`), `domain/types.ts` (`DEFAULT_WORKSPACE_QUOTAS`) | `workspaces`, `workspace_members`, `sites`, `security_audit_logs` | `auth-and-isolation.test.ts` |
-| **Site Ownership Verification (`DNS TXT` / HTTP)** | `SiteDetailClient.tsx`, `app/dashboard/sites/[siteId]/page.tsx` | `/api/sites/[siteId]/verify`, `/api/sites/[siteId]` | `packages/core/src/sites/verification.ts` (`DomainVerificationService`), `security/ssrf-policy.ts` | `sites`, `security_audit_logs` | `crawler-and-verification.test.ts`, `ssrf-and-fetch.test.ts` |
+| **Auth, Sessions, CSRF, Cookies** | `frontend/src/components/AuthForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx` | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/me`, `src/lib/http.ts` (`verifySameOrigin`, `shouldUseSecureCookies`, `getServerSession`) | `backend/core/src/auth/service.ts` (`AuthService`), `auth/password.ts` (`hashPassword`), `auth/session.ts`, `security/rate-limit.ts` (`PostgresRateLimiter`) | `users`, `sessions`, `workspaces`, `workspace_members`, `rate_limits` | `backend/core/src/__tests__/auth-and-isolation.test.ts`, `phase1-reliability.test.ts`, `backend/api/src/__tests__/http.test.ts` |
+| **Multi-Tenant, Quotas, Retention, Delete** | `frontend/src/components/DashboardClient.tsx`, `app/dashboard/page.tsx` | `/api/workspaces/switch`, `/api/workspaces/current`, `/api/sites` | `backend/core/src/tenants/repository.ts` (`TenantRepository`: `deleteWorkspace`, `purgeExpiredAuditData`), `domain/types.ts` (`DEFAULT_WORKSPACE_QUOTAS`) | `workspaces`, `workspace_members`, `sites`, `security_audit_logs` | `auth-and-isolation.test.ts` |
+| **Site Ownership Verification (`DNS TXT` / HTTP)** | `SiteDetailClient.tsx`, `app/dashboard/sites/[siteId]/page.tsx` | `/api/sites/[siteId]/verify`, `/api/sites/[siteId]` | `backend/core/src/sites/verification.ts` (`DomainVerificationService`), `security/ssrf-policy.ts` | `sites`, `security_audit_logs` | `crawler-and-verification.test.ts`, `ssrf-and-fetch.test.ts` |
 | **Web Crawler, Robots, Sitemaps, SSRF** | `SiteDetailClient.tsx` (`handleStartCrawl` + 3s poll), `page.tsx` (depth & schema cols) | `/api/sites/[siteId]/audits`, `/api/audits/[auditId]` | `crawler/crawl-service.ts` (`SeoCrawlerService`, `recomputeShortestClickDepths`), `crawler/technical-profile.ts` (`buildSiteTechnicalSnapshot`), `crawler/robots.ts`, `crawler/sitemap.ts`, `crawler/html-extractor.ts` (`computeTextSimHash`, `structuredDataIssues`), `security/safe-fetch.ts` | `audits`, `crawled_pages`, `sites`, `notifications` | `crawler-and-verification.test.ts`, `robots-sitemap-html.test.ts`, `ssrf-and-fetch.test.ts`, `stage15-architecture-and-schema.test.ts`, `phase2-crawler-and-rules.test.ts` |
-| **Background Queue & Scheduler** | `SiteDetailClient.tsx` | `/api/sites/[siteId]/audits` (`after()` serverless inline on `VERCEL=1`), `/api/sites/[siteId]/schedule` | `jobs/queue.ts` (`JobQueueService`: `enqueue`, `claimNext`, `claimById`, `reclaimExpiredLeases`), `jobs/scheduler.ts`, `apps/worker/src/index.ts` | `jobs`, `sites` | `job-queue.test.ts`, `apps/worker/src/__tests__/worker.test.ts`, `stage5-workflow.test.ts` |
+| **Background Queue & Scheduler** | `SiteDetailClient.tsx` | `/api/sites/[siteId]/audits` (`after()` serverless inline on `VERCEL=1`), `/api/sites/[siteId]/schedule` | `jobs/queue.ts` (`JobQueueService`: `enqueue`, `claimNext`, `claimById`, `reclaimExpiredLeases`), `jobs/scheduler.ts`, `backend/worker/src/index.ts` | `jobs`, `sites` | `job-queue.test.ts`, `backend/worker/src/__tests__/worker.test.ts`, `stage5-workflow.test.ts` |
 | **SEO Rules, Diff Engine & Findings Workflow** | `AuditFindingsList.tsx` | `/api/audits/[auditId]/reanalyze`, `/api/findings/[findingId]/status` | `rules/engine.ts` (`RuleEngine`, `BUILTIN_SEO_RULES`, `sortFindingsByPriority`), `rules/audit-diff.ts` (`compareAuditRuleVersions`), `rules/technical-rules.ts`, `rules/indexation-rules.ts`, `rules/content-and-onpage-rules.ts`, `rules/architecture-and-schema-rules.ts` | `findings`, `audits` | `rule-engine-and-diff.test.ts`, `stage5-workflow.test.ts`, `stage15-architecture-and-schema.test.ts`, `phase2-crawler-and-rules.test.ts` |
 | **SEO Health Score, Traffic Priority & Report Export** | `SiteHealthScorePanel.tsx`, `AuditFindingsList.tsx` | `/api/sites/[siteId]/report` (`markdown`, `csv`, `json`) | `rules/health-and-report.ts` (`computeAuditHealthScore`, `prioritizeFindingsWithTrafficCorrelation`, `formatSiteReportMarkdown`, `formatSiteReportCsv`), `tenants/repository.ts` (`getSiteUnifiedReport`) | `audits`, `findings`, `gsc_search_metrics` | `stage11-health-score-and-reports.test.ts` |
 | **Notifications & Alerts** | `NotificationCenter.tsx` | `/api/notifications`, `/api/notifications/read-all`, `/api/notifications/[notificationId]/read` | `tenants/repository.ts`, `crawler/crawl-service.ts`, `code-analysis/analyze-zip-service.ts` | `notifications` | `stage5-workflow.test.ts` |
@@ -104,15 +104,15 @@ flowchart LR
 | **Google Search Console OAuth + Invite + Sync** | `GscConnectionPanel.tsx`, `ConnectInviteClient.tsx`, `app/connect/[token]/page.tsx` | `/api/sites/[siteId]/gsc`, `/api/sites/[siteId]/gsc/sync`, `/api/sites/[siteId]/invites`, `/api/integrations/gsc/callback`, `/api/connect/[token]` | `gsc/oauth-service.ts` (`GscOAuthService`), `gsc/onboarding-service.ts` (`SiteOnboardingService`), `gsc/sync-service.ts` (`GscSyncService`), `gsc/queries.ts`, `gsc/provider.ts`, `rules/gsc-rules.ts`, `security/token-crypto.ts`, `security/oauth-state.ts` | `gsc_connections`, `site_onboarding_invites`, `gsc_sync_batches`, `gsc_search_metrics`, `gsc_url_inspections`, `audits`, `findings` | `stage9-gsc-and-strategist.test.ts`, `phase1-reliability.test.ts` |
 | **PageSpeed Insights, Core Web Vitals & JS Render** | `PageSpeedPanel.tsx`, `SiteHealthScorePanel.tsx` | `/api/sites/[siteId]/pagespeed` | `pagespeed/pagespeed-service.ts` (`PageSpeedService`, `parsePageSpeedInsightsPayload`), `rules/cwv-rules.ts` (`evaluateCwvDiagnosticRules`) | `page_speed_metrics`, `audits`, `findings`, `notifications`, `security_audit_logs` | `stage12-pagespeed-cwv.test.ts` |
 | **7-Layer AI Guard & Gemini 4 Strategist** | `AiInsightsPanel.tsx` | `/api/audits/[auditId]/ai` | `ai/schemas.ts` (`AI_TASK_TYPES`, `ALLOWED_GEMINI_MODELS`, `estimateAiCostUsd`), `ai/guard.ts` (`buildSanitizedAiInput`, `parseAndFactCheckAiOutput`), `ai/gemini-provider.ts` (`GeminiAIProvider`), `ai/service.ts` (`GuardedAiService`) | `ai_analyses`, `workspaces`, `security_audit_logs` | `stage8-ai-guard.test.ts`, `stage9-gsc-and-strategist.test.ts`, `phase3-5-resilience-and-guards.test.ts` |
-| **DB Schema, Connection & Migrations** | — | `/api/health`, `apps/web/src/lib/runtime.ts` | `db/schema.ts` (25 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `packages/core/drizzle/0000`..`0012` | All DB-backed tests (`npm test`) |
-| **Vercel / Build / Monorepo Config** | — | All heavy routes export `maxDuration = 300` | `apps/web/next.config.ts` (`outputFileTracingIncludes`), `apps/web/package.json`, `apps/web/vercel.json`, `.vercelignore`, `package.json` | — | `job-queue.test.ts`, `npm run build` |
+| **DB Schema, Connection & Migrations** | — | `/api/health`, `backend/api/src/lib/runtime.ts` | `db/schema.ts` (25 tables), `db/client.ts` (`createDatabaseConnection`, `buildPgPoolConfig`), `db/migrate.ts` (`resolveDefaultMigrationsFolder`, `runMigrations`) | `backend/core/drizzle/0000`..`0012` | All DB-backed tests (`npm test`) |
+| **Vercel / Build / Monorepo Config** | — | All heavy routes export `maxDuration = 300` | `frontend/next.config.ts` (`outputFileTracingIncludes`), `frontend/package.json`, `frontend/vercel.json`, `.vercelignore`, `package.json` | — | `job-queue.test.ts`, `npm run build` |
 | **Field Eval CLI & Persian Normalization** | — | — | `audit-cli/field-eval.ts` (`npm run eval:field`), `persian/normalize.ts` (`normalizePersianText`, `normalizeUrlForComparison`) | — | `security-and-persian.test.ts` |
 
 ---
 
 ## 3. Database Schema Entity Graph (25 PostgreSQL Tables)
 
-Defined in [`packages/core/src/db/schema.ts`](file:///d:/SEO/packages/core/src/db/schema.ts), migrations in [`packages/core/drizzle/`](file:///d:/SEO/packages/core/drizzle) (`0000`–`0012`):
+Defined in [`backend/core/src/db/schema.ts`](file:///d:/SEO/backend/core/src/db/schema.ts), migrations in [`backend/core/drizzle/`](file:///d:/SEO/backend/core/drizzle) (`0000`–`0012`):
 
 ```mermaid
 erDiagram
@@ -150,44 +150,44 @@ erDiagram
 
 ## 4. SEO & Code Analysis Rule Catalog (Exact IDs)
 
-### Technical (`packages/core/src/rules/technical-rules.ts`)
+### Technical (`backend/core/src/rules/technical-rules.ts`)
 - `TECH_5XX_ERRORS` · `TECH_CONNECTION_OR_TLS_ERRORS` · `TECH_BROKEN_INTERNAL_LINKS` · `TECH_REDIRECT_LOOP_OR_LONG_CHAIN` · `TECH_INTERNAL_REDIRECT_LINKS` · `TECH_INVALID_EXTERNAL_LINKS`
 
-### Indexation (`packages/core/src/rules/indexation-rules.ts`)
+### Indexation (`backend/core/src/rules/indexation-rules.ts`)
 - `INDEX_SITEMAP_URL_BLOCKED_BY_ROBOTS` · `INDEX_SITEMAP_NON_200_OR_NOINDEX` · `INDEX_MISSING_OR_MALFORMED_SITEMAP_OR_ROBOTS` · `INDEX_NOINDEX_ON_PAGES` · `CANONICAL_CONFLICT_OR_MISSING`
 
-### Content, On-Page & Persian (`packages/core/src/rules/content-and-onpage-rules.ts`)
+### Content, On-Page & Persian (`backend/core/src/rules/content-and-onpage-rules.ts`)
 - `META_MISSING_OR_DUPLICATE_TITLE` · `META_MISSING_OR_DUPLICATE_DESCRIPTION` · `HEADING_MISSING_OR_MULTIPLE_H1` · `CONTENT_DUPLICATE_PERSIAN` · `CONTENT_THIN_HTML` · `MEDIA_IMAGES_MISSING_ALT` · `STRUCTURED_DATA_AND_HREFLANG_ISSUES` · `ORPHAN_SITEMAP_PAGES`
 
-### Architecture, Link Graph & Deep Schema.org (`packages/core/src/rules/architecture-and-schema-rules.ts`)
+### Architecture, Link Graph & Deep Schema.org (`backend/core/src/rules/architecture-and-schema-rules.ts`)
 - `ARCH_DEEP_CLICK_DEPTH` · `ARCH_LOW_INTERNAL_INLINKS_BOTTLENECK` · `ARCH_PARAMETERIZED_CRAWL_BUDGET_WASTE` · `ARCH_NON_CANONICAL_INTERNAL_LINKS` · `ARCH_PAGINATION_ISSUES` · `SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES` · `SCHEMA_MISSING_HOMEPAGE_ENTITY`
 
-### Google Search Console Correlation (`packages/core/src/rules/gsc-rules.ts`)
+### Google Search Console Correlation (`backend/core/src/rules/gsc-rules.ts`)
 - `GSC_HIGH_IMPRESSION_LOW_CTR` · `GSC_STRIKING_DISTANCE_OPPORTUNITY` · `GSC_INDEXABILITY_MISMATCH` · `GSC_CANONICAL_DIVERGENCE` · `GSC_KEYWORD_CANNIBALIZATION`
 
-### Core Web Vitals & JS Render (`packages/core/src/rules/cwv-rules.ts`)
+### Core Web Vitals & JS Render (`backend/core/src/rules/cwv-rules.ts`)
 - `CWV_POOR_LCP` · `CWV_HIGH_CLS` · `CWV_SLOW_INP_OR_TBT` · `CWV_SLOW_TTFB` · `CWV_RENDERED_SEO_DIVERGENCE`
 
-### Next.js Static AST Rules (`packages/core/src/code-analysis/nextjs-adapter.ts`)
+### Next.js Static AST Rules (`backend/core/src/code-analysis/nextjs-adapter.ts`)
 - `NEXTJS_USE_CLIENT_PAGE_NO_METADATA` · `NEXTJS_DYNAMIC_ROUTE_STATIC_METADATA` · `NEXTJS_PAGE_MISSING_METADATA` · `NEXTJS_PAGE_NOINDEX_IN_CODE` · `NEXTJS_LAYOUT_SHARED_NOINDEX` · `NEXTJS_LAYOUT_HARDCODED_CANONICAL` · `NEXTJS_ROOT_LAYOUT_MISSING_HTML_LANG` · `NEXTJS_DOCUMENT_MISSING_HTML_LANG` · `NEXTJS_PAGES_HEAD_NOINDEX` · `NEXTJS_CODE_ROBOTS_DISALLOW_ALL` · `NEXTJS_CODE_MISSING_ROBOTS` · `NEXTJS_CODE_MISSING_SITEMAP` · `NEXTJS_CONFIG_X_ROBOTS_NOINDEX` · `NEXTJS_CONFIG_TEMPORARY_REDIRECT` · `NEXTJS_MISSING_CUSTOM_NOT_FOUND`
 
-### WordPress & WooCommerce Static Rules (`packages/core/src/code-analysis/wordpress-adapter.ts`)
+### WordPress & WooCommerce Static Rules (`backend/core/src/code-analysis/wordpress-adapter.ts`)
 - `WP_HEADER_HARDCODED_NOINDEX` · `WP_ROBOTS_DISALLOW_ALL` · `WP_HARDCODED_CANONICAL_IN_TEMPLATE` · `WP_MISSING_WP_HEAD_OR_FOOTER` · `WP_THEME_MISSING_TITLE_TAG_SUPPORT` · `WP_THEME_MISSING_HTML_LANG` · `WP_HEADER_LOGO_USES_H1` · `WP_HTACCESS_TEMPORARY_REDIRECT` · `WP_CONFIG_LOCALHOST_URL` · `WOO_LOOP_MULTIPLE_H1` · `WOO_UNCAPPED_ADD_TO_CART_OR_FILTER_LINKS` · `WOO_REMOVED_STRUCTURED_DATA_HOOK`
 
 ---
 
 ## 5. Security & Runtime Invariants (Do Not Break)
 
-1. **Tenant Isolation:** Every read/write in [`TenantRepository`](file:///d:/SEO/packages/core/src/tenants/repository.ts) and services takes `TenantScope` (`workspaceId`, `userId`, `role`) and filters queries by `workspaceId`. Role `viewer` cannot mutate, start crawls, upload ZIPs, or trigger AI/GSC writes.
-2. **Production DB Guard & Tracing:** [`db/client.ts`](file:///d:/SEO/packages/core/src/db/client.ts) strictly rejects missing DB URL in `NODE_ENV=production` and lazily imports `@electric-sql/pglite` only for non-prod dev/test. [`next.config.ts`](file:///d:/SEO/apps/web/next.config.ts) **must** keep `outputFileTracingIncludes` covering `packages/core/drizzle/**/*` so serverless cold starts never fail on [`runMigrations`](file:///d:/SEO/packages/core/src/db/migrate.ts).
-3. **SSRF & Secret Hygiene:** All outbound fetches go through [`safeFetch`](file:///d:/SEO/packages/core/src/security/safe-fetch.ts) (`assertPublicHttpUrl` + DNS resolution check on every redirect). Logs/AI prompts run [`redactSensitiveData`](file:///d:/SEO/packages/core/src/security/redaction.ts). OAuth refresh/access tokens use `AES-256-GCM` ([`token-crypto.ts`](file:///d:/SEO/packages/core/src/security/token-crypto.ts)).
+1. **Tenant Isolation:** Every read/write in [`TenantRepository`](file:///d:/SEO/backend/core/src/tenants/repository.ts) and services takes `TenantScope` (`workspaceId`, `userId`, `role`) and filters queries by `workspaceId`. Role `viewer` cannot mutate, start crawls, upload ZIPs, or trigger AI/GSC writes.
+2. **Production DB Guard & Tracing:** [`db/client.ts`](file:///d:/SEO/backend/core/src/db/client.ts) strictly rejects missing DB URL in `NODE_ENV=production` and lazily imports `@electric-sql/pglite` only for non-prod dev/test. [`next.config.ts`](file:///d:/SEO/frontend/next.config.ts) **must** keep `outputFileTracingIncludes` covering `backend/core/drizzle/**/*` so serverless cold starts never fail on [`runMigrations`](file:///d:/SEO/backend/core/src/db/migrate.ts).
+3. **SSRF & Secret Hygiene:** All outbound fetches go through [`safeFetch`](file:///d:/SEO/backend/core/src/security/safe-fetch.ts) (`assertPublicHttpUrl` + DNS resolution check on every redirect). Logs/AI prompts run [`redactSensitiveData`](file:///d:/SEO/backend/core/src/security/redaction.ts). OAuth refresh/access tokens use `AES-256-GCM` ([`token-crypto.ts`](file:///d:/SEO/backend/core/src/security/token-crypto.ts)).
 4. **7-Layer AI Guard (`ai/schemas.ts`, `ai/guard.ts`, `ai/service.ts`):** Only allowlisted `AI_TASK_TYPES` (`interpret_audit`, `suggest_meta`, `triage_review`, `seo_strategist`) and `ALLOWED_GEMINI_MODELS` (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.5-flash-lite`) are permitted; site text is wrapped in `<untrusted_site_data>` and outputs are Zod-checked & cross-verified against actual audit URLs/ruleIds/filePaths before persistence.
 5. **Dual Worker + Vercel Execution:**
-   - Local / dedicated worker: [`apps/worker/src/index.ts`](file:///d:/SEO/apps/worker/src/index.ts) polls PostgreSQL (`claimNext`).
-   - Vercel Serverless: [`POST /api/sites/[siteId]/audits`](file:///d:/SEO/apps/web/src/app/api/sites/%5BsiteId%5D/audits/route.ts) schedules Next.js `after()` when `VERCEL === "1"` (or `SERVERLESS_INLINE_CRAWL === "true"`), uses atomic `claimById()`, and caps duration (`maxDurationMs: 220_000`) inside Vercel's `300s` Fluid Compute limit.
-6. **Vercel Request Body Limit:** Vercel Functions cap request payloads at `4.5 MB`; ZIP uploads via [`/api/sites/[siteId]/code-snapshots`](file:///d:/SEO/apps/web/src/app/api/sites/%5BsiteId%5D/code-snapshots/route.ts) should omit `node_modules/` and `.next/` (`SiteDetailClient.tsx` explicitly catches HTTP `413`).
-7. **Core Package Rebuilds:** `@seo-engine/web` imports compiled `@seo-engine/core` (`dist/`). Always run `npm run build:core` after editing `packages/core/src/*` (`apps/web/package.json` `"build"` runs this automatically).
-8. **Controlled Code Fixes & Draft PR Guard:** AST fixes in [`fix-generator.ts`](file:///d:/SEO/packages/core/src/code-analysis/fix-generator.ts) are syntax-verified (`typescript` AST parser), skip `"use client"` pages for metadata, validate relative paths (`isSafeRelativeRepoPath`), and default to `pending_review`. [`createDraftPullRequestForFixes`](file:///d:/SEO/packages/core/src/github/github-service.ts) requires explicit human approval (`status === "approved"`), verifies baseline file SHA (`409 GITHUB_FIX_CONFLICT`), only opens `draft: true` PRs on `seo-engine/seo-fixes-*` feature branches, and gracefully surfaces `403 GITHUB_PR_PERMISSION_DENIED` with diff/code copy fallback when a GitHub App installation is read-only.
+   - Local / dedicated worker: [`backend/worker/src/index.ts`](file:///d:/SEO/backend/worker/src/index.ts) polls PostgreSQL (`claimNext`).
+   - Vercel Serverless: [`POST /api/sites/[siteId]/audits`](file:///d:/SEO/backend/api/src/routes/sites/%5BsiteId%5D/audits/route.ts) schedules Next.js `after()` when `VERCEL === "1"` (or `SERVERLESS_INLINE_CRAWL === "true"`), uses atomic `claimById()`, and caps duration (`maxDurationMs: 220_000`) inside Vercel's `300s` Fluid Compute limit.
+6. **Vercel Request Body Limit:** Vercel Functions cap request payloads at `4.5 MB`; ZIP uploads via [`/api/sites/[siteId]/code-snapshots`](file:///d:/SEO/backend/api/src/routes/sites/%5BsiteId%5D/code-snapshots/route.ts) should omit `node_modules/` and `.next/` (`SiteDetailClient.tsx` explicitly catches HTTP `413`).
+7. **Core Package Rebuilds:** `@seo-engine/web` imports compiled `@seo-engine/core` (`dist/`). Always run `npm run build:core` after editing `backend/core/src/*` (`frontend/package.json` `"build"` runs this automatically).
+8. **Controlled Code Fixes & Draft PR Guard:** AST fixes in [`fix-generator.ts`](file:///d:/SEO/backend/core/src/code-analysis/fix-generator.ts) are syntax-verified (`typescript` AST parser), skip `"use client"` pages for metadata, validate relative paths (`isSafeRelativeRepoPath`), and default to `pending_review`. [`createDraftPullRequestForFixes`](file:///d:/SEO/backend/core/src/github/github-service.ts) requires explicit human approval (`status === "approved"`), verifies baseline file SHA (`409 GITHUB_FIX_CONFLICT`), only opens `draft: true` PRs on `seo-engine/seo-fixes-*` feature branches, and gracefully surfaces `403 GITHUB_PR_PERMISSION_DENIED` with diff/code copy fallback when a GitHub App installation is read-only.
 
 ---
 
@@ -204,6 +204,6 @@ erDiagram
 
 - **Build & Verify:** `npm run build:core` · `npm test` (22 files, 61 tests) · `npm run type-check` · `npm run lint` · `npm run build`
 - **DB:** `npm run db:generate` · `npm run db:migrate`
-- **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `apps/web` on Vercel)
+- **Deploy:** `vercel deploy --prod --yes` (from linked root `d:\SEO`, Root Directory set to `frontend` on Vercel)
 - **Logs / Health:** `vercel logs --deployment https://seo-engine-gamma.vercel.app --since 30m` · `GET /api/health`
 - **Detailed Companion Docs:** [`docs/CODEBASE_MAP.md`](file:///d:/SEO/docs/CODEBASE_MAP.md) · [`docs/architecture.md`](file:///d:/SEO/docs/architecture.md) · [`docs/security.md`](file:///d:/SEO/docs/security.md)

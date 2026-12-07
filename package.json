@@ -4,20 +4,21 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*",
-    "apps/*"
+    "backend/*",
+    "frontend"
   ],
   "scripts": {
     "build:core": "npm run build --workspace=@seo-engine/core",
-    "build": "npm run build:core && npm run build --workspace=@seo-engine/worker && npm run build --workspace=@seo-engine/web",
-    "dev:web": "npm run build:core && npm run dev --workspace=@seo-engine/web",
+    "build": "npm run build:core && npm run build --workspace=@seo-engine/api && npm run build --workspace=@seo-engine/worker && npm run build --workspace=@seo-engine/frontend",
+    "dev:api": "npm run build:core && npm run dev --workspace=@seo-engine/api",
+    "dev:frontend": "npm run dev --workspace=@seo-engine/frontend",
     "dev:worker": "npm run build:core && npm run dev --workspace=@seo-engine/worker",
-    "type-check": "npm run type-check --workspace=@seo-engine/core && npm run type-check --workspace=@seo-engine/worker && npm run type-check --workspace=@seo-engine/web",
+    "type-check": "npm run type-check --workspace=@seo-engine/core && npm run type-check --workspace=@seo-engine/api && npm run type-check --workspace=@seo-engine/worker && npm run type-check --workspace=@seo-engine/frontend",
     "lint": "eslint .",
     "test": "vitest run",
     "db:generate": "npm run db:generate --workspace=@seo-engine/core",
     "db:migrate": "npm run db:migrate --workspace=@seo-engine/core",
-    "eval:field": "npm run build:core && node packages/core/dist/audit-cli/field-eval.js",
+    "eval:field": "npm run build:core && node backend/core/dist/audit-cli/field-eval.js",
     "graph:build": "node scripts/knowledge-graph-engine.mjs",
     "graph:check": "node scripts/knowledge-graph-engine.mjs --check",
     "graph:watch": "node scripts/knowledge-graph-engine.mjs --watch"

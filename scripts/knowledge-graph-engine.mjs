@@ -133,10 +133,10 @@ function inspectTsFile(rel) {
 }
 
 /**
- * Extract real pgTable("table_name", ...) definitions from packages/core/src/db/schema.ts
+ * Extract real pgTable("table_name", ...) definitions from backend/core/src/db/schema.ts
  */
 function extractDbTablesFromSchema() {
-  const schemaRel = "packages/core/src/db/schema.ts";
+  const schemaRel = "backend/core/src/db/schema.ts";
   const abs = path.join(ROOT, schemaRel);
   if (!fs.existsSync(abs)) return [];
   const text = fs.readFileSync(abs, "utf8");
@@ -150,20 +150,20 @@ function extractDbTablesFromSchema() {
 }
 
 /**
- * Extract real SQL migration filenames from packages/core/drizzle/*.sql
+ * Extract real SQL migration filenames from backend/core/drizzle/*.sql
  */
 function extractMigrations() {
-  const files = walkFiles("packages/core/drizzle", (f) => f.endsWith(".sql"));
+  const files = walkFiles("backend/core/drizzle", (f) => f.endsWith(".sql"));
   return files.map((f) => path.basename(f));
 }
 
 /**
- * Extract real rule IDs from packages/core/src/rules/*.ts and code-analysis/*.ts
+ * Extract real rule IDs from backend/core/src/rules/*.ts and code-analysis/*.ts
  */
 function extractRulesFromCode() {
   const ruleFiles = [
-    ...walkFiles("packages/core/src/rules", (f) => f.endsWith(".ts") && !f.endsWith(".test.ts")),
-    ...walkFiles("packages/core/src/code-analysis", (f) => f.endsWith(".ts") && !f.endsWith(".test.ts")),
+    ...walkFiles("backend/core/src/rules", (f) => f.endsWith(".ts") && !f.endsWith(".test.ts")),
+    ...walkFiles("backend/core/src/code-analysis", (f) => f.endsWith(".ts") && !f.endsWith(".test.ts")),
   ];
   const rulePrefixMap = [
     { prefix: "TECH_", cat: "Technical", nodeId: "rule-tech" },
@@ -206,77 +206,77 @@ function extractRulesFromCode() {
 // Base architectural node registry mapped to real source files
 const BASE_NODES = [
   // UI
-  { id: "ui-auth", label: "AuthForm / Login / Register", cluster: "ui", path: "apps/web/src/components/AuthForm.tsx", summary: "فرم ورود و ثبت‌نام چندمشتری همراه با کنترل نشست سرور.", note: "از /api/auth/login و /api/auth/register استفاده می‌کند." },
-  { id: "ui-dash", label: "DashboardClient", cluster: "ui", path: "apps/web/src/components/DashboardClient.tsx", summary: "داشبورد اصلی فضای کاری: ثبت سایت، تغییر workspace، حذف فضای کاری و اعلان‌ها.", note: "در apps/web/src/app/dashboard/page.tsx رندر می‌شود." },
-  { id: "ui-site", label: "SiteDetailClient", cluster: "ui", path: "apps/web/src/components/SiteDetailClient.tsx", summary: "کنترل سایت: تایید دامنه، شروع خزش + رفرش خودکار ۳ثانیه‌ای، زمان‌بند و آپلود ZIP.", note: "خطای 413 حجم بالای ZIP را مدیریت می‌کند." },
-  { id: "ui-gsc", label: "GscConnectionPanel", cluster: "ui", path: "apps/web/src/components/GscConnectionPanel.tsx", summary: "اتصال یک‌کلیکی گوگل، انتخاب Property، همگام‌سازی سرچ کنسول و لینک دعوت ۷۲ ساعته.", note: "نمایش کوئری‌های برتر، Quick Win، صفحات برتر و وضعیت ایندکس." },
-  { id: "ui-gh", label: "GitHubConnectionPanel", cluster: "ui", path: "apps/web/src/components/GitHubConnectionPanel.tsx", summary: "اتصال OAuth یا اتصال مستقیم مخزن گیت‌هاب (عمومی/PAT) و اجرای تحلیل AST روی سرور.", note: "هم از OAuth و هم از مخزن مستقیم بدون نیاز به Client Secret پشتیبانی می‌کند." },
-  { id: "ui-fix", label: "CodeFixProposalsPanel", cluster: "ui", path: "apps/web/src/components/CodeFixProposalsPanel.tsx", summary: "نمایش Unified Diff رنگی، کپی کد/Diff، تأیید یا رد دستی اصلاح و ساخت اختیاری Draft PR در GitHub.", note: "بدون تأیید دستی انسان هیچ تغییری ارسال نمی‌شود." },
-  { id: "ui-wp", label: "WordPressCmsPanel", cluster: "ui", path: "apps/web/src/components/WordPressCmsPanel.tsx", summary: "اتصال زنده WordPress REST API (حالت اسکن عمومی بدون رمز یا Application Password) و اعمال تغییرات با تأیید دستی.", note: "Application Password هرگز در UI برگردانده نمی‌شود." },
-  { id: "ui-comp", label: "CompetitorBenchmarkPanel", cluster: "ui", path: "apps/web/src/components/CompetitorBenchmarkPanel.tsx", summary: "مقایسه زنده صفحات رقیب با سایت خودی: شکاف محتوا، هدینگ، TTFB و اسکیمای Schema.org.", note: "فقط برای سایت‌های تاییدشده و با محافظ SSRF." },
-  { id: "ui-cwv", label: "PageSpeedPanel", cluster: "ui", path: "apps/web/src/components/PageSpeedPanel.tsx", summary: "نمایش Core Web Vitals موبایل/دسکتاپ (LCP, CLS, INP/TBT, TTFB)، داده CrUX و پیشنهادهای سرعت Lighthouse.", note: "اتصال مستقیم به /api/sites/[siteId]/pagespeed." },
-  { id: "ui-invite", label: "ConnectInviteClient (/connect)", cluster: "ui", path: "apps/web/src/components/ConnectInviteClient.tsx", summary: "صفحه عمومی و بدون لاگین برای صاحب سایت جهت دادن دسترسی فقط‌خواندنی GSC.", note: "از طریق توکن HMAC لینک /connect/[token] کار می‌کند." },
-  { id: "ui-ai", label: "AiInsightsPanel", cluster: "ui", path: "apps/web/src/components/AiInsightsPanel.tsx", summary: "اجرای دستیار هوشمند و استراتژیست ارشد سئو (کد + خزش + GSC) همراه با نمایش سهمیه.", note: "۴ مد وظیفه شامل seo_strategist." },
-  { id: "ui-health", label: "SiteHealthScorePanel", cluster: "ui", path: "apps/web/src/components/SiteHealthScorePanel.tsx", summary: "نمایش امتیاز سلامت ۰-۱۰۰ سئو، روند پیشرفت، نوار ۵ لایه و دکمه‌های دانلود Markdown/CSV/PDF.", note: "با window.print و کلاس no-print گزارش قابل چاپ می‌سازد." },
-  { id: "ui-findings", label: "AuditFindingsList", cluster: "ui", path: "apps/web/src/components/AuditFindingsList.tsx", summary: "لیست یافته‌های فنی، کد و GSC با اولویت‌بندی هوشمند ترافیک، فیلتر تطبیق چندلایه و تغییر وضعیت.", note: "نمایش شواهد دقیق URL، خط فایل کد و ریسک کلیک/ایمپرشن GSC." },
-  { id: "ui-notif", label: "NotificationCenter", cluster: "ui", path: "apps/web/src/components/NotificationCenter.tsx", summary: "مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.", note: "متصل به /api/notifications." },
+  { id: "ui-auth", label: "AuthForm / Login / Register", cluster: "ui", path: "frontend/src/components/AuthForm.tsx", summary: "فرم ورود و ثبت‌نام چندمشتری همراه با کنترل نشست سرور.", note: "از /api/auth/login و /api/auth/register استفاده می‌کند." },
+  { id: "ui-dash", label: "DashboardClient", cluster: "ui", path: "frontend/src/components/DashboardClient.tsx", summary: "داشبورد اصلی فضای کاری: ثبت سایت، تغییر workspace، حذف فضای کاری و اعلان‌ها.", note: "در frontend/src/app/dashboard/page.tsx رندر می‌شود." },
+  { id: "ui-site", label: "SiteDetailClient", cluster: "ui", path: "frontend/src/components/SiteDetailClient.tsx", summary: "کنترل سایت: تایید دامنه، شروع خزش + رفرش خودکار ۳ثانیه‌ای، زمان‌بند و آپلود ZIP.", note: "خطای 413 حجم بالای ZIP را مدیریت می‌کند." },
+  { id: "ui-gsc", label: "GscConnectionPanel", cluster: "ui", path: "frontend/src/components/GscConnectionPanel.tsx", summary: "اتصال یک‌کلیکی گوگل، انتخاب Property، همگام‌سازی سرچ کنسول و لینک دعوت ۷۲ ساعته.", note: "نمایش کوئری‌های برتر، Quick Win، صفحات برتر و وضعیت ایندکس." },
+  { id: "ui-gh", label: "GitHubConnectionPanel", cluster: "ui", path: "frontend/src/components/GitHubConnectionPanel.tsx", summary: "اتصال OAuth یا اتصال مستقیم مخزن گیت‌هاب (عمومی/PAT) و اجرای تحلیل AST روی سرور.", note: "هم از OAuth و هم از مخزن مستقیم بدون نیاز به Client Secret پشتیبانی می‌کند." },
+  { id: "ui-fix", label: "CodeFixProposalsPanel", cluster: "ui", path: "frontend/src/components/CodeFixProposalsPanel.tsx", summary: "نمایش Unified Diff رنگی، کپی کد/Diff، تأیید یا رد دستی اصلاح و ساخت اختیاری Draft PR در GitHub.", note: "بدون تأیید دستی انسان هیچ تغییری ارسال نمی‌شود." },
+  { id: "ui-wp", label: "WordPressCmsPanel", cluster: "ui", path: "frontend/src/components/WordPressCmsPanel.tsx", summary: "اتصال زنده WordPress REST API (حالت اسکن عمومی بدون رمز یا Application Password) و اعمال تغییرات با تأیید دستی.", note: "Application Password هرگز در UI برگردانده نمی‌شود." },
+  { id: "ui-comp", label: "CompetitorBenchmarkPanel", cluster: "ui", path: "frontend/src/components/CompetitorBenchmarkPanel.tsx", summary: "مقایسه زنده صفحات رقیب با سایت خودی: شکاف محتوا، هدینگ، TTFB و اسکیمای Schema.org.", note: "فقط برای سایت‌های تاییدشده و با محافظ SSRF." },
+  { id: "ui-cwv", label: "PageSpeedPanel", cluster: "ui", path: "frontend/src/components/PageSpeedPanel.tsx", summary: "نمایش Core Web Vitals موبایل/دسکتاپ (LCP, CLS, INP/TBT, TTFB)، داده CrUX و پیشنهادهای سرعت Lighthouse.", note: "اتصال مستقیم به /api/sites/[siteId]/pagespeed." },
+  { id: "ui-invite", label: "ConnectInviteClient (/connect)", cluster: "ui", path: "frontend/src/components/ConnectInviteClient.tsx", summary: "صفحه عمومی و بدون لاگین برای صاحب سایت جهت دادن دسترسی فقط‌خواندنی GSC.", note: "از طریق توکن HMAC لینک /connect/[token] کار می‌کند." },
+  { id: "ui-ai", label: "AiInsightsPanel", cluster: "ui", path: "frontend/src/components/AiInsightsPanel.tsx", summary: "اجرای دستیار هوشمند و استراتژیست ارشد سئو (کد + خزش + GSC) همراه با نمایش سهمیه.", note: "۴ مد وظیفه شامل seo_strategist." },
+  { id: "ui-health", label: "SiteHealthScorePanel", cluster: "ui", path: "frontend/src/components/SiteHealthScorePanel.tsx", summary: "نمایش امتیاز سلامت ۰-۱۰۰ سئو، روند پیشرفت، نوار ۵ لایه و دکمه‌های دانلود Markdown/CSV/PDF.", note: "با window.print و کلاس no-print گزارش قابل چاپ می‌سازد." },
+  { id: "ui-findings", label: "AuditFindingsList", cluster: "ui", path: "frontend/src/components/AuditFindingsList.tsx", summary: "لیست یافته‌های فنی، کد و GSC با اولویت‌بندی هوشمند ترافیک، فیلتر تطبیق چندلایه و تغییر وضعیت.", note: "نمایش شواهد دقیق URL، خط فایل کد و ریسک کلیک/ایمپرشن GSC." },
+  { id: "ui-notif", label: "NotificationCenter", cluster: "ui", path: "frontend/src/components/NotificationCenter.tsx", summary: "مرکز اعلان‌های درون‌برنامه‌ای و مرورگر برای اتمام خزش و خطاهای بحرانی.", note: "متصل به /api/notifications." },
 
   // API
-  { id: "api-http", label: "http.ts & runtime.ts", cluster: "api", path: "apps/web/src/lib/http.ts", summary: "لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.", note: "runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند." },
-  { id: "api-auth", label: "/api/auth/* & /api/me", cluster: "api", path: "apps/web/src/app/api/auth/register/route.ts", summary: "ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.", note: "کوکی HttpOnly + SameSite=Lax صادر می‌کند." },
-  { id: "api-sites", label: "/api/sites/* & verify & report & cwv", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/report/route.ts", summary: "ثبت و حذف سایت، تایید دامنه، زمان‌بندی، خروجی گزارش Markdown/CSV/JSON و سنجش PageSpeed/CWV.", note: "maxDuration=300 روی /pagespeed و CSV دارای محافظ CSV Injection." },
-  { id: "api-audits", label: "/api/sites/[id]/audits (after)", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/audits/route.ts", summary: "صف خزش سایت + اجرای درون‌برنامه‌ای after() در Vercel Fluid Compute (maxDuration=300).", note: "در محیط VERCEL=1 با claimById خزش را تا سقف 220s اجرا می‌کند." },
-  { id: "api-zip", label: "/api/sites/[id]/code-snapshots", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/code-snapshots/route.ts", summary: "دریافت فایل ZIP سورس و اجرای تحلیل AST ایستا در حافظه/tmp.", note: "سقف بدنه در Vercel برابر 4.5MB و در workspace برابر 50MB است." },
-  { id: "api-fix", label: "/api/sites/[id]/code-fixes*", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/code-fixes/draft-pr/route.ts", summary: "لیست پیشنهادهای اصلاح کد، ثبت تأیید/رد انسانی (PATCH) و ایجاد Draft PR در شاخه مجزا (POST /draft-pr).", note: "maxDuration=60 روی /draft-pr و بررسی CSRF Origin." },
-  { id: "api-wp", label: "/api/sites/[id]/wp-cms*", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/wp-cms/route.ts", summary: "اتصال/قطع WordPress REST (عمومی یا با رمز)، اسکن زنده (/sync) و اعمال تک‌تک تغییرات CMS.", note: "چک هم‌زمانی مقدار قبلی (409) قبل از ارسال به وردپرس." },
-  { id: "api-comp", label: "/api/sites/[id]/competitors*", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/competitors/route.ts", summary: "ثبت، مقایسه و حذف گزارش‌های مقایسه رقیب در مقایسه با آخرین خزش سایت.", note: "maxDuration=60 و مسدودسازی دامنه خودی یا آی‌پی داخلی." },
-  { id: "api-gsc", label: "/api/sites/[id]/gsc* & callback", cluster: "api", path: "apps/web/src/app/api/integrations/gsc/callback/route.ts", summary: "شروع OAuth، بازگشت PKCE از گوگل، همگام‌سازی سرچ کنسول، لینک دعوت /invites و /connect/[token].", note: "maxDuration=300 روی /gsc/sync." },
-  { id: "api-gh", label: "/api/sites/[id]/github* & callback", cluster: "api", path: "apps/web/src/app/api/sites/[siteId]/github/route.ts", summary: "اتصال OAuth یا مستقیم GitHub، دریافت لیست مخازن مجاز و تحلیل مستقیم zipball روی سرور.", note: "maxDuration=300 روی /github/analyze و کوکی امضاشده CSRF." },
-  { id: "api-ai", label: "/api/audits/[id]/ai & findings", cluster: "api", path: "apps/web/src/app/api/audits/[auditId]/ai/route.ts", summary: "اجرای وظایف دستیار هوشمند، تحلیل مجدد قوانین و تغییر وضعیت یافته‌ها.", note: "maxDuration=300 روی /ai." },
-  { id: "api-health", label: "/api/health", cluster: "api", path: "apps/web/src/app/api/health/route.ts", summary: "بررسی زنده اتصال دیتابیس (SELECT 1) و فلگ‌های قابلیت MVP.", note: "برای مانیتور Production استفاده می‌شود." },
+  { id: "api-http", label: "http.ts & runtime.ts", cluster: "api", path: "backend/api/src/lib/http.ts", summary: "لایه مرکزی Session Cookie، بررسی CSRF Origin (شامل VERCEL_PROJECT_PRODUCTION_URL) و DI سرویس‌ها.", note: "runtime.ts در اولین boot تابع runMigrations(conn) را صدا می‌زند." },
+  { id: "api-auth", label: "/api/auth/* & /api/me", cluster: "api", path: "backend/api/src/routes/auth/register/route.ts", summary: "ثبت‌نام، ورود، خروج و دریافت اطلاعات کاربر و فضای کاری جاری.", note: "کوکی HttpOnly + SameSite=Lax صادر می‌کند." },
+  { id: "api-sites", label: "/api/sites/* & verify & report & cwv", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/report/route.ts", summary: "ثبت و حذف سایت، تایید دامنه، زمان‌بندی، خروجی گزارش Markdown/CSV/JSON و سنجش PageSpeed/CWV.", note: "maxDuration=300 روی /pagespeed و CSV دارای محافظ CSV Injection." },
+  { id: "api-audits", label: "/api/sites/[id]/audits (after)", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/audits/route.ts", summary: "صف خزش سایت + اجرای درون‌برنامه‌ای after() در Vercel Fluid Compute (maxDuration=300).", note: "در محیط VERCEL=1 با claimById خزش را تا سقف 220s اجرا می‌کند." },
+  { id: "api-zip", label: "/api/sites/[id]/code-snapshots", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/code-snapshots/route.ts", summary: "دریافت فایل ZIP سورس و اجرای تحلیل AST ایستا در حافظه/tmp.", note: "سقف بدنه در Vercel برابر 4.5MB و در workspace برابر 50MB است." },
+  { id: "api-fix", label: "/api/sites/[id]/code-fixes*", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/code-fixes/draft-pr/route.ts", summary: "لیست پیشنهادهای اصلاح کد، ثبت تأیید/رد انسانی (PATCH) و ایجاد Draft PR در شاخه مجزا (POST /draft-pr).", note: "maxDuration=60 روی /draft-pr و بررسی CSRF Origin." },
+  { id: "api-wp", label: "/api/sites/[id]/wp-cms*", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/wp-cms/route.ts", summary: "اتصال/قطع WordPress REST (عمومی یا با رمز)، اسکن زنده (/sync) و اعمال تک‌تک تغییرات CMS.", note: "چک هم‌زمانی مقدار قبلی (409) قبل از ارسال به وردپرس." },
+  { id: "api-comp", label: "/api/sites/[id]/competitors*", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/competitors/route.ts", summary: "ثبت، مقایسه و حذف گزارش‌های مقایسه رقیب در مقایسه با آخرین خزش سایت.", note: "maxDuration=60 و مسدودسازی دامنه خودی یا آی‌پی داخلی." },
+  { id: "api-gsc", label: "/api/sites/[id]/gsc* & callback", cluster: "api", path: "backend/api/src/routes/integrations/gsc/callback/route.ts", summary: "شروع OAuth، بازگشت PKCE از گوگل، همگام‌سازی سرچ کنسول، لینک دعوت /invites و /connect/[token].", note: "maxDuration=300 روی /gsc/sync." },
+  { id: "api-gh", label: "/api/sites/[id]/github* & callback", cluster: "api", path: "backend/api/src/routes/sites/[siteId]/github/route.ts", summary: "اتصال OAuth یا مستقیم GitHub، دریافت لیست مخازن مجاز و تحلیل مستقیم zipball روی سرور.", note: "maxDuration=300 روی /github/analyze و کوکی امضاشده CSRF." },
+  { id: "api-ai", label: "/api/audits/[id]/ai & findings", cluster: "api", path: "backend/api/src/routes/audits/[auditId]/ai/route.ts", summary: "اجرای وظایف دستیار هوشمند، تحلیل مجدد قوانین و تغییر وضعیت یافته‌ها.", note: "maxDuration=300 روی /ai." },
+  { id: "api-health", label: "/api/health", cluster: "api", path: "backend/api/src/routes/health/route.ts", summary: "بررسی زنده اتصال دیتابیس (SELECT 1) و فلگ‌های قابلیت MVP.", note: "برای مانیتور Production استفاده می‌شود." },
 
   // CORE
-  { id: "core-auth", label: "AuthService & TenantRepository", cluster: "core", path: "packages/core/src/tenants/repository.ts", summary: "ایزوله‌سازی کامل چندمشتری (workspaceId)، مدیریت نقش، سهمیه‌ها، scrypt و پاک‌سازی داده‌ها.", note: "Role viewer همیشه از تغییرات مسدود است." },
-  { id: "core-verify", label: "DomainVerificationService", cluster: "core", path: "packages/core/src/sites/verification.ts", summary: "تایید اجباری مالکیت دامنه از طریق _seo-engine-verify TXT یا فایل well-known.", note: "خزش قبل از تایید مالکیت مسدود است." },
-  { id: "core-ssrf", label: "safeFetch & SSRF Policy", cluster: "core", path: "packages/core/src/security/safe-fetch.ts", summary: "مسدودسازی IPهای خصوصی/لوکال/Metadata و تثبیت IP در تک‌تک Redirectها.", note: "ضد DNS Rebinding و محدودکننده حجم پاسخ." },
-  { id: "core-crawl", label: "SeoCrawlerService & Click Depth", cluster: "core", path: "packages/core/src/crawler/crawl-service.ts", summary: "خزنده HTTP/HTML (پشتیبانی از robots.txt، sitemap.xml، URLهای فارسی، محاسبه کوتاه‌ترین فاصله کلیک BFS و اعتبارسنجی JSON-LD).", note: "عمق کلیک واقعی حتی برای صفحات حاضر در sitemap را محاسبه می‌کند." },
-  { id: "core-zip", label: "AnalyzeZipService & safeZip", cluster: "core", path: "packages/core/src/code-analysis/analyze-zip-service.ts", summary: "استخراج امن ZIP (ضد Zip Bomb / Path Traversal / Symlink)، اجرای آداپتور کد و تولید پیشنهادهای اصلاح AST.", note: "بدون اجرای حتی یک خط از کد مشتری." },
-  { id: "core-fix", label: "CodeFixService & fix-generator", cluster: "core", path: "packages/core/src/code-analysis/fix-generator.ts", summary: "تولید اصلاح‌های قطعیتی با تایید نحوی TypeScript و Unified Diff و گردش کار تأیید/رد انسانی.", note: "از تغییر فایل‌های \"use client\" برای متادیتا خودداری می‌کند." },
-  { id: "core-gh", label: "GitHubAppService & Draft PR", cluster: "core", path: "packages/core/src/github/github-service.ts", summary: "اتصال GitHub App یا اتصال مستقیم مخزن عمومی/PAT، واکشی امن zipball و ساخت Draft Pull Request از اصلاح‌های تأییدشده.", note: "چک هم‌زمانی SHA فایل‌ها (409) و راهنمای دسترسی 403." },
-  { id: "core-wp", label: "WordPressCmsService", cluster: "core", path: "packages/core/src/cms/wordpress-cms-service.ts", summary: "ادغام زنده WordPress REST API و WooCommerce (اسکن عمومی بدون رمز یا Application Password رمزگذاری‌شده).", note: "از safeFetch + AES-256-GCM استفاده می‌کند." },
-  { id: "core-comp", label: "CompetitorBenchmarkService", cluster: "core", path: "packages/core/src/competitors/competitor-service.ts", summary: "استخراج متریک‌های سئو و اسکیمای صفحه رقیب و محاسبه امتیاز هم‌ترازی و شکاف رقابتی.", note: "نیازمند مالکیت تاییدشده دامنه است." },
-  { id: "core-gsc", label: "GscOAuth / Sync / Onboarding", cluster: "core", path: "packages/core/src/gsc/sync-service.ts", summary: "جریان کامل PKCE OAuth، رمزگذاری AES-256-GCM توکن‌ها، لینک دعوت 72h و دریافت آمار/ایندکس گوگل.", note: "در صورت نبود APP_URL از VERCEL_PROJECT_PRODUCTION_URL می‌خواند." },
-  { id: "core-cwv", label: "PageSpeedService & CrUX", cluster: "core", path: "packages/core/src/pagespeed/pagespeed-service.ts", summary: "اتصال به Google PageSpeed Insights v5، استخراج CrUX/Lighthouse و مقایسه رندر JS با HTML اولیه.", note: "فقط برای دامنه‌های تاییدشده و با کنترل SSRF اجرا می‌شود." },
-  { id: "core-ai", label: "GuardedAiService & 7-Layer Guard", cluster: "core", path: "packages/core/src/ai/guard.ts", summary: "گارد ۷ لایه: فهرست سفید مدل Gemini 4، قرنطینه داده نامطمئن، راستی‌آزمایی خروجی JSON و کش DB.", note: "همبستگی هم‌زمان کد + خزش + GSC در حالت seo_strategist." },
-  { id: "core-queue", label: "JobQueueService & Scheduler", cluster: "core", path: "packages/core/src/jobs/queue.ts", summary: "صف مبتنی بر PostgreSQL (FOR UPDATE SKIP LOCKED)، dedupKey، claimById اتمیک و بازیابی Lease.", note: "هم با apps/worker و هم با Vercel after() بدون تداخل کار می‌کند." },
+  { id: "core-auth", label: "AuthService & TenantRepository", cluster: "core", path: "backend/core/src/tenants/repository.ts", summary: "ایزوله‌سازی کامل چندمشتری (workspaceId)، مدیریت نقش، سهمیه‌ها، scrypt و پاک‌سازی داده‌ها.", note: "Role viewer همیشه از تغییرات مسدود است." },
+  { id: "core-verify", label: "DomainVerificationService", cluster: "core", path: "backend/core/src/sites/verification.ts", summary: "تایید اجباری مالکیت دامنه از طریق _seo-engine-verify TXT یا فایل well-known.", note: "خزش قبل از تایید مالکیت مسدود است." },
+  { id: "core-ssrf", label: "safeFetch & SSRF Policy", cluster: "core", path: "backend/core/src/security/safe-fetch.ts", summary: "مسدودسازی IPهای خصوصی/لوکال/Metadata و تثبیت IP در تک‌تک Redirectها.", note: "ضد DNS Rebinding و محدودکننده حجم پاسخ." },
+  { id: "core-crawl", label: "SeoCrawlerService & Click Depth", cluster: "core", path: "backend/core/src/crawler/crawl-service.ts", summary: "خزنده HTTP/HTML (پشتیبانی از robots.txt، sitemap.xml، URLهای فارسی، محاسبه کوتاه‌ترین فاصله کلیک BFS و اعتبارسنجی JSON-LD).", note: "عمق کلیک واقعی حتی برای صفحات حاضر در sitemap را محاسبه می‌کند." },
+  { id: "core-zip", label: "AnalyzeZipService & safeZip", cluster: "core", path: "backend/core/src/code-analysis/analyze-zip-service.ts", summary: "استخراج امن ZIP (ضد Zip Bomb / Path Traversal / Symlink)، اجرای آداپتور کد و تولید پیشنهادهای اصلاح AST.", note: "بدون اجرای حتی یک خط از کد مشتری." },
+  { id: "core-fix", label: "CodeFixService & fix-generator", cluster: "core", path: "backend/core/src/code-analysis/fix-generator.ts", summary: "تولید اصلاح‌های قطعیتی با تایید نحوی TypeScript و Unified Diff و گردش کار تأیید/رد انسانی.", note: "از تغییر فایل‌های \"use client\" برای متادیتا خودداری می‌کند." },
+  { id: "core-gh", label: "GitHubAppService & Draft PR", cluster: "core", path: "backend/core/src/github/github-service.ts", summary: "اتصال GitHub App یا اتصال مستقیم مخزن عمومی/PAT، واکشی امن zipball و ساخت Draft Pull Request از اصلاح‌های تأییدشده.", note: "چک هم‌زمانی SHA فایل‌ها (409) و راهنمای دسترسی 403." },
+  { id: "core-wp", label: "WordPressCmsService", cluster: "core", path: "backend/core/src/cms/wordpress-cms-service.ts", summary: "ادغام زنده WordPress REST API و WooCommerce (اسکن عمومی بدون رمز یا Application Password رمزگذاری‌شده).", note: "از safeFetch + AES-256-GCM استفاده می‌کند." },
+  { id: "core-comp", label: "CompetitorBenchmarkService", cluster: "core", path: "backend/core/src/competitors/competitor-service.ts", summary: "استخراج متریک‌های سئو و اسکیمای صفحه رقیب و محاسبه امتیاز هم‌ترازی و شکاف رقابتی.", note: "نیازمند مالکیت تاییدشده دامنه است." },
+  { id: "core-gsc", label: "GscOAuth / Sync / Onboarding", cluster: "core", path: "backend/core/src/gsc/sync-service.ts", summary: "جریان کامل PKCE OAuth، رمزگذاری AES-256-GCM توکن‌ها، لینک دعوت 72h و دریافت آمار/ایندکس گوگل.", note: "در صورت نبود APP_URL از VERCEL_PROJECT_PRODUCTION_URL می‌خواند." },
+  { id: "core-cwv", label: "PageSpeedService & CrUX", cluster: "core", path: "backend/core/src/pagespeed/pagespeed-service.ts", summary: "اتصال به Google PageSpeed Insights v5، استخراج CrUX/Lighthouse و مقایسه رندر JS با HTML اولیه.", note: "فقط برای دامنه‌های تاییدشده و با کنترل SSRF اجرا می‌شود." },
+  { id: "core-ai", label: "GuardedAiService & 7-Layer Guard", cluster: "core", path: "backend/core/src/ai/guard.ts", summary: "گارد ۷ لایه: فهرست سفید مدل Gemini 4، قرنطینه داده نامطمئن، راستی‌آزمایی خروجی JSON و کش DB.", note: "همبستگی هم‌زمان کد + خزش + GSC در حالت seo_strategist." },
+  { id: "core-queue", label: "JobQueueService & Scheduler", cluster: "core", path: "backend/core/src/jobs/queue.ts", summary: "صف مبتنی بر PostgreSQL (FOR UPDATE SKIP LOCKED)، dedupKey، claimById اتمیک و بازیابی Lease.", note: "هم با backend/worker و هم با Vercel after() بدون تداخل کار می‌کند." },
 
   // RULES
-  { id: "rule-engine", label: "RuleEngine & AuditAnalysisService", cluster: "rules", path: "packages/core/src/rules/audit-diff.ts", summary: "ارزیابی قوانین نسخه‌دار و مقایسه هوشمند یافته‌ها بین بررسی‌های متوالی (new/recurring/resolved).", note: "وضعیت ignored و done را بین خزش‌ها حفظ می‌کند." },
-  { id: "rule-tech", label: "قوانین فنی و ایندکس (۱۰ قانون)", cluster: "rules", path: "packages/core/src/rules/technical-rules.ts", summary: "خطاهای 5xx/TLS/4xx، زنجیره ریدایرکت، بلاک شدن Sitemap در robots و تداخل Canonical/noindex.", note: "شامل TECH_* و INDEX_* و CANONICAL_CONFLICT_OR_MISSING." },
-  { id: "rule-onpage", label: "قوانین محتوا و فارسی (۸ قانون)", cluster: "rules", path: "packages/core/src/rules/content-and-onpage-rules.ts", summary: "Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.", note: "نرمال‌سازی متن و URL فارسی در persian/normalize.ts." },
-  { id: "rule-arch", label: "معماری لینک و Schema عمیق (۶ قانون)", cluster: "rules", path: "packages/core/src/rules/architecture-and-schema-rules.ts", summary: "عمق کلیک > ۳، صفحات گلوگاه ۱-لینکی، لینک‌های پارامتری UTM/فیلتر، لینک به غیرکانونیکال و نقص فیلدهای Product/Article/FAQ/Breadcrumb.", note: "به دسته فنی و محتوا در Health Score متصل است." },
-  { id: "rule-gsc", label: "قوانین همبستگی GSC (۵ قانون)", cluster: "rules", path: "packages/core/src/rules/gsc-rules.ts", summary: "ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.", note: "روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند." },
-  { id: "rule-cwv", label: "قوانین Core Web Vitals و رندر JS (۵ قانون)", cluster: "rules", path: "packages/core/src/rules/cwv-rules.ts", summary: "بررسی آستانه‌های LCP، CLS، INP/TBT، TTFB و اختلاف ایندکس‌پذیری/کنونیکال در رندر JS.", note: "به دسته سرعت در Health Score و تطبیق چندلایه وصل است." },
-  { id: "rule-ast", label: "NextJsCodeAnalyzerAdapter (۱۵ قانون)", cluster: "rules", path: "packages/core/src/code-analysis/nextjs-adapter.ts", summary: "تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.", note: "بررسی robots.ts، sitemap.ts، next.config و html lang." },
-  { id: "rule-wp", label: "WordPress & WooCommerce (۱۲ قانون)", cluster: "rules", path: "packages/core/src/code-analysis/wordpress-adapter.ts", summary: "تحلیل ایستا و ایمن قالب‌ها و افزونه‌های وردپرس و ووکامرس (noindex ثابت، wp_head، title-tag، canonical، H1 حلقه محصول و لینک‌های سبد/فیلتر).", note: "فایل‌های آپلود، کش و هسته wp-admin/wp-includes را به‌صورت ایمن نادیده می‌گیرد." },
-  { id: "rule-health", label: "Health Score, Correlation & Reports", cluster: "rules", path: "packages/core/src/rules/health-and-report.ts", summary: "امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.", note: "مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند." },
+  { id: "rule-engine", label: "RuleEngine & AuditAnalysisService", cluster: "rules", path: "backend/core/src/rules/audit-diff.ts", summary: "ارزیابی قوانین نسخه‌دار و مقایسه هوشمند یافته‌ها بین بررسی‌های متوالی (new/recurring/resolved).", note: "وضعیت ignored و done را بین خزش‌ها حفظ می‌کند." },
+  { id: "rule-tech", label: "قوانین فنی و ایندکس (۱۰ قانون)", cluster: "rules", path: "backend/core/src/rules/technical-rules.ts", summary: "خطاهای 5xx/TLS/4xx، زنجیره ریدایرکت، بلاک شدن Sitemap در robots و تداخل Canonical/noindex.", note: "شامل TECH_* و INDEX_* و CANONICAL_CONFLICT_OR_MISSING." },
+  { id: "rule-onpage", label: "قوانین محتوا و فارسی (۸ قانون)", cluster: "rules", path: "backend/core/src/rules/content-and-onpage-rules.ts", summary: "Title/Meta تکراری یا گم‌شده، H1، محتوای تکراری/ضعیف فارسی، alt تصاویر، JSON-LD و صفحات یتیم.", note: "نرمال‌سازی متن و URL فارسی در persian/normalize.ts." },
+  { id: "rule-arch", label: "معماری لینک و Schema عمیق (۶ قانون)", cluster: "rules", path: "backend/core/src/rules/architecture-and-schema-rules.ts", summary: "عمق کلیک > ۳، صفحات گلوگاه ۱-لینکی، لینک‌های پارامتری UTM/فیلتر، لینک به غیرکانونیکال و نقص فیلدهای Product/Article/FAQ/Breadcrumb.", note: "به دسته فنی و محتوا در Health Score متصل است." },
+  { id: "rule-gsc", label: "قوانین همبستگی GSC (۵ قانون)", cluster: "rules", path: "backend/core/src/rules/gsc-rules.ts", summary: "ایمپرشن بالا/CTR پایین، فرصت رتبه 4-20 (Striking Distance)، ناهماهنگی ایندکس، واگرایی کنونیکال و Cannibalization.", note: "روی داده‌های واقعی Search Analytics و URL Inspection اجرا می‌شوند." },
+  { id: "rule-cwv", label: "قوانین Core Web Vitals و رندر JS (۵ قانون)", cluster: "rules", path: "backend/core/src/rules/cwv-rules.ts", summary: "بررسی آستانه‌های LCP، CLS، INP/TBT، TTFB و اختلاف ایندکس‌پذیری/کنونیکال در رندر JS.", note: "به دسته سرعت در Health Score و تطبیق چندلایه وصل است." },
+  { id: "rule-ast", label: "NextJsCodeAnalyzerAdapter (۱۵ قانون)", cluster: "rules", path: "backend/core/src/code-analysis/nextjs-adapter.ts", summary: "تحلیل AST با TypeScript Compiler API روی App Router و Pages Router و تفکیک قالب مشترک از تک‌صفحه.", note: "بررسی robots.ts، sitemap.ts، next.config و html lang." },
+  { id: "rule-wp", label: "WordPress & WooCommerce (۱۲ قانون)", cluster: "rules", path: "backend/core/src/code-analysis/wordpress-adapter.ts", summary: "تحلیل ایستا و ایمن قالب‌ها و افزونه‌های وردپرس و ووکامرس (noindex ثابت، wp_head، title-tag، canonical، H1 حلقه محصول و لینک‌های سبد/فیلتر).", note: "فایل‌های آپلود، کش و هسته wp-admin/wp-includes را به‌صورت ایمن نادیده می‌گیرد." },
+  { id: "rule-health", label: "Health Score, Correlation & Reports", cluster: "rules", path: "backend/core/src/rules/health-and-report.ts", summary: "امتیاز سلامت سئو ۰-۱۰۰، روند تغییرات، همبستگی کد+خزش+ترافیک GSC و خروجی Markdown/CSV.", note: "مسیرهای داینامیک App/Pages Router را به نشانی‌های واقعی GSC نگاشت می‌کند." },
 
   // DB
-  { id: "db-client", label: "db/client.ts & migrate.ts", cluster: "db", path: "packages/core/src/db/client.ts", summary: "مدیریت اتصال Postgres (DATABASE_URL یا POSTGRES_URL سوپابیس با SSL) + PGlite تنبل در dev/test.", note: "در Production بدون دیتابیس خارجی خطا می‌دهد." },
-  { id: "db-core-tbl", label: "Auth & Tenant Tables (5)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "users, workspaces, workspace_members, sessions, sites (مرکز ایزوله‌سازی چندمشتری).", note: "دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth." },
-  { id: "db-audit-tbl", label: "Crawl, Code & AI Tables (5)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "audits, crawled_pages, findings, code_snapshots, ai_analyses.", note: "ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد." },
-  { id: "db-gsc-tbl", label: "GSC Tables (4)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "gsc_connections, site_onboarding_invites, gsc_search_metrics, gsc_url_inspections.", note: "توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند." },
-  { id: "db-gh-tbl", label: "github_connections (1)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "اتصال GitHub App یا اتصال مستقیم مخزن به ازای هر سایت و شاخه انتخاب‌شده.", note: "با migration 0006_stiff_scrambler.sql اضافه شده است." },
-  { id: "db-cwv-tbl", label: "page_speed_metrics (1)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "ذخیره متریک‌های موبایل/دسکتاپ CrUX و Lighthouse (LCP, CLS, INP, TBT, TTFB) و پیشنهادهای سرعت.", note: "با migration 0007_fresh_scorpion.sql اضافه شده است." },
-  { id: "db-fix-tbl", label: "code_fix_proposals (1)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "نگهداری پیشنهادهای اصلاح AST، متن قبل/بعد، Unified Diff، وضعیت بررسی انسان و لینک Draft PR.", note: "با migration 0008_stiff_unus.sql اضافه شده است." },
-  { id: "db-wp-tbl", label: "WP CMS Tables (2)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "wp_cms_connections و wp_cms_change_proposals با رمزگذاری AES-256-GCM رمز اپلیکیشن.", note: "با migration 0010 اضافه شده است." },
-  { id: "db-comp-tbl", label: "competitor_benchmarks (1)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "ذخیره اسنپ‌شات متریک‌های صفحه رقیب، JSON-LD و گزارش شکاف سئو.", note: "با migration 0010 اضافه شده است." },
-  { id: "db-ops-tbl", label: "Ops & Security Tables (3)", cluster: "db", path: "packages/core/src/db/schema.ts", summary: "jobs, notifications, security_audit_logs + فایل‌های migration در packages/core/drizzle/.", note: "۲۳ جدول کامل در PostgreSQL." },
+  { id: "db-client", label: "db/client.ts & migrate.ts", cluster: "db", path: "backend/core/src/db/client.ts", summary: "مدیریت اتصال Postgres (DATABASE_URL یا POSTGRES_URL سوپابیس با SSL) + PGlite تنبل در dev/test.", note: "در Production بدون دیتابیس خارجی خطا می‌دهد." },
+  { id: "db-core-tbl", label: "Auth & Tenant Tables (5)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "users, workspaces, workspace_members, sessions, sites (مرکز ایزوله‌سازی چندمشتری).", note: "دارای سهمیه‌های maxSites, maxPagesPerCrawl, maxAiCallsPerMonth." },
+  { id: "db-audit-tbl", label: "Crawl, Code & AI Tables (5)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "audits, crawled_pages, findings, code_snapshots, ai_analyses.", note: "ذخیره شواهد خطا، کش AI بر اساس inputHash و اسنپ‌شات کد." },
+  { id: "db-gsc-tbl", label: "GSC Tables (4)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "gsc_connections, site_onboarding_invites, gsc_search_metrics, gsc_url_inspections.", note: "توکن‌های OAuth به‌صورت رمزگذاری‌شده AES-256-GCM ذخیره می‌شوند." },
+  { id: "db-gh-tbl", label: "github_connections (1)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "اتصال GitHub App یا اتصال مستقیم مخزن به ازای هر سایت و شاخه انتخاب‌شده.", note: "با migration 0006_stiff_scrambler.sql اضافه شده است." },
+  { id: "db-cwv-tbl", label: "page_speed_metrics (1)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "ذخیره متریک‌های موبایل/دسکتاپ CrUX و Lighthouse (LCP, CLS, INP, TBT, TTFB) و پیشنهادهای سرعت.", note: "با migration 0007_fresh_scorpion.sql اضافه شده است." },
+  { id: "db-fix-tbl", label: "code_fix_proposals (1)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "نگهداری پیشنهادهای اصلاح AST، متن قبل/بعد، Unified Diff، وضعیت بررسی انسان و لینک Draft PR.", note: "با migration 0008_stiff_unus.sql اضافه شده است." },
+  { id: "db-wp-tbl", label: "WP CMS Tables (2)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "wp_cms_connections و wp_cms_change_proposals با رمزگذاری AES-256-GCM رمز اپلیکیشن.", note: "با migration 0010 اضافه شده است." },
+  { id: "db-comp-tbl", label: "competitor_benchmarks (1)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "ذخیره اسنپ‌شات متریک‌های صفحه رقیب، JSON-LD و گزارش شکاف سئو.", note: "با migration 0010 اضافه شده است." },
+  { id: "db-ops-tbl", label: "Ops & Security Tables (3)", cluster: "db", path: "backend/core/src/db/schema.ts", summary: "jobs, notifications, security_audit_logs + فایل‌های migration در backend/core/drizzle/.", note: "۲۳ جدول کامل در PostgreSQL." },
 
   // INFRA
-  { id: "infra-worker", label: "apps/worker (runWorker)", cluster: "infra", path: "apps/worker/src/index.ts", summary: "پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.", note: "برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود." },
-  { id: "infra-vercel", label: "Vercel Production & Tracing", cluster: "infra", path: "apps/web/next.config.ts", summary: "پروژه seo-engine روی Vercel با Fluid Compute 300s و trace شدن drizzle/.", note: "ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است." },
-  { id: "infra-supa", label: "Supabase Postgres (seo-engine-db)", cluster: "infra", path: "packages/core/drizzle/meta/_journal.json", summary: "دیتابیس PostgreSQL متصل روی Vercel با ۲۳ جدول مایگریت‌شده.", note: "پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند." },
+  { id: "infra-worker", label: "backend/worker (runWorker)", cluster: "infra", path: "backend/worker/src/index.ts", summary: "پردازشگر مستقل صف کارها (crawl_site, analyze_zip, sync_gsc) به همراه SchedulerService.", note: "برای اجرا روی سرور دائمی یا اتصال لوکال به دیتابیس کلود." },
+  { id: "infra-vercel", label: "Vercel Production & Tracing", cluster: "infra", path: "frontend/next.config.ts", summary: "پروژه seo-engine روی Vercel با Fluid Compute 300s و trace شدن drizzle/.", note: "ssoProtection روی preview است و آدرس اصلی کاملاً عمومی است." },
+  { id: "infra-supa", label: "Supabase Postgres (seo-engine-db)", cluster: "infra", path: "backend/core/drizzle/meta/_journal.json", summary: "دیتابیس PostgreSQL متصل روی Vercel با ۲۳ جدول مایگریت‌شده.", note: "پورت 6543 با تنظیم SSL بدون verify-full کار می‌کند." },
   { id: "infra-docs", label: "KNOWLEDGE_GRAPH & AGENTS.md", cluster: "infra", path: "KNOWLEDGE_GRAPH.md", summary: "نقشه متنی پرسرعت برای مراجعه اول ایجنت‌ها و قوانین ایمنی پروژه.", note: "تست‌ها و نقشه معماری مستقیماً از کد واقعی تولید و اعتبارسنجی می‌شوند." },
 ];
 
@@ -317,9 +317,9 @@ const ARCHITECTURAL_EDGES = [
 
 function buildGraphSnapshot() {
   const testFiles = [
-    ...walkFiles("packages/core/src/__tests__", (f) => f.endsWith(".test.ts")),
-    ...walkFiles("apps/worker/src/__tests__", (f) => f.endsWith(".test.ts")),
-    ...walkFiles("apps/web/src/__tests__", (f) => f.endsWith(".test.ts")),
+    ...walkFiles("backend/core/src/__tests__", (f) => f.endsWith(".test.ts")),
+    ...walkFiles("backend/worker/src/__tests__", (f) => f.endsWith(".test.ts")),
+    ...walkFiles("backend/api/src/__tests__", (f) => f.endsWith(".test.ts")),
   ];
   const testBodies = testFiles.map((abs) => ({
     file: relPath(abs),
@@ -327,7 +327,7 @@ function buildGraphSnapshot() {
   }));
 
   // Track all UI components on disk to detect any newly added component
-  const uiFilesOnDisk = walkFiles("apps/web/src/components", (f) => f.endsWith(".tsx")).map(relPath);
+  const uiFilesOnDisk = walkFiles("frontend/src/components", (f) => f.endsWith(".tsx")).map(relPath);
   const knownPaths = new Set(BASE_NODES.map((n) => n.path));
   const nodesRaw = BASE_NODES.map((n) => ({ ...n }));
 

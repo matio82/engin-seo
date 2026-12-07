@@ -6,16 +6,16 @@ export default defineConfig({
     alias: {
       "@seo-engine/core": path.resolve(
         import.meta.dirname,
-        "packages/core/src/index.ts",
+        "backend/core/src/index.ts",
       ),
-      "@": path.resolve(import.meta.dirname, "apps/web/src"),
+      "@": path.resolve(import.meta.dirname, "frontend/src"),
     },
   },
   test: {
     environment: "node",
     include: [
-      "packages/**/src/__tests__/**/*.test.ts",
-      "apps/**/src/__tests__/**/*.test.ts",
+      "backend/**/src/__tests__/**/*.test.ts",
+      "frontend/**/src/__tests__/**/*.test.ts",
     ],
     testTimeout: 30_000,
   },

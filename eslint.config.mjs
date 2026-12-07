@@ -8,7 +8,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/.next/**",
       "**/drizzle/**",
-      "apps/web/next-env.d.ts",
+      "frontend/next-env.d.ts",
     ],
   },
   js.configs.recommended,
