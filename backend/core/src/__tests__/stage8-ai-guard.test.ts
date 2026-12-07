@@ -508,4 +508,38 @@ describe("Stage 8: 7-Layer AI Guard, Gemini 4 Interactions Provider & Tenant Quo
       unconfiguredService.runTask(scope, audit.id, "interpret_audit"),
     ).rejects.toMatchObject({ code: "AI_UNCONFIGURED", statusCode: 503 });
   });
+
+  it("recovers from empty/incomplete thinking-exhausted responses by retrying with minimal thinking and larger token budget", async () => {
+    const fake = createFakeTransport((callCount) => {
+      if (callCount === 1) {
+        return { output_text: "" };
+      }
+      return {
+        output_text: JSON.stringify({
+          diagnosisSummaryFa: "خلاصه استراتژی سئو پس از تنظیم بودجه تفکر مدل.",
+          strategicMoves: [],
+          stopDoingOrWatchoutsFa: [],
+          evidenceBoundaryNoticeFa: "مبتنی بر شواهد خزش و سرچ کنسول.",
+        }),
+      };
+    });
+
+    const provider = new GeminiAIProvider({
+      defaultModel: "gemini-4-hydrogen",
+      transport: fake.transport,
+    });
+
+    const res = await provider.executeGuardedInteraction({
+      taskType: "seo_strategist",
+      systemInstruction: "system",
+      inputText: "input",
+      maxOutputTokens: 4096,
+    });
+
+    expect(res.modelName).toBe("gemini-4-hydrogen");
+    expect(fake.calls).toHaveLength(2);
+    expect(fake.calls[0]!.generation_config.thinking_level).toBe("low");
+    expect(fake.calls[1]!.generation_config.thinking_level).toBe("minimal");
+    expect(fake.calls[1]!.generation_config.max_output_tokens).toBeGreaterThanOrEqual(6144);
+  });
 });

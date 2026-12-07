@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import {
   aiAnalyses,
@@ -584,7 +584,11 @@ export class GuardedAiService {
           modelName: targetModel,
           systemInstruction,
           inputText: attemptPrompt,
-          maxOutputTokens: taskType === "interpret_audit" ? 2048 : 1536,
+          maxOutputTokens:
+            taskType === "seo_strategist" || taskType === "interpret_audit"
+              ? 4096
+              : 3072,
+          thinkingLevel: "low",
         });
       } catch (providerErr) {
         const safeError = redactSensitiveData(providerErr) as { message?: string };

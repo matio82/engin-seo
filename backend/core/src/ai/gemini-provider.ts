@@ -56,6 +56,7 @@ export interface GeminiInteractionsTransport {
   }, options: { timeout_ms: number; maxRetries?: number }): Promise<{
     id?: string;
     model?: string;
+    status?: string;
     output_text?: string;
     usage?: {
       total_input_tokens?: number;
@@ -89,6 +90,30 @@ function isTransientCapacityError(messageText: string): boolean {
   );
 }
 
+function extractInteractionText(interaction: {
+  output_text?: string | undefined;
+  steps?: ReadonlyArray<{
+    type?: string;
+    content?: ReadonlyArray<{ type?: string; text?: string }>;
+  }> | undefined;
+}): string {
+  if (interaction.output_text && interaction.output_text.trim()) {
+    return interaction.output_text;
+  }
+  const parts: string[] = [];
+  for (const step of interaction.steps ?? []) {
+    if (step?.type !== "model_output" || !Array.isArray(step.content)) {
+      continue;
+    }
+    for (const item of step.content) {
+      if (item?.type === "text" && typeof item.text === "string" && item.text.length > 0) {
+        parts.push(item.text);
+      }
+    }
+  }
+  return parts.join("");
+}
+
 function createDefaultTransport(apiKey: string): GeminiInteractionsTransport {
   const sdk = new GoogleGenAI({ apiKey });
   return {
@@ -102,6 +127,7 @@ function createDefaultTransport(apiKey: string): GeminiInteractionsTransport {
       const out: {
         id?: string;
         model?: string;
+        status?: string;
         output_text?: string;
         usage?: {
           total_input_tokens?: number;
@@ -110,7 +136,17 @@ function createDefaultTransport(apiKey: string): GeminiInteractionsTransport {
       } = {};
       if (interaction.id) out.id = interaction.id;
       if (typeof interaction.model === "string") out.model = interaction.model;
-      if (interaction.output_text) out.output_text = interaction.output_text;
+      if (typeof interaction.status === "string") out.status = interaction.status;
+      const extractedText = extractInteractionText(
+        interaction as {
+          output_text?: string;
+          steps?: ReadonlyArray<{
+            type?: string;
+            content?: ReadonlyArray<{ type?: string; text?: string }>;
+          }>;
+        },
+      );
+      if (extractedText) out.output_text = extractedText;
       if (interaction.usage) {
         out.usage = {};
         if (typeof interaction.usage.total_input_tokens === "number") {
@@ -146,7 +182,7 @@ export class GeminiAIProvider implements AIProvider {
     this.fallbackModels = configuredFallbacks
       .map((model) => validateGeminiModelName(model))
       .filter((model) => model !== this.defaultModel);
-    this.timeoutMs = config.timeoutMs ?? 25_000;
+    this.timeoutMs = config.timeoutMs ?? 45_000;
     this.maxRetriesPerModel = config.maxRetriesPerModel ?? 1;
 
     if (config.transport) {
@@ -239,11 +275,9 @@ export class GeminiAIProvider implements AIProvider {
       max_output_tokens: number;
       thinking_level?: "minimal" | "low" | "medium" | "high";
     } = {
-      max_output_tokens: Math.min(Math.max(params.maxOutputTokens, 256), 4096),
+      max_output_tokens: Math.min(Math.max(params.maxOutputTokens, 256), 8192),
+      thinking_level: params.thinkingLevel ?? "low",
     };
-    if (params.thinkingLevel) {
-      generationConfig.thinking_level = params.thinkingLevel;
-    }
 
     const pinnedByCaller =
       Boolean(params.modelName) && validatedModel !== this.defaultModel;
@@ -266,6 +300,27 @@ export class GeminiAIProvider implements AIProvider {
         );
       } catch (error) {
         if (error instanceof AiGuardError) {
+          if (error.code === "PROVIDER_ERROR" && generationConfig.thinking_level !== "minimal") {
+            try {
+              return await this.invokeSingleModel(
+                candidate,
+                params,
+                jsonSchema,
+                {
+                  max_output_tokens: Math.max(generationConfig.max_output_tokens, 6144),
+                  thinking_level: "minimal",
+                },
+              );
+            } catch (retryErr) {
+              if (hasNextFallback && retryErr instanceof AiGuardError && retryErr.code === "PROVIDER_ERROR") {
+                continue;
+              }
+              throw retryErr;
+            }
+          }
+          if (hasNextFallback && error.code === "PROVIDER_ERROR") {
+            continue;
+          }
           throw error;
         }
 
