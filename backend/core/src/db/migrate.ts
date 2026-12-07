@@ -22,6 +22,7 @@ export function resolveDefaultMigrationsFolder(): string {
   const candidates = [
     path.resolve(CURRENT_DIR, "../../drizzle"),
     path.resolve(CURRENT_DIR, "../drizzle"),
+    path.resolve(process.cwd(), "drizzle"),
     path.resolve(process.cwd(), "backend/core/drizzle"),
     path.resolve(process.cwd(), "../../backend/core/drizzle"),
     path.resolve(process.cwd(), "node_modules/@seo-engine/core/drizzle"),
