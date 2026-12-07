@@ -74,6 +74,10 @@ export const deepClickDepthRule: SeoRule = {
   id: "ARCH_DEEP_CLICK_DEPTH",
   version: "1.0.0",
   category: "architecture",
+  description: "شناسایی صفحات قابل ایندکس با فاصله ۴ کلیک یا بیشتر از صفحه اصلی.",
+  preconditions: ["صفحه قابل ایندکس 200 غیرریشه با کوتاه‌ترین عمق کلیک >= 4"],
+  detectionLogic: "محاسبه کوتاه‌ترین فاصله BFS از صفحه اصلی در گراف لینک داخلی.",
+  falsePositiveConditions: ["صفحات عمیق کم‌اهمیت یا آرشیوهای تاریخی قدیمی"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const deepPages = ctx.pages.filter(
       (p) =>
@@ -119,6 +123,10 @@ export const lowInternalInlinksBottleneckRule: SeoRule = {
   id: "ARCH_LOW_INTERNAL_INLINKS_BOTTLENECK",
   version: "1.0.0",
   category: "architecture",
+  description: "شناسایی صفحات حاضر در sitemap که تنها ۱ لینک داخلی ورودی در سایت دارند.",
+  preconditions: ["خزش کامل باشد", "حداقل ۶ صفحه قابل ایندکس خزش شده باشد"],
+  detectionLogic: "بررسی صفحات sitemap دارای inlinksCount === 1.",
+  falsePositiveConditions: ["لینک‌های ورودی موجود در منوها یا کامپوننت‌های جاوااسکریپتی خارج از HTML اولیه"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     if (ctx.crawlMetadata.crawlTruncated) {
       return [];
@@ -181,6 +189,10 @@ export const parameterizedCrawlBudgetWasteRule: SeoRule = {
   id: "ARCH_PARAMETERIZED_CRAWL_BUDGET_WASTE",
   version: "1.0.0",
   category: "architecture",
+  description: "شناسایی لینک‌های داخلی با پارامترهای ردیابی (UTM/gclid) یا انبوه پارامترهای فیلتر/مرتب‌سازی.",
+  preconditions: ["صفحه HTML 200 دارای لینک‌های داخلی خروجی باشد"],
+  detectionLogic: "بررسی پارامترهای Query در internalLinksOut بر اساس لیست ردیابی و فیلترها.",
+  falsePositiveConditions: ["لینک‌های فیلتر مجهز به rel=nofollow یا مسدودشده در robots.txt"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const trackingHits: Array<{ sourceUrl: string; targetUrl: string; params: string[] }> = [];
     const facetedHits: Array<{ sourceUrl: string; targetUrl: string; params: string[] }> = [];
@@ -251,6 +263,10 @@ export const nonCanonicalInternalLinksRule: SeoRule = {
   id: "ARCH_NON_CANONICAL_INTERNAL_LINKS",
   version: "1.0.0",
   category: "architecture",
+  description: "شناسایی لینک‌های داخلی که مستقیماً به صفحات دارای canonical غیرخودارجاع اشاره می‌کنند.",
+  preconditions: ["صفحه مقصد خزش شده و indexability === 'canonicalized' باشد"],
+  detectionLogic: "تطبیق internalLinksOut صفحات 200 با صفحات canonicalized.",
+  falsePositiveConditions: ["لینک‌های موقت کمپین یا پارامترهای ارجاع هدفمند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const canonicalizedByNorm = new Map<string, CrawledPageRecord>();
     for (const p of ctx.pages) {
@@ -321,6 +337,10 @@ export const incompleteSchemaRichResultRule: SeoRule = {
   id: "SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES",
   version: "1.0.0",
   category: "structured_data",
+  description: "شناسایی موجودیت‌های Schema.org (Product, Article, FAQPage و...) با فیلدهای الزامی ناقص.",
+  preconditions: ["وجود خطا/کمبود فیلد در structuredDataIssues صفحه"],
+  detectionLogic: "بررسی فیلدهای کلیدی Rich Results روی موجودیت‌های JSON-LD استخراج‌شده.",
+  falsePositiveConditions: ["انواع Schema اختصاصی غیرمحصولی که فیلدها را از گراف خارجی می‌خوانند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const affected = ctx.pages.filter(
       (p) => isIndexable200HtmlPage(p) && p.structuredDataIssues.length > 0,
@@ -367,6 +387,10 @@ export const missingHomepageEntitySchemaRule: SeoRule = {
   id: "SCHEMA_MISSING_HOMEPAGE_ENTITY",
   version: "1.0.0",
   category: "structured_data",
+  description: "بررسی نبود اسکیمای هویت سایت/برند (Organization/LocalBusiness/WebSite) در صفحه اصلی.",
+  preconditions: ["صفحه اصلی با کد 200 و قابل ایندکس خزش شده باشد"],
+  detectionLogic: "جستجوی انواع موجودیت برند در structuredDataTypes صفحه ریشه.",
+  falsePositiveConditions: ["سایت‌های تماماً CSR که JSON-LD را فقط در مرورگر تزریق می‌کنند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const homepage = ctx.pages.find(
       (p) =>

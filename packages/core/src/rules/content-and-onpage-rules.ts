@@ -35,6 +35,10 @@ export const metaTitleRule: SeoRule = {
   id: "META_MISSING_OR_DUPLICATE_TITLE",
   version: "1.0.0",
   category: "metadata",
+  description: "شناسایی نبود تگ <title> یا تکرار عنوان یکسان پس از نرمال‌سازی فارسی در صفحات قابل ایندکس.",
+  preconditions: ["صفحه HTML با کد 200 و قابل ایندکس باشد"],
+  detectionLogic: "بررسی تهی‌بودن title و گروه‌بندی titleNormalized با فراوانی >= 2.",
+  falsePositiveConditions: ["صفحه‌بندی‌های هم‌عنوان در صورتی که شماره صفحه به عنوان اضافه نشده باشد"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const indexable = ctx.pages.filter(isIndexable200HtmlPage);
     if (indexable.length === 0) return [];
@@ -111,6 +115,10 @@ export const metaDescriptionRule: SeoRule = {
   id: "META_MISSING_OR_DUPLICATE_DESCRIPTION",
   version: "1.0.0",
   category: "metadata",
+  description: "شناسایی نبود meta description یا تکرار توضیحات یکسان در صفحات قابل ایندکس.",
+  preconditions: ["صفحه HTML با کد 200 و قابل ایندکس باشد"],
+  detectionLogic: "بررسی metaDescription و گروه‌بندی متن نرمال‌شده فارسی.",
+  falsePositiveConditions: ["صفحات فرود کم‌اولویت که گوگل از متن صفحه اسنیپت می‌سازد"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const indexable = ctx.pages.filter(isIndexable200HtmlPage);
     if (indexable.length === 0) return [];
@@ -186,6 +194,10 @@ export const headingH1Rule: SeoRule = {
   id: "HEADING_MISSING_OR_MULTIPLE_H1",
   version: "1.0.0",
   category: "content",
+  description: "شناسایی نبود تگ H1 یا تعدد تگ‌های H1 در صفحات HTML قابل ایندکس.",
+  preconditions: ["صفحه HTML با کد 200 و قابل ایندکس باشد"],
+  detectionLogic: "بررسی headings.h1.length === 0 و headings.h1.length > 1.",
+  falsePositiveConditions: ["صفحات SPA که H1 را پس از اجرای جاوااسکریپت رندر می‌کنند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const indexable = ctx.pages.filter(isIndexable200HtmlPage);
     const missingH1 = indexable.filter((p) => p.headings.h1.length === 0);
@@ -405,6 +417,10 @@ export const mediaMissingAltRule: SeoRule = {
   id: "MEDIA_IMAGES_MISSING_ALT",
   version: "1.0.0",
   category: "media",
+  description: "شناسایی تصاویر بدون صفت alt یا با alt خالی در صفحات قابل ایندکس.",
+  preconditions: ["صفحه HTML با کد 200 و قابل ایندکس دارای تگ <img> باشد"],
+  detectionLogic: "شمارش تگ‌های img فاقد صفت alt غیرخالی.",
+  falsePositiveConditions: ["تصاویر کاملاً تزئینی یا آیکون‌هایی که عمداً باید alt=\"\" داشته باشند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const affected = ctx.pages.filter(
       (p) => isIndexable200HtmlPage(p) && p.imagesMissingAlt > 0,
@@ -449,6 +465,10 @@ export const structuredDataAndHreflangRule: SeoRule = {
   id: "STRUCTURED_DATA_AND_HREFLANG_ISSUES",
   version: "1.0.0",
   category: "structured_data",
+  description: "شناسایی خطاهای نحوی JSON-LD و خطاهای لینک‌های hreflang/زبان در HTML.",
+  preconditions: ["صفحه HTML 200 دارای اسکریپت application/ld+json یا تگ hreflang باشد"],
+  detectionLogic: "پارس JSON-LD و بررسی فرمت استاندارد کد زبان و لینک‌های hreflang.",
+  falsePositiveConditions: ["اسکریپت‌های JSON-LD پویا که در کلاینت تزریق می‌شوند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const jsonLdBroken = ctx.pages.filter(
       (p) => isIndexable200HtmlPage(p) && p.structuredDataErrors > 0,
@@ -530,6 +550,10 @@ export const orphanSitemapPagesRule: SeoRule = {
   id: "ORPHAN_SITEMAP_PAGES",
   version: "1.1.0",
   category: "architecture",
+  description: "شناسایی صفحات موجود در sitemap.xml که هیچ لینک داخلی از صفحات خزش‌شده دریافت نکرده‌اند.",
+  preconditions: ["خزش به سقف صفحات نرسیده باشد (crawlTruncated !== true)", "inSitemap=true و inlinksCount=0"],
+  detectionLogic: "تطبیق URLهای sitemap با گراف لینک‌های داخلی استخراج‌شده.",
+  falsePositiveConditions: ["لینک‌هایی که صرفاً با JavaScript یا پس از تعامل کاربر ساخته می‌شوند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     // Avoid false positives when crawl stopped early due to page cap before traversing internal links
     if (ctx.crawlMetadata.crawlTruncated) {

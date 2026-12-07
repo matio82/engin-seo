@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -442,9 +442,33 @@ export class TenantRepository {
   }> {
     const site = await this.getSite(scope, siteId);
     const [auditList, snapshots, gscPageMetrics] = await Promise.all([
-      this.listAuditsForSite(scope, site.id),
-      this.listCodeSnapshotsForSite(scope, site.id),
-      this.listSiteGscPageMetrics(scope, site.id),
+      this.db
+        .select()
+        .from(audits)
+        .where(
+          and(
+            eq(audits.workspaceId, scope.workspaceId),
+            eq(audits.siteId, site.id),
+          ),
+        )
+        .orderBy(desc(audits.createdAt))
+        .limit(20),
+      this.db
+        .select()
+        .from(codeSnapshots)
+        .where(
+          and(
+            eq(codeSnapshots.workspaceId, scope.workspaceId),
+            eq(codeSnapshots.siteId, site.id),
+          ),
+        )
+        .orderBy(desc(codeSnapshots.createdAt))
+        .limit(20),
+      loadHealthyGscSearchMetrics(this.db, scope.workspaceId, site.id, {
+        pageOnly: true,
+        orderByImpressions: true,
+        limit: 300,
+      }),
     ]);
 
     const completedCrawlAudits = auditList.filter(
@@ -483,33 +507,66 @@ export class TenantRepository {
       previousComparisonLayer = "cwv";
     }
 
-    const [
-      crawledPageRows,
-      crawlFindings,
-      zipFindings,
-      gscFindings,
-      cwvFindings,
-      previousBaselineFindings,
-    ] = await Promise.all([
+    const targetAuditIds = Array.from(
+      new Set(
+        [
+          latestCrawlAudit?.id,
+          latestZipAudit?.id,
+          latestGscAudit?.id,
+          latestCwvAudit?.id,
+          previousBaselineAudit?.id,
+        ].filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    const [crawledPageRows, batchedFindings] = await Promise.all([
       latestCrawlAudit
-        ? this.listCrawledPages(scope, latestCrawlAudit.id, 200)
+        ? this.db
+            .select()
+            .from(crawledPages)
+            .where(
+              and(
+                eq(crawledPages.workspaceId, scope.workspaceId),
+                eq(crawledPages.auditId, latestCrawlAudit.id),
+              ),
+            )
+            .orderBy(desc(crawledPages.inlinksCount), crawledPages.depth)
+            .limit(200)
         : Promise.resolve([]),
-      latestCrawlAudit
-        ? this.listFindingsForAudit(scope, latestCrawlAudit.id)
-        : Promise.resolve([]),
-      latestZipAudit
-        ? this.listFindingsForAudit(scope, latestZipAudit.id)
-        : Promise.resolve([]),
-      latestGscAudit
-        ? this.listFindingsForAudit(scope, latestGscAudit.id)
-        : Promise.resolve([]),
-      latestCwvAudit
-        ? this.listFindingsForAudit(scope, latestCwvAudit.id)
-        : Promise.resolve([]),
-      previousBaselineAudit
-        ? this.listFindingsForAudit(scope, previousBaselineAudit.id)
+      targetAuditIds.length > 0
+        ? this.db
+            .select()
+            .from(findings)
+            .where(
+              and(
+                eq(findings.workspaceId, scope.workspaceId),
+                inArray(findings.auditId, targetAuditIds),
+              ),
+            )
         : Promise.resolve([]),
     ]);
+
+    const findingsByAuditId = new Map<string, FindingRow[]>();
+    for (const row of batchedFindings) {
+      const bucket = findingsByAuditId.get(row.auditId);
+      if (bucket) bucket.push(row);
+      else findingsByAuditId.set(row.auditId, [row]);
+    }
+    const crawlFindings = latestCrawlAudit
+      ? (findingsByAuditId.get(latestCrawlAudit.id) ?? [])
+      : [];
+    const zipFindings = latestZipAudit
+      ? (findingsByAuditId.get(latestZipAudit.id) ?? [])
+      : [];
+    const gscFindings = latestGscAudit
+      ? (findingsByAuditId.get(latestGscAudit.id) ?? [])
+      : [];
+    const cwvFindings = latestCwvAudit
+      ? (findingsByAuditId.get(latestCwvAudit.id) ?? [])
+      : [];
+    const previousBaselineFindings = previousBaselineAudit
+      ? (findingsByAuditId.get(previousBaselineAudit.id) ?? [])
+      : [];
 
     const mergedRaw = [
       ...gscFindings,

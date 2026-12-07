@@ -355,24 +355,52 @@ export function createDefaultGitHubTransport(): GitHubApiTransport {
       if (!owner || !repo) {
         throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
       }
-      const data = await githubJsonFetch<{
-        id?: number;
-        full_name?: string;
-        default_branch?: string;
-        private?: boolean;
-      }>(
-        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
-        accessToken ? { accessToken } : {},
-      );
-      if (!data.full_name) {
-        throw new GitHubError("اطلاعات مخزن از GitHub دریافت نشد.", "GITHUB_API_ERROR", 502);
+      try {
+        const data = await githubJsonFetch<{
+          id?: number;
+          full_name?: string;
+          default_branch?: string;
+          private?: boolean;
+        }>(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+          accessToken ? { accessToken } : {},
+        );
+        if (!data.full_name) {
+          throw new GitHubError("اطلاعات مخزن از GitHub دریافت نشد.", "GITHUB_API_ERROR", 502);
+        }
+        return {
+          id: data.id ?? 0,
+          fullName: data.full_name,
+          defaultBranch: data.default_branch ?? "main",
+          private: Boolean(data.private),
+        };
+      } catch (err) {
+        if (
+          !accessToken &&
+          err instanceof GitHubError &&
+          (err.statusCode === 403 || err.statusCode === 429)
+        ) {
+          // Fallback when unauthenticated api.github.com hits shared-IP rate limit on serverless hosts
+          const probe = await fetch(
+            `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+            {
+              method: "HEAD",
+              redirect: "follow",
+              headers: { "User-Agent": "seo-engine-analyzer" },
+              signal: AbortSignal.timeout(10_000),
+            },
+          );
+          if (probe.ok) {
+            return {
+              id: 0,
+              fullName: `${owner}/${repo}`,
+              defaultBranch: "main",
+              private: false,
+            };
+          }
+        }
+        throw err;
       }
-      return {
-        id: data.id ?? 0,
-        fullName: data.full_name,
-        defaultBranch: data.default_branch ?? "main",
-        private: Boolean(data.private),
-      };
     },
 
     async getBranchHeadSha(accessToken, repoFullName, branch) {
@@ -381,7 +409,7 @@ export function createDefaultGitHubTransport(): GitHubApiTransport {
       try {
         const data = await githubJsonFetch<{ commit?: { sha?: string } }>(
           `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches/${encodeURIComponent(branch)}`,
-          { accessToken },
+          accessToken ? { accessToken } : {},
         );
         return data.commit?.sha ?? null;
       } catch {
@@ -395,112 +423,129 @@ export function createDefaultGitHubTransport(): GitHubApiTransport {
         throw new GitHubError("نام مخزن معتبر نیست.", "GITHUB_API_ERROR", 400);
       }
 
-      let currentUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/zipball/${encodeURIComponent(branch)}`;
-      let includeAuthHeader = true;
-      let response: Response | null = null;
+      const fetchZipFromUrl = async (initialUrl: string): Promise<Buffer> => {
+        let currentUrl = initialUrl;
+        let includeAuthHeader = Boolean(accessToken);
+        let response: Response | null = null;
 
-      for (let hop = 0; hop <= 5; hop += 1) {
-        const parsed = assertAllowedGitHubUrl(currentUrl);
-        const headers: Record<string, string> = {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "seo-engine-analyzer",
-          "X-GitHub-Api-Version": "2022-11-28",
-        };
-        if (accessToken && includeAuthHeader && parsed.hostname === "api.github.com") {
-          headers.Authorization = `Bearer ${accessToken}`;
+        for (let hop = 0; hop <= 5; hop += 1) {
+          const parsed = assertAllowedGitHubUrl(currentUrl);
+          const headers: Record<string, string> = {
+            Accept: "application/vnd.github+json",
+            "User-Agent": "seo-engine-analyzer",
+            "X-GitHub-Api-Version": "2022-11-28",
+          };
+          if (accessToken && includeAuthHeader && parsed.hostname === "api.github.com") {
+            headers.Authorization = `Bearer ${accessToken}`;
+          }
+
+          const res = await fetch(parsed.toString(), {
+            method: "GET",
+            headers,
+            redirect: "manual",
+            signal: AbortSignal.timeout(45_000),
+          });
+
+          if (res.status >= 300 && res.status < 400) {
+            const location = res.headers.get("location");
+            if (!location) {
+              throw new GitHubError(
+                "پاسخ تغییر مسیر GitHub برای دریافت سورس نامعتبر است.",
+                "GITHUB_API_ERROR",
+                502,
+              );
+            }
+            const nextUrl = new URL(location, parsed);
+            assertAllowedGitHubUrl(nextUrl.toString());
+            if (nextUrl.hostname !== "api.github.com") {
+              includeAuthHeader = false;
+            }
+            currentUrl = nextUrl.toString();
+            continue;
+          }
+
+          response = res;
+          break;
         }
 
-        const res = await fetch(parsed.toString(), {
-          method: "GET",
-          headers,
-          redirect: "manual",
-          signal: AbortSignal.timeout(45_000),
-        });
+        if (!response) {
+          throw new GitHubError(
+            "تعداد تغییر مسیرهای دانلود مخزن از حد مجاز گذشت.",
+            "GITHUB_API_ERROR",
+            502,
+          );
+        }
 
-        if (res.status >= 300 && res.status < 400) {
-          const location = res.headers.get("location");
-          if (!location) {
+        if (!response.ok) {
+          const msg = await response.text().catch(() => "");
+          throw new GitHubError(
+            `دریافت آرشیو مخزن از GitHub ناموفق بود (${response.status}): ${msg.slice(0, 180)}`,
+            "GITHUB_API_ERROR",
+            response.status >= 400 && response.status < 500 ? response.status : 502,
+          );
+        }
+
+        const contentLengthHeader = response.headers.get("content-length");
+        if (contentLengthHeader) {
+          const len = Number.parseInt(contentLengthHeader, 10);
+          if (Number.isFinite(len) && len > maxBytes) {
             throw new GitHubError(
-              "پاسخ تغییر مسیر GitHub برای دریافت سورس نامعتبر است.",
+              `حجم سورس مخزن (${Math.ceil(len / (1024 * 1024))}MB) از سقف مجاز فضای کاری بیشتر است.`,
               "GITHUB_API_ERROR",
-              502,
+              413,
             );
           }
-          const nextUrl = new URL(location, parsed);
-          assertAllowedGitHubUrl(nextUrl.toString());
-          if (nextUrl.hostname !== "api.github.com") {
-            includeAuthHeader = false;
-          }
-          currentUrl = nextUrl.toString();
-          continue;
         }
 
-        response = res;
-        break;
-      }
-
-      if (!response) {
-        throw new GitHubError(
-          "تعداد تغییر مسیرهای دانلود مخزن از حد مجاز گذشت.",
-          "GITHUB_API_ERROR",
-          502,
-        );
-      }
-
-      if (!response.ok) {
-        const msg = await response.text().catch(() => "");
-        throw new GitHubError(
-          `دریافت آرشیو مخزن از GitHub ناموفق بود (${response.status}): ${msg.slice(0, 180)}`,
-          "GITHUB_API_ERROR",
-          response.status >= 400 && response.status < 500 ? response.status : 502,
-        );
-      }
-
-      const contentLengthHeader = response.headers.get("content-length");
-      if (contentLengthHeader) {
-        const len = Number.parseInt(contentLengthHeader, 10);
-        if (Number.isFinite(len) && len > maxBytes) {
-          throw new GitHubError(
-            `حجم سورس مخزن (${Math.ceil(len / (1024 * 1024))}MB) از سقف مجاز فضای کاری بیشتر است.`,
-            "GITHUB_API_ERROR",
-            413,
-          );
-        }
-      }
-
-      const chunks: Buffer[] = [];
-      let total = 0;
-      const reader = response.body?.getReader();
-      if (!reader) {
-        const arr = await response.arrayBuffer();
-        if (arr.byteLength > maxBytes) {
-          throw new GitHubError(
-            "حجم سورس مخزن از سقف مجاز فضای کاری بیشتر است.",
-            "GITHUB_API_ERROR",
-            413,
-          );
-        }
-        return Buffer.from(arr);
-      }
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          total += value.byteLength;
-          if (total > maxBytes) {
-            await reader.cancel().catch(() => {});
+        const chunks: Buffer[] = [];
+        let total = 0;
+        const reader = response.body?.getReader();
+        if (!reader) {
+          const arr = await response.arrayBuffer();
+          if (arr.byteLength > maxBytes) {
             throw new GitHubError(
               "حجم سورس مخزن از سقف مجاز فضای کاری بیشتر است.",
               "GITHUB_API_ERROR",
               413,
             );
           }
-          chunks.push(Buffer.from(value));
+          return Buffer.from(arr);
+        }
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            total += value.byteLength;
+            if (total > maxBytes) {
+              await reader.cancel().catch(() => {});
+              throw new GitHubError(
+                "حجم سورس مخزن از سقف مجاز فضای کاری بیشتر است.",
+                "GITHUB_API_ERROR",
+                413,
+              );
+            }
+            chunks.push(Buffer.from(value));
+          }
+        }
+
+        return Buffer.concat(chunks, total);
+      };
+
+      const apiZipUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/zipball/${encodeURIComponent(branch)}`;
+      if (!accessToken) {
+        const codeloadUrl = `https://codeload.github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/zip/refs/heads/${encodeURIComponent(branch)}`;
+        try {
+          return await fetchZipFromUrl(codeloadUrl);
+        } catch (err) {
+          if (err instanceof GitHubError && err.statusCode === 404) {
+            return await fetchZipFromUrl(apiZipUrl);
+          }
+          throw err;
         }
       }
 
-      return Buffer.concat(chunks, total);
+      return fetchZipFromUrl(apiZipUrl);
     },
 
     async getBranchRef(accessToken, repoFullName, branch) {
@@ -1185,6 +1230,9 @@ export class GitHubAppService {
       );
     }
 
+    if (!existing.installationId) {
+      return serializeGitHubConnection(existing);
+    }
     const token = await this.resolveValidAccessToken(existing);
     if (!token) {
       return serializeGitHubConnection(existing);

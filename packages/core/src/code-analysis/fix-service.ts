@@ -9,6 +9,10 @@ import {
 import type { TenantScope } from "../domain/types.js";
 import { SecurityAuditLogger } from "../security/audit-log.js";
 import { TenantError, TenantRepository } from "../tenants/repository.js";
+import {
+  verifyCodeFixProposalSafety,
+  type CodeFixVerificationReport,
+} from "./fix-generator.js";
 
 export interface SerializedCodeFixProposal {
   id: string;
@@ -30,12 +34,21 @@ export interface SerializedCodeFixProposal {
   prNumber: number | null;
   prUrl: string | null;
   prBranch: string | null;
+  verification: CodeFixVerificationReport;
   createdAt: string;
 }
 
 export function serializeCodeFixProposal(
   row: CodeFixProposalRow,
 ): SerializedCodeFixProposal {
+  const verification = verifyCodeFixProposalSafety({
+    filePath: row.filePath,
+    changeType: row.changeType,
+    originalContent: row.originalContent,
+    proposedContent: row.proposedContent,
+    unifiedDiff: row.unifiedDiff,
+  });
+
   return {
     id: row.id,
     siteId: row.siteId,
@@ -56,6 +69,7 @@ export function serializeCodeFixProposal(
     prNumber: row.prNumber,
     prUrl: row.prUrl,
     prBranch: row.prBranch,
+    verification,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -137,6 +151,23 @@ export class CodeFixService {
         "CONFLICT",
         409,
       );
+    }
+
+    if (input.action === "approve") {
+      const safety = verifyCodeFixProposalSafety({
+        filePath: existing.filePath,
+        changeType: existing.changeType,
+        originalContent: existing.originalContent,
+        proposedContent: existing.proposedContent,
+        unifiedDiff: existing.unifiedDiff,
+      });
+      if (!safety.verified) {
+        throw new TenantError(
+          `این اصلاح از بررسی ایمنی و AST عبور نکرد و قابل تأیید نیست: ${safety.sideEffectWarnings.join("؛ ")}`,
+          "VALIDATION_ERROR",
+          422,
+        );
+      }
     }
 
     const nextStatus: CodeFixStatus =

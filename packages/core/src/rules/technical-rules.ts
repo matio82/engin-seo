@@ -11,6 +11,10 @@ export const tech5xxErrorsRule: SeoRule = {
   id: "TECH_5XX_ERRORS",
   version: "1.1.0",
   category: "technical",
+  description: "شناسایی خطاهای سرور (HTTP 5xx) و خطاهای شبکه/TLS پیش از دریافت پاسخ HTTP.",
+  preconditions: ["صفحه در robots.txt مسدود نشده باشد", "وضعیت HTTP >= 500 یا fetchError غیرخالی باشد"],
+  detectionLogic: "بررسی کد وضعیت HTTP و خطاهای شبکه ثبت‌شده در طول خزش.",
+  falsePositiveConditions: ["محدودیت موقت فایروال یا خطای شبکه از IP مبدأ سرور خزنده"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const serverErrors = ctx.pages.filter(
       (p) => !p.blockedByRobots && p.statusCode !== null && p.statusCode >= 500,
@@ -88,6 +92,10 @@ export const techBrokenInternalLinksRule: SeoRule = {
   id: "TECH_BROKEN_INTERNAL_LINKS",
   version: "1.0.0",
   category: "technical",
+  description: "شناسایی صفحات داخلی با کد خطای 4xx (مانند 404) همراه با صفحات مبدأ لینک‌دهنده.",
+  preconditions: ["صفحه در robots.txt مسدود نباشد", "کد وضعیت بین 400 تا 499 باشد"],
+  detectionLogic: "تطبیق صفحات 4xx با گراف لینک ورودی (snapshot.inlinkSources).",
+  falsePositiveConditions: ["آدرس‌های محافظت‌شده با احراز هویت (401/403) که نباید عمومی ایندکس شوند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const snapshot = getOrBuildSiteSnapshot(ctx);
     const inlinkSources = snapshot.inlinkSources;
@@ -140,6 +148,10 @@ export const techRedirectLoopOrChainRule: SeoRule = {
   id: "TECH_REDIRECT_LOOP_OR_LONG_CHAIN",
   version: "1.0.0",
   category: "technical",
+  description: "شناسایی حلقه‌های ریدایرکت (310) و زنجیره‌های ریدایرکت طولانی (>= 2 گام).",
+  preconditions: ["وجود redirectChain هنگام دنبال‌کردن هدر Location"],
+  detectionLogic: "شمارش گام‌های redirectChain و تشخیص تکرار آدرس در چرخه.",
+  falsePositiveConditions: ["ریدایرکت‌های وابسته به کوکی یا منطقه جغرافیایی خاص"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const loops = ctx.pages.filter((p) => p.statusCode === 310);
     const chains = ctx.pages.filter(
@@ -213,6 +225,10 @@ export const techInternalRedirectLinksRule: SeoRule = {
   id: "TECH_INTERNAL_REDIRECT_LINKS",
   version: "1.0.0",
   category: "technical",
+  description: "شناسایی لینک‌های داخلی یا آدرس‌های sitemap که مستقیماً به یک ریدایرکت تک‌گام اشاره می‌کنند.",
+  preconditions: ["دقیقاً ۱ گام در redirectChain بدون حلقه"],
+  detectionLogic: "بررسی redirectChain.length === 1 و اتصال به لینک‌دهندگان مبدأ.",
+  falsePositiveConditions: ["تغییر مسیرهای موقت کمپین یا انتقال دامنه جدید پیش از به‌روزرسانی قالب"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const snapshot = getOrBuildSiteSnapshot(ctx);
     const inlinkSources = snapshot.inlinkSources;

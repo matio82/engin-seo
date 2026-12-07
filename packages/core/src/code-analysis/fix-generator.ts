@@ -10,6 +10,15 @@ import { resolveWordPressProjectRoot } from "./wordpress-adapter.js";
 const MAX_FIX_FILE_BYTES = 256 * 1024;
 const MAX_GENERATED_FIXES_PER_SNAPSHOT = 15;
 
+export interface CodeFixVerificationReport {
+  verified: boolean;
+  pathVerified: boolean;
+  syntaxValid: boolean;
+  exportsPreserved: boolean;
+  minimalDiffOk: boolean;
+  sideEffectWarnings: string[];
+}
+
 export interface CodeFixProposalDraft {
   findingId: string | null;
   ruleId: string;
@@ -21,6 +30,7 @@ export interface CodeFixProposalDraft {
   proposedContent: string;
   unifiedDiff: string;
   baseContentSha256: string | null;
+  verification?: CodeFixVerificationReport;
 }
 
 export function isSafeRelativeRepoPath(relPath: string): boolean {
@@ -143,6 +153,146 @@ function validateTypeScriptOrJsxSyntax(filePath: string, code: string): boolean 
   ) as ts.SourceFile & { parseDiagnostics?: ReadonlyArray<ts.Diagnostic> };
 
   return !sf.parseDiagnostics || sf.parseDiagnostics.length === 0;
+}
+
+function extractTopLevelExportNames(filePath: string, code: string): Set<string> {
+  const exportsSet = new Set<string>();
+  const ext = path.posix.extname(filePath).toLowerCase();
+  if (![".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"].includes(ext)) {
+    return exportsSet;
+  }
+  const scriptKind =
+    ext === ".tsx"
+      ? ts.ScriptKind.TSX
+      : ext === ".jsx"
+        ? ts.ScriptKind.JSX
+        : ext === ".ts"
+          ? ts.ScriptKind.TS
+          : ts.ScriptKind.JS;
+  const sf = ts.createSourceFile(
+    filePath,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind,
+  );
+  for (const stmt of sf.statements) {
+    const mods = ts.canHaveModifiers(stmt) ? ts.getModifiers(stmt) : undefined;
+    const hasExport = mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    const hasDefault = mods?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+    if (hasDefault) exportsSet.add("default");
+    if (!hasExport) continue;
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      exportsSet.add(stmt.name.text);
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) exportsSet.add(decl.name.text);
+      }
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      exportsSet.add(stmt.name.text);
+    }
+  }
+  return exportsSet;
+}
+
+/**
+ * Verifies patch safety invariants before persisting or approving a code fix proposal:
+ * safe repo path, valid TypeScript/JSX AST syntax, preserved exports, minimal diff bounds,
+ * and absence of high-risk side effects.
+ */
+export function verifyCodeFixProposalSafety(
+  proposal: Pick<
+    CodeFixProposalDraft,
+    "filePath" | "changeType" | "originalContent" | "proposedContent" | "unifiedDiff"
+  >,
+  options?: { allowedProjectFiles?: ReadonlySet<string> },
+): CodeFixVerificationReport {
+  const sideEffectWarnings: string[] = [];
+  const pathVerified =
+    isSafeRelativeRepoPath(proposal.filePath) &&
+    (!options?.allowedProjectFiles ||
+      proposal.changeType === "create" ||
+      options.allowedProjectFiles.has(proposal.filePath));
+
+  if (!pathVerified) {
+    sideEffectWarnings.push(`مسیر فایل (${proposal.filePath}) خارج از محدوده مجاز پروژه است.`);
+  }
+
+  const syntaxValid =
+    proposal.proposedContent.trim().length > 0 &&
+    validateTypeScriptOrJsxSyntax(proposal.filePath, proposal.proposedContent);
+  if (!syntaxValid) {
+    sideEffectWarnings.push("کد پیشنهادی از نظر نحوی (AST/Syntax) معتبر نیست.");
+  }
+
+  let exportsPreserved = true;
+  if (proposal.changeType === "modify" && proposal.originalContent !== null) {
+    const beforeExports = extractTopLevelExportNames(
+      proposal.filePath,
+      proposal.originalContent,
+    );
+    const afterExports = extractTopLevelExportNames(
+      proposal.filePath,
+      proposal.proposedContent,
+    );
+    for (const expName of beforeExports) {
+      if (!afterExports.has(expName)) {
+        exportsPreserved = false;
+        sideEffectWarnings.push(
+          `اثر جانبی مخرب: export «${expName}» از فایل ${proposal.filePath} حذف شده است.`,
+        );
+      }
+    }
+  }
+
+  let minimalDiffOk = true;
+  if (proposal.changeType === "modify") {
+    if (proposal.originalContent === null || proposal.originalContent === proposal.proposedContent) {
+      minimalDiffOk = false;
+      sideEffectWarnings.push("تغییر مؤثری نسبت به فایل اصلی وجود ندارد.");
+    } else {
+      const origLineCount = proposal.originalContent.split(/\r?\n/).length;
+      const removedCount = proposal.unifiedDiff
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
+      const maxAllowedRemovals = Math.max(15, Math.ceil(origLineCount * 0.45));
+      if (removedCount > maxAllowedRemovals) {
+        minimalDiffOk = false;
+        sideEffectWarnings.push(
+          `تعداد خطوط حذف‌شده (${removedCount}) فراتر از حد پچ مینیمال (${maxAllowedRemovals}) است.`,
+        );
+      }
+    }
+  }
+
+  if (
+    proposal.originalContent !== null &&
+    !/['"]use client['"]/.test(proposal.originalContent) &&
+    /^\s*['"]use client['"]/m.test(proposal.proposedContent)
+  ) {
+    sideEffectWarnings.push("تبدیل غیرمجاز فایل سرور به 'use client' شناسایی شد.");
+  }
+
+  if (
+    (proposal.originalContent === null || !/\beval\s*\(/.test(proposal.originalContent)) &&
+    /\beval\s*\(/.test(proposal.proposedContent)
+  ) {
+    sideEffectWarnings.push("الگوی ناامن eval() در کد پیشنهادی مشاهده شد.");
+  }
+
+  return {
+    verified:
+      pathVerified &&
+      syntaxValid &&
+      exportsPreserved &&
+      minimalDiffOk &&
+      sideEffectWarnings.length === 0,
+    pathVerified,
+    syntaxValid,
+    exportsPreserved,
+    minimalDiffOk,
+    sideEffectWarnings,
+  };
 }
 
 function insertHtmlLangAttribute(
@@ -620,7 +770,9 @@ export async function generateNextJsFixProposals(params: {
     }
   }
 
-  return proposals;
+  return proposals
+    .map((p) => ({ ...p, verification: verifyCodeFixProposalSafety(p) }))
+    .filter((p) => p.verification?.verified);
 }
 
 /**
@@ -784,7 +936,9 @@ export async function generateWordPressFixProposals(params: {
     }
   }
 
-  return proposals;
+  return proposals
+    .map((p) => ({ ...p, verification: verifyCodeFixProposalSafety(p) }))
+    .filter((p) => p.verification?.verified);
 }
 
 export function matchPersistedFindingsToProposals(

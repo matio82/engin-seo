@@ -168,7 +168,10 @@ export function GitHubConnectionPanel({
     }
   }
 
-  async function handleDirectConnect(event: React.FormEvent) {
+  async function handleDirectConnect(
+    event: React.FormEvent,
+    analyzeImmediately = false,
+  ) {
     event.preventDefault();
     if (!directRepoUrl.trim()) return;
     setBusy(true);
@@ -197,6 +200,42 @@ export function GitHubConnectionPanel({
       setSelectedRepo(data.connection.selectedRepoFullName ?? "");
       setSelectedBranch(data.connection.selectedBranch ?? "main");
       setDirectPat("");
+
+      if (analyzeImmediately) {
+        const analyzeRes = await fetch(`/api/sites/${siteId}/github/analyze`, {
+          method: "POST",
+        });
+        const analyzeData = (await analyzeRes.json()) as {
+          error?: string;
+          repoFullName?: string;
+          commitSha?: string | null;
+          analysis?: {
+            framework?: string | null;
+            routesCount?: number;
+            detectionReason?: string;
+          };
+        };
+        if (!analyzeRes.ok) {
+          setError(
+            analyzeData.error ??
+              "مخزن متصل شد، اما اجرای تحلیل ناموفق بود.",
+          );
+          router.refresh();
+          return;
+        }
+        const shortSha = analyzeData.commitSha
+          ? ` (${analyzeData.commitSha.slice(0, 7)})`
+          : "";
+        const routesText = analyzeData.analysis?.framework
+          ? `${analyzeData.analysis.routesCount ?? 0} مسیر بررسی شد.`
+          : (analyzeData.analysis?.detectionReason ?? "تحلیل انجام شد.");
+        setNotice(
+          `مخزن ${analyzeData.repoFullName ?? ""}${shortSha} متصل و تحلیل شد: ${routesText}`,
+        );
+        router.refresh();
+        return;
+      }
+
       setNotice(
         `مخزن ${data.connection.selectedRepoFullName}@${data.connection.selectedBranch ?? "main"} متصل شد. اکنون «تحلیل خودکار کد از GitHub» را بزنید.`,
       );
@@ -255,14 +294,14 @@ export function GitHubConnectionPanel({
                   ? "badge-teal"
                   : needsRepo
                     ? "badge-amber"
-                    : "badge-slate"
+                    : "badge-teal"
               }`}
             >
               {isConnected
                 ? "متصل"
                 : needsRepo
                   ? "انتخاب مخزن"
-                  : "متصل نشده"}
+                  : "آماده اتصال مستقیم"}
             </span>
             {conn?.selectedRepoFullName && (
               <span className="badge badge-slate mono">
@@ -298,14 +337,16 @@ export function GitHubConnectionPanel({
                 تحلیل خودکار کد از GitHub
               </button>
             )}
-            <button
-              type="button"
-              className={`btn ${isConnected ? "btn-secondary" : "btn-primary"}`}
-              disabled={busy || !overview.oauthConfigured}
-              onClick={() => handleStartGitHub("install")}
-            >
-              {conn ? "مدیریت / انتخاب مخازن در GitHub" : "اتصال یک‌کلیکی به GitHub"}
-            </button>
+            {overview.oauthConfigured && (
+              <button
+                type="button"
+                className={`btn ${isConnected ? "btn-secondary" : "btn-primary"}`}
+                disabled={busy}
+                onClick={() => handleStartGitHub("install")}
+              >
+                {conn ? "مدیریت / انتخاب مخازن در GitHub" : "اتصال یک‌کلیکی با GitHub App"}
+              </button>
+            )}
             {!conn && overview.oauthConfigured && (
               <button
                 type="button"
@@ -330,24 +371,9 @@ export function GitHubConnectionPanel({
         )}
       </div>
 
-      {!overview.oauthConfigured && !conn && (
-        <div
-          style={{
-            background: "var(--surface-muted)",
-            padding: "10px 14px",
-            borderRadius: "8px",
-            fontSize: "0.84rem",
-            color: "var(--text-muted)",
-            marginBottom: "10px",
-          }}
-        >
-          اتصال یک‌کلیکی OAuth به علت نبود <code className="mono">GITHUB_CLIENT_SECRET</code> غیرفعال است؛ اما از فرم زیر می‌توانید <strong>همین الان</strong> هر مخزن عمومی (یا خصوصی با توکن PAT) را متصل و تحلیل کنید.
-        </div>
-      )}
-
       {!conn && canManage && (
         <form
-          onSubmit={handleDirectConnect}
+          onSubmit={(e) => handleDirectConnect(e, true)}
           style={{
             background: "var(--surface-muted)",
             padding: "12px",
@@ -382,7 +408,7 @@ export function GitHubConnectionPanel({
             type="password"
             className="input mono"
             style={{ width: "185px" }}
-            placeholder="توکن PAT (اختیاری)"
+            placeholder="توکن PAT (اختیاری برای مخزن خصوصی)"
             value={directPat}
             disabled={busy}
             onChange={(e) => setDirectPat(e.target.value)}
@@ -392,8 +418,21 @@ export function GitHubConnectionPanel({
             className="btn btn-primary"
             disabled={busy || !directRepoUrl.trim()}
           >
-            {busy ? "در حال اتصال…" : "اتصال مستقیم مخزن"}
+            {busy ? "در حال اتصال و تحلیل…" : "اتصال و تحلیل فوری مخزن"}
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy || !directRepoUrl.trim()}
+            onClick={(e) => void handleDirectConnect(e, false)}
+          >
+            فقط ذخیره اتصال
+          </button>
+          {!overview.oauthConfigured && (
+            <div style={{ width: "100%", fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
+              مخازن عمومی بدون توکن و مخازن خصوصی با توکن PAT قابل بررسی هستند (برای فعال‌سازی OAuth یک‌کلیکی، متغیر <code className="mono">GITHUB_CLIENT_SECRET</code> را روی سرور تنظیم کنید).
+            </div>
+          )}
         </form>
       )}
 
@@ -455,14 +494,16 @@ export function GitHubConnectionPanel({
               هنوز مخزنی به اپ «{overview.appSlug}» داده نشده است؛ دکمه مدیریت مخازن را بزنید.
             </span>
           )}
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy}
-            onClick={handleRefreshRepos}
-          >
-            به‌روزرسانی لیست مخازن
-          </button>
+          {conn.installationId && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={handleRefreshRepos}
+            >
+              به‌روزرسانی لیست مخازن
+            </button>
+          )}
         </div>
       )}
 

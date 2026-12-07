@@ -640,6 +640,96 @@ function scanOutputForFabricatedTelemetry(
  * Validates raw JSON against the strict Zod contract and runs post-generation
  * evidence verification so hallucinated ruleIds, URLs, or file paths are stripped.
  */
+function isHighRiskDirective(text: string): boolean {
+  return /(?:noindex|robots\.txt|disallow|canonical|301|redirect|حذف\s+صفحه|مسدودسازی)/i.test(
+    text,
+  );
+}
+
+function detectContradictionsInSuggestions(
+  taskType: AiTaskType,
+  data: unknown,
+  warnings: string[],
+): string[] {
+  const contradictions: string[] = [];
+
+  if (taskType === "suggest_meta") {
+    const out = data as SuggestMetaOutput;
+    const seenTitles = new Map<string, string>();
+    const seenUrls = new Set<string>();
+    for (const s of out.suggestions) {
+      if (seenUrls.has(s.targetUrl)) {
+        contradictions.push(
+          `تعارض خروجی: برای آدرس ${s.targetUrl} بیش از یک پیشنهاد متای مجزا ارائه شده است.`,
+        );
+      }
+      seenUrls.add(s.targetUrl);
+      const normTitle = s.suggestedTitleFa.trim().toLowerCase();
+      const prevUrl = seenTitles.get(normTitle);
+      if (prevUrl && prevUrl !== s.targetUrl) {
+        contradictions.push(
+          `تعارض سئو: عنوان پیشنهادی یکسان «${s.suggestedTitleFa}» هم‌زمان برای ${prevUrl} و ${s.targetUrl} تولید شده است.`,
+        );
+      } else {
+        seenTitles.set(normTitle, s.targetUrl);
+      }
+    }
+  } else if (taskType === "triage_review") {
+    const out = data as TriageReviewOutput;
+    const byRule = new Map<string, string>();
+    for (const d of out.triageDecisions) {
+      const prevAction = byRule.get(d.ruleId);
+      if (prevAction && prevAction !== d.recommendedAction) {
+        contradictions.push(
+          `تعارض تصمیم تریاژ: برای قانون ${d.ruleId} هم‌زمان دو اقدام متناقض (${prevAction} و ${d.recommendedAction}) پیشنهاد شده است.`,
+        );
+      } else {
+        byRule.set(d.ruleId, d.recommendedAction);
+      }
+    }
+  } else if (taskType === "interpret_audit") {
+    const out = data as InterpretAuditOutput;
+    const directivesByTarget = new Map<string, string[]>();
+    for (const a of out.prioritizedActions) {
+      if (!a.targetPathOrUrl) continue;
+      const list = directivesByTarget.get(a.targetPathOrUrl) ?? [];
+      list.push(`${a.remediationStepFa} ${a.rationaleFa}`);
+      directivesByTarget.set(a.targetPathOrUrl, list);
+    }
+    for (const [target, texts] of directivesByTarget.entries()) {
+      const combined = texts.join(" ");
+      if (/\bnoindex\b/i.test(combined) && /\b(?:index|canonical|sitemap)\b/i.test(combined)) {
+        contradictions.push(
+          `تعارض رهنمود روی ${target}: پیشنهاد هم‌زمان noindex و بهینه‌سازی ایندکس/سایت‌مپ.`,
+        );
+      }
+    }
+  } else if (taskType === "seo_strategist") {
+    const out = data as SeoStrategistOutput;
+    const movesByTarget = new Map<string, SeoStrategistOutput["strategicMoves"]>();
+    for (const m of out.strategicMoves) {
+      const list = movesByTarget.get(m.targetUrlOrFile) ?? [];
+      list.push(m);
+      movesByTarget.set(m.targetUrlOrFile, list);
+    }
+    for (const [target, moves] of movesByTarget.entries()) {
+      if (moves.length >= 2) {
+        const cats = new Set(moves.map((m) => m.leverageCategory));
+        if (cats.has("indexation_blocker") && cats.has("quick_win_ctr")) {
+          contradictions.push(
+            `تعارض استراتژیک روی ${target}: هم‌زمان به عنوان مانع ایندکس و فرصت CTR معرفی شده است.`,
+          );
+        }
+      }
+    }
+  }
+
+  for (const c of contradictions) {
+    warnings.push(c);
+  }
+  return contradictions;
+}
+
 export function parseAndFactCheckAiOutput<T extends AiTaskType>(
   taskType: T,
   rawText: string,
@@ -648,6 +738,7 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
 ): {
   data: AiTaskOutputMap[T];
   guardWarnings: string[];
+  contradictions: string[];
 } {
   const warnings = [...initialWarnings];
   const cleaned = stripOptionalJsonCodeFence(rawText);
@@ -709,7 +800,17 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
           );
           verifiedTarget = null;
         }
-        return { ...action, targetPathOrUrl: verifiedTarget };
+        return {
+          ...action,
+          targetPathOrUrl: verifiedTarget,
+          confidence: action.confidence ?? (verifiedTarget ? "high" : "medium"),
+          confidenceReasonFa:
+            action.confidenceReasonFa ??
+            `متصل به قاعده تاییدشده ${action.ruleId}${verifiedTarget ? ` و مسیر/آدرس ${verifiedTarget}` : ""}.`,
+          requiresHumanApproval:
+            action.requiresHumanApproval ??
+            isHighRiskDirective(`${action.remediationStepFa} ${action.ruleId}`),
+        };
       });
 
     if (
@@ -725,12 +826,17 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
       );
     }
 
+    const enriched = { ...out, prioritizedActions: verifiedActions };
+    const contradictions = detectContradictionsInSuggestions(
+      taskType,
+      enriched,
+      warnings,
+    );
+
     return {
-      data: {
-        ...out,
-        prioritizedActions: verifiedActions,
-      } as AiTaskOutputMap[T],
+      data: enriched as AiTaskOutputMap[T],
       guardWarnings: Array.from(new Set(warnings)),
+      contradictions,
     };
   }
 
@@ -762,7 +868,16 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
           }
           return true;
         });
-        return { ...item, relatedRuleIds: verifiedRelatedRules };
+        return {
+          ...item,
+          relatedRuleIds: verifiedRelatedRules,
+          confidence:
+            item.confidence ?? (verifiedRelatedRules.length > 0 ? "high" : "medium"),
+          confidenceReasonFa:
+            item.confidenceReasonFa ??
+            `پیشنهاد متا مستند به URL واقعی ${item.targetUrl}${verifiedRelatedRules.length ? ` و قوانین ${verifiedRelatedRules.join(", ")}` : ""}.`,
+          requiresHumanApproval: item.requiresHumanApproval ?? true,
+        };
       });
 
     if (out.suggestions.length > 0 && verifiedSuggestions.length === 0) {
@@ -774,12 +889,17 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
       );
     }
 
+    const enriched = { ...out, suggestions: verifiedSuggestions };
+    const contradictions = detectContradictionsInSuggestions(
+      taskType,
+      enriched,
+      warnings,
+    );
+
     return {
-      data: {
-        ...out,
-        suggestions: verifiedSuggestions,
-      } as AiTaskOutputMap[T],
+      data: enriched as AiTaskOutputMap[T],
       guardWarnings: Array.from(new Set(warnings)),
+      contradictions,
     };
   }
 
@@ -828,6 +948,15 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
           ...move,
           relatedRuleId: verifiedRuleId,
           targetQuery: verifiedQuery,
+          confidence: move.confidence ?? (verifiedRuleId ? "high" : "medium"),
+          confidenceReasonFa:
+            move.confidenceReasonFa ??
+            `مستند به هدف تاییدشده ${move.targetUrlOrFile}${verifiedRuleId ? ` و یافته ${verifiedRuleId}` : ""}.`,
+          requiresHumanApproval:
+            move.requiresHumanApproval ??
+            (move.leverageCategory === "indexation_blocker" ||
+              move.leverageCategory === "technical_architecture" ||
+              isHighRiskDirective(move.exactExecutionPlanFa)),
         };
       });
 
@@ -840,12 +969,17 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
       );
     }
 
+    const enriched = { ...out, strategicMoves: verifiedMoves };
+    const contradictions = detectContradictionsInSuggestions(
+      taskType,
+      enriched,
+      warnings,
+    );
+
     return {
-      data: {
-        ...out,
-        strategicMoves: verifiedMoves,
-      } as AiTaskOutputMap[T],
+      data: enriched as AiTaskOutputMap[T],
       guardWarnings: Array.from(new Set(warnings)),
+      contradictions,
     };
   }
 
@@ -856,20 +990,38 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
     evidenceContext.hasConnectedGsc,
   );
 
-  const verifiedDecisions = out.triageDecisions.filter((decision) => {
-    if (!evidenceContext.validRuleIds.has(decision.ruleId)) {
-      warnings.push(
-        `گارد شواهد: تصمیم تریاژ با شناسه قاعده نامعتبر «${decision.ruleId}» حذف شد.`,
+  const verifiedDecisions = out.triageDecisions
+    .filter((decision) => {
+      if (!evidenceContext.validRuleIds.has(decision.ruleId)) {
+        warnings.push(
+          `گارد شواهد: تصمیم تریاژ با شناسه قاعده نامعتبر «${decision.ruleId}» حذف شد.`,
+        );
+        return false;
+      }
+      scanOutputForFabricatedTelemetry(
+        decision.reasoningFa,
+        warnings,
+        evidenceContext.hasConnectedGsc,
       );
-      return false;
-    }
-    scanOutputForFabricatedTelemetry(
-      decision.reasoningFa,
-      warnings,
-      evidenceContext.hasConnectedGsc,
-    );
-    return true;
-  });
+      return true;
+    })
+    .map((decision) => ({
+      ...decision,
+      confidence:
+        decision.confidence ??
+        (decision.confidenceAssessment === "confirmed_technical"
+          ? "high"
+          : decision.confidenceAssessment === "probable_signal"
+            ? "medium"
+            : "low"),
+      confidenceReasonFa:
+        decision.confidenceReasonFa ??
+        `ارزیابی تریاژ (${decision.confidenceAssessment}) بر اساس یافته واقعی ${decision.ruleId}.`,
+      requiresHumanApproval:
+        decision.requiresHumanApproval ??
+        (decision.recommendedAction === "verify_manually" ||
+          decision.confidenceAssessment === "needs_human_context"),
+    }));
 
   if (
     evidenceContext.findingsCount > 0 &&
@@ -884,11 +1036,16 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
     );
   }
 
+  const enriched = { ...out, triageDecisions: verifiedDecisions };
+  const contradictions = detectContradictionsInSuggestions(
+    taskType,
+    enriched,
+    warnings,
+  );
+
   return {
-    data: {
-      ...out,
-      triageDecisions: verifiedDecisions,
-    } as AiTaskOutputMap[T],
+    data: enriched as AiTaskOutputMap[T],
     guardWarnings: Array.from(new Set(warnings)),
+    contradictions,
   };
 }

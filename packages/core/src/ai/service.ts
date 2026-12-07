@@ -29,6 +29,7 @@ import {
   AI_GUARD_PROMPT_VERSION,
   AiGuardError,
   DEFAULT_GEMINI_MODEL,
+  estimateAiCostUsd,
   RunAiAnalysisRequestSchema,
   validateGeminiModelName,
   type AiTaskOutputMap,
@@ -43,6 +44,7 @@ export interface GuardedAiQuotaStatus {
   maxAiCallsPerMonth: number;
   tokensUsed: number;
   aiMonthlyTokenCap: number;
+  estimatedCostUsd: number;
 }
 
 export interface SerializedAiAnalysisRecord {
@@ -50,6 +52,8 @@ export interface SerializedAiAnalysisRecord {
   auditId: string;
   siteId: string;
   taskType: AiTaskType;
+  inputHash: string;
+  isStale: boolean;
   modelName: string;
   modelVersion: string;
   promptVersion: string;
@@ -58,6 +62,7 @@ export interface SerializedAiAnalysisRecord {
   guardWarnings: string[];
   inputTokens: number;
   outputTokens: number;
+  estimatedCostUsd: number;
   createdAt: string;
 }
 
@@ -72,12 +77,20 @@ function getUtcMonthStart(referenceDate = new Date()): Date {
   );
 }
 
-function serializeAnalysisRow(row: AiAnalysisRow): SerializedAiAnalysisRecord {
+function serializeAnalysisRow(
+  row: AiAnalysisRow,
+  currentInputHash?: string,
+): SerializedAiAnalysisRecord {
   return {
     id: row.id,
     auditId: row.auditId,
     siteId: row.siteId,
     taskType: row.taskType,
+    inputHash: row.inputHash,
+    isStale:
+      typeof currentInputHash === "string"
+        ? row.inputHash !== currentInputHash
+        : false,
     modelName: row.modelName,
     modelVersion: row.modelVersion,
     promptVersion: row.promptVersion,
@@ -86,6 +99,11 @@ function serializeAnalysisRow(row: AiAnalysisRow): SerializedAiAnalysisRecord {
     guardWarnings: row.guardWarnings ?? [],
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
+    estimatedCostUsd: estimateAiCostUsd(
+      row.modelName,
+      row.inputTokens,
+      row.outputTokens,
+    ),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -139,12 +157,14 @@ export class GuardedAiService {
   async getMonthlyUsage(workspaceId: string, now = new Date()): Promise<{
     callsUsed: number;
     tokensUsed: number;
+    estimatedCostUsd: number;
   }> {
     const monthStart = getUtcMonthStart(now);
-    const [row] = await this.db
+    const rows = await this.db
       .select({
-        callsUsed: sql<number>`count(*)::int`,
-        tokensUsed: sql<number>`coalesce(sum(${aiAnalyses.inputTokens} + ${aiAnalyses.outputTokens}), 0)::int`,
+        modelName: aiAnalyses.modelName,
+        inputTokens: aiAnalyses.inputTokens,
+        outputTokens: aiAnalyses.outputTokens,
       })
       .from(aiAnalyses)
       .where(
@@ -155,9 +175,21 @@ export class GuardedAiService {
         ),
       );
 
+    let tokensUsed = 0;
+    let estimatedCostUsd = 0;
+    for (const r of rows) {
+      tokensUsed += r.inputTokens + r.outputTokens;
+      estimatedCostUsd += estimateAiCostUsd(
+        r.modelName,
+        r.inputTokens,
+        r.outputTokens,
+      );
+    }
+
     return {
-      callsUsed: row?.callsUsed ?? 0,
-      tokensUsed: row?.tokensUsed ?? 0,
+      callsUsed: rows.length,
+      tokensUsed,
+      estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
     };
   }
 
@@ -175,6 +207,105 @@ export class GuardedAiService {
       maxAiCallsPerMonth: workspace.maxAiCallsPerMonth,
       tokensUsed: usage.tokensUsed,
       aiMonthlyTokenCap: workspace.aiMonthlyTokenCap,
+      estimatedCostUsd: usage.estimatedCostUsd,
+    };
+  }
+
+  private async loadAuditEvidenceContext(
+    scope: TenantScope,
+    auditId: string,
+  ) {
+    const audit = await this.tenantRepo.getAudit(scope, auditId);
+    const [site, primaryFindings, primaryPages, siteAudits, gscConnRows, gscMetrics, gscInspections] =
+      await Promise.all([
+        this.tenantRepo.getSite(scope, audit.siteId),
+        this.tenantRepo.listFindingsForAudit(scope, auditId),
+        this.tenantRepo.listCrawledPages(scope, auditId, 100),
+        this.tenantRepo.listAuditsForSite(scope, audit.siteId),
+        this.db
+          .select({ status: gscConnections.status })
+          .from(gscConnections)
+          .where(
+            and(
+              eq(gscConnections.workspaceId, scope.workspaceId),
+              eq(gscConnections.siteId, audit.siteId),
+            ),
+          )
+          .limit(1),
+        loadHealthyGscSearchMetrics(this.db, scope.workspaceId, audit.siteId, {
+          limit: 450,
+        }),
+        loadHealthyGscUrlInspections(this.db, scope.workspaceId, audit.siteId, 50),
+      ]);
+
+    const latestSiblingAuditIds: string[] = [];
+    for (const scopeKind of ["crawl", "zip", "gsc"] as const) {
+      const sibling = siteAudits.find(
+        (a) =>
+          a.id !== audit.id &&
+          a.status === "completed" &&
+          a.auditScope === scopeKind,
+      );
+      if (sibling) {
+        latestSiblingAuditIds.push(sibling.id);
+      }
+    }
+
+    const siblingFindingsList =
+      latestSiblingAuditIds.length > 0
+        ? await this.db
+            .select()
+            .from(findings)
+            .where(
+              and(
+                eq(findings.workspaceId, scope.workspaceId),
+                inArray(findings.auditId, latestSiblingAuditIds),
+              ),
+            )
+        : [];
+
+    const mergedFindingsMap = new Map<string, FindingRow>();
+    for (const item of [...primaryFindings, ...siblingFindingsList]) {
+      if (!mergedFindingsMap.has(item.fingerprint)) {
+        mergedFindingsMap.set(item.fingerprint, item);
+      }
+    }
+    const mergedFindings = sortFindingsByPriority(
+      Array.from(mergedFindingsMap.values()),
+    );
+
+    const latestCrawlAudit = siteAudits.find(
+      (a) => a.status === "completed" && a.auditScope === "crawl",
+    );
+    const effectivePages =
+      primaryPages.length > 0
+        ? primaryPages
+        : latestCrawlAudit
+          ? await this.db
+              .select()
+              .from(crawledPages)
+              .where(
+                and(
+                  eq(crawledPages.workspaceId, scope.workspaceId),
+                  eq(crawledPages.auditId, latestCrawlAudit.id),
+                ),
+              )
+              .limit(100)
+          : [];
+
+    const gscConnected =
+      gscConnRows[0]?.status === "connected" ||
+      gscMetrics.length > 0 ||
+      gscInspections.length > 0;
+
+    return {
+      audit,
+      site,
+      mergedFindings,
+      effectivePages,
+      gscConnected,
+      gscMetrics,
+      gscInspections,
     };
   }
 
@@ -182,10 +313,7 @@ export class GuardedAiService {
     analyses: SerializedAiAnalysisRecord[];
     quota: GuardedAiQuotaStatus;
   }> {
-    // Enforces tenant membership + 404 on cross-tenant audit IDs
-    await this.tenantRepo.getAudit(scope, auditId);
-
-    const [rows, quota] = await Promise.all([
+    const [rows, quota, liveEvidence] = await Promise.all([
       this.db
         .select()
         .from(aiAnalyses)
@@ -199,10 +327,37 @@ export class GuardedAiService {
         .orderBy(desc(aiAnalyses.createdAt))
         .limit(15),
       this.getQuotaStatus(scope),
+      this.loadAuditEvidenceContext(scope, auditId),
     ]);
 
+    const currentHashes = new Map<string, string>();
+    const serialized = rows.map((row) => {
+      const cacheKey = `${row.taskType}::${row.modelName}`;
+      let liveHash = currentHashes.get(cacheKey);
+      if (!liveHash) {
+        const { payload } = buildSanitizedAiInput({
+          taskType: row.taskType,
+          site: liveEvidence.site,
+          audit: liveEvidence.audit,
+          findings: liveEvidence.mergedFindings,
+          pages: liveEvidence.effectivePages,
+          gscConnected: liveEvidence.gscConnected,
+          gscMetrics: liveEvidence.gscMetrics,
+          gscInspections: liveEvidence.gscInspections,
+        });
+        liveHash = computeAiInputHash({
+          taskType: row.taskType,
+          modelName: row.modelName,
+          promptVersion: AI_GUARD_PROMPT_VERSION,
+          payload,
+        });
+        currentHashes.set(cacheKey, liveHash);
+      }
+      return serializeAnalysisRow(row, liveHash);
+    });
+
     return {
-      analyses: rows.map(serializeAnalysisRow),
+      analyses: serialized,
       quota,
     };
   }
@@ -297,7 +452,16 @@ export class GuardedAiService {
       throw modelErr;
     }
 
-    const audit = await this.tenantRepo.getAudit(scope, auditId);
+    const liveEvidence = await this.loadAuditEvidenceContext(scope, auditId);
+    const {
+      audit,
+      site,
+      mergedFindings,
+      effectivePages,
+      gscConnected,
+      gscMetrics,
+      gscInspections,
+    } = liveEvidence;
     if (audit.status !== "completed") {
       throw new TenantError(
         "تحلیل هوش مصنوعی فقط پس از تکمیل بررسی سئو قابل اجرا است.",
@@ -305,89 +469,6 @@ export class GuardedAiService {
         400,
       );
     }
-
-    const [site, primaryFindings, primaryPages, siteAudits, gscConnRows, gscMetrics, gscInspections] =
-      await Promise.all([
-        this.tenantRepo.getSite(scope, audit.siteId),
-        this.tenantRepo.listFindingsForAudit(scope, auditId),
-        this.tenantRepo.listCrawledPages(scope, auditId, 100),
-        this.tenantRepo.listAuditsForSite(scope, audit.siteId),
-        this.db
-          .select({ status: gscConnections.status })
-          .from(gscConnections)
-          .where(
-            and(
-              eq(gscConnections.workspaceId, scope.workspaceId),
-              eq(gscConnections.siteId, audit.siteId),
-            ),
-          )
-          .limit(1),
-        loadHealthyGscSearchMetrics(this.db, scope.workspaceId, audit.siteId, {
-          limit: 450,
-        }),
-        loadHealthyGscUrlInspections(this.db, scope.workspaceId, audit.siteId, 50),
-      ]);
-
-    // Correlate latest completed crawl + zip + gsc audits for holistic root-cause analysis
-    const latestSiblingAuditIds: string[] = [];
-    for (const scopeKind of ["crawl", "zip", "gsc"] as const) {
-      const sibling = siteAudits.find(
-        (a) =>
-          a.id !== audit.id &&
-          a.status === "completed" &&
-          a.auditScope === scopeKind,
-      );
-      if (sibling) {
-        latestSiblingAuditIds.push(sibling.id);
-      }
-    }
-
-    const siblingFindingsList =
-      latestSiblingAuditIds.length > 0
-        ? await this.db
-            .select()
-            .from(findings)
-            .where(
-              and(
-                eq(findings.workspaceId, scope.workspaceId),
-                inArray(findings.auditId, latestSiblingAuditIds),
-              ),
-            )
-        : [];
-
-    const mergedFindingsMap = new Map<string, FindingRow>();
-    for (const item of [...primaryFindings, ...siblingFindingsList]) {
-      if (!mergedFindingsMap.has(item.fingerprint)) {
-        mergedFindingsMap.set(item.fingerprint, item);
-      }
-    }
-    const mergedFindings = sortFindingsByPriority(
-      Array.from(mergedFindingsMap.values()),
-    );
-
-    const latestCrawlAudit = siteAudits.find(
-      (a) => a.status === "completed" && a.auditScope === "crawl",
-    );
-    const effectivePages =
-      primaryPages.length > 0
-        ? primaryPages
-        : latestCrawlAudit
-          ? await this.db
-              .select()
-              .from(crawledPages)
-              .where(
-                and(
-                  eq(crawledPages.workspaceId, scope.workspaceId),
-                  eq(crawledPages.auditId, latestCrawlAudit.id),
-                ),
-              )
-              .limit(100)
-          : [];
-
-    const gscConnected =
-      gscConnRows[0]?.status === "connected" ||
-      gscMetrics.length > 0 ||
-      gscInspections.length > 0;
 
     const { payload, evidenceContext, guardWarnings: inputWarnings } =
       buildSanitizedAiInput({
@@ -479,97 +560,84 @@ export class GuardedAiService {
       payload,
     );
 
-    let interactionResult: Awaited<
-      ReturnType<GeminiAIProvider["executeGuardedInteraction"]>
-    >;
-    try {
-      interactionResult = await this.provider.executeGuardedInteraction({
-        taskType,
-        modelName: targetModel,
-        systemInstruction,
-        inputText,
-        maxOutputTokens: taskType === "interpret_audit" ? 2048 : 1536,
-      });
-    } catch (providerErr) {
-      const safeError = redactSensitiveData(providerErr) as { message?: string };
-      await this.db.insert(aiAnalyses).values({
-        workspaceId: scope.workspaceId,
-        siteId: audit.siteId,
-        auditId: audit.id,
-        taskType,
-        inputHash,
-        modelName: targetModel,
-        modelVersion: targetModel,
-        promptVersion: AI_GUARD_PROMPT_VERSION,
-        status: "failed",
-        outputJson: null,
-        guardWarnings: inputWarnings,
-        inputTokens: 0,
-        outputTokens: 0,
-        errorMessage: safeError.message ?? "AI provider invocation failed",
-      });
-      throw providerErr;
-    }
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    let lastModelName = targetModel as string;
+    let lastModelVersion = targetModel as string;
 
-    try {
-      const verified = parseAndFactCheckAiOutput(
-        taskType,
-        interactionResult.rawText,
-        evidenceContext,
-        inputWarnings,
-      );
+    const maxAttempts = 2;
+    let verified: ReturnType<typeof parseAndFactCheckAiOutput> | null = null;
+    let lastGuardErr: unknown = null;
 
-      const [inserted] = await this.db
-        .insert(aiAnalyses)
-        .values({
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const attemptPrompt =
+        attempt === 1
+          ? inputText
+          : `${inputText}\n\n[تذکر اصلاحی گارد]: پاسخ قبلی ساختار JSON معتبر مطابق Schema نداشت. لطفاً فقط یک JSON معتبر بدون هیچ متن اضافی تولید کنید.`;
+
+      let interactionResult: Awaited<
+        ReturnType<GeminiAIProvider["executeGuardedInteraction"]>
+      >;
+      try {
+        interactionResult = await this.provider.executeGuardedInteraction({
+          taskType,
+          modelName: targetModel,
+          systemInstruction,
+          inputText: attemptPrompt,
+          maxOutputTokens: taskType === "interpret_audit" ? 2048 : 1536,
+        });
+      } catch (providerErr) {
+        const safeError = redactSensitiveData(providerErr) as { message?: string };
+        await this.db.insert(aiAnalyses).values({
           workspaceId: scope.workspaceId,
           siteId: audit.siteId,
           auditId: audit.id,
           taskType,
           inputHash,
-          modelName: interactionResult.modelName,
-          modelVersion: interactionResult.modelVersion,
+          modelName: targetModel,
+          modelVersion: targetModel,
           promptVersion: AI_GUARD_PROMPT_VERSION,
-          status: "completed",
-          outputJson: verified.data as unknown as Record<string, unknown>,
-          guardWarnings: verified.guardWarnings,
-          inputTokens: interactionResult.usage.inputTokens,
-          outputTokens: interactionResult.usage.outputTokens,
-          errorMessage: null,
-        })
-        .returning();
-
-      if (!inserted) {
-        throw new Error("Failed to persist completed AI analysis.");
+          status: "failed",
+          outputJson: null,
+          guardWarnings: inputWarnings,
+          inputTokens: totalInputTokens,
+          outputTokens: totalOutputTokens,
+          errorMessage: safeError.message ?? "AI provider invocation failed",
+        });
+        throw providerErr;
       }
 
-      await this.auditLogger.record({
-        workspaceId: scope.workspaceId,
-        actorUserId: scope.userId,
-        eventType: "ai.analysis_executed",
-        targetType: "audit",
-        targetId: audit.id,
-        ipAddress: options?.ipAddress ?? null,
-        metadata: {
-          analysisId: inserted.id,
-          taskType,
-          modelName: interactionResult.modelName,
-          modelVersion: interactionResult.modelVersion,
-          promptVersion: AI_GUARD_PROMPT_VERSION,
-          inputHash,
-          warningsCount: verified.guardWarnings.length,
-          inputTokens: interactionResult.usage.inputTokens,
-          outputTokens: interactionResult.usage.outputTokens,
-        },
-      });
+      totalInputTokens += interactionResult.usage.inputTokens;
+      totalOutputTokens += interactionResult.usage.outputTokens;
+      lastModelName = interactionResult.modelName;
+      lastModelVersion = interactionResult.modelVersion;
 
-      const quota = await this.getQuotaStatus(scope);
-      return {
-        analysis: serializeAnalysisRow(inserted),
-        cached: false,
-        quota,
-      };
-    } catch (guardErr) {
+      try {
+        verified = parseAndFactCheckAiOutput(
+          taskType,
+          interactionResult.rawText,
+          evidenceContext,
+          attempt > 1
+            ? [...inputWarnings, "گارد: خروجی در تلاش اول نامعتبر بود و در تلاش دوم اصلاح شد."]
+            : inputWarnings,
+        );
+        lastGuardErr = null;
+        break;
+      } catch (guardErr) {
+        lastGuardErr = guardErr;
+        if (
+          guardErr instanceof AiGuardError &&
+          guardErr.code === "SCHEMA_VALIDATION_FAILED" &&
+          attempt < maxAttempts
+        ) {
+          continue;
+        }
+        break;
+      }
+    }
+
+    if (!verified || lastGuardErr) {
+      const guardErr = lastGuardErr ?? new AiGuardError("Rejected by AI Guard", "SCHEMA_VALIDATION_FAILED", 502);
       const warnings =
         guardErr instanceof AiGuardError
           ? guardErr.guardWarnings
@@ -582,14 +650,14 @@ export class GuardedAiService {
         auditId: audit.id,
         taskType,
         inputHash,
-        modelName: interactionResult.modelName,
-        modelVersion: interactionResult.modelVersion,
+        modelName: lastModelName,
+        modelVersion: lastModelVersion,
         promptVersion: AI_GUARD_PROMPT_VERSION,
         status: "rejected_by_guard",
         outputJson: null,
         guardWarnings: warnings,
-        inputTokens: interactionResult.usage.inputTokens,
-        outputTokens: interactionResult.usage.outputTokens,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
         errorMessage: safeError.message ?? "Rejected by AI Guard",
       });
 
@@ -602,17 +670,79 @@ export class GuardedAiService {
         ipAddress: options?.ipAddress ?? null,
         metadata: {
           taskType,
-          modelName: interactionResult.modelName,
-          modelVersion: interactionResult.modelVersion,
+          modelName: lastModelName,
+          modelVersion: lastModelVersion,
           inputHash,
           reason: safeError.message ?? "Guard rejection",
           warningsCount: warnings.length,
-          inputTokens: interactionResult.usage.inputTokens,
-          outputTokens: interactionResult.usage.outputTokens,
+          inputTokens: totalInputTokens,
+          outputTokens: totalOutputTokens,
+          estimatedCostUsd: estimateAiCostUsd(
+            lastModelName,
+            totalInputTokens,
+            totalOutputTokens,
+          ),
         },
       });
 
       throw guardErr;
     }
+
+    const [inserted] = await this.db
+      .insert(aiAnalyses)
+      .values({
+        workspaceId: scope.workspaceId,
+        siteId: audit.siteId,
+        auditId: audit.id,
+        taskType,
+        inputHash,
+        modelName: lastModelName,
+        modelVersion: lastModelVersion,
+        promptVersion: AI_GUARD_PROMPT_VERSION,
+        status: "completed",
+        outputJson: verified.data as unknown as Record<string, unknown>,
+        guardWarnings: verified.guardWarnings,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+        errorMessage: null,
+      })
+      .returning();
+
+    if (!inserted) {
+      throw new Error("Failed to persist completed AI analysis.");
+    }
+
+    await this.auditLogger.record({
+      workspaceId: scope.workspaceId,
+      actorUserId: scope.userId,
+      eventType: "ai.analysis_executed",
+      targetType: "audit",
+      targetId: audit.id,
+      ipAddress: options?.ipAddress ?? null,
+      metadata: {
+        analysisId: inserted.id,
+        taskType,
+        modelName: lastModelName,
+        modelVersion: lastModelVersion,
+        promptVersion: AI_GUARD_PROMPT_VERSION,
+        inputHash,
+        warningsCount: verified.guardWarnings.length,
+        contradictionsCount: verified.contradictions.length,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+        estimatedCostUsd: estimateAiCostUsd(
+          lastModelName,
+          totalInputTokens,
+          totalOutputTokens,
+        ),
+      },
+    });
+
+    const quota = await this.getQuotaStatus(scope);
+    return {
+      analysis: serializeAnalysisRow(inserted, inputHash),
+      cached: false,
+      quota,
+    };
   }
 }

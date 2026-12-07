@@ -225,4 +225,102 @@ describe("Stage 10: Read-Only GitHub App Integration & Repo AST Analysis", () =>
     expect(overview.connection?.lastCommitSha).toBe("deadbeef1234567890");
     expect(overview.connection?.lastAnalyzedAt).not.toBeNull();
   });
+
+  it("supports direct public repository connection and analysis even when GITHUB_CLIENT_SECRET is missing", async () => {
+    const { context } = await authService.register({
+      email: "gh-direct@example.ir",
+      password: "Password1234!",
+      fullName: "کاربر مستقیم گیت‌هاب",
+      workspaceName: "تست اتصال مستقیم",
+    });
+
+    const site = await tenantRepo.createSite(context.scope, {
+      baseUrl: "https://gh-direct-demo.ir",
+    });
+
+    const zipBuffer = await buildMockNextJsZipBuffer();
+    const observedTokens: string[] = [];
+
+    const directTransport: GitHubApiTransport = {
+      async exchangeCode() {
+        throw new Error("exchangeCode must not be called without OAuth secret");
+      },
+      async refreshAccessToken() {
+        throw new Error("refreshAccessToken must not be called for direct repos");
+      },
+      async getAuthenticatedUser() {
+        throw new Error("getAuthenticatedUser must not be called for public repos");
+      },
+      async listUserInstallations() {
+        throw new Error("listUserInstallations must not be called without installationId");
+      },
+      async listInstallationRepositories() {
+        throw new Error("listInstallationRepositories must not be called on direct connections");
+      },
+      async listRepoBranches() {
+        return [{ name: "main", commitSha: "feedface1234" }];
+      },
+      async getRepositoryInfo(accessToken, repoFullName) {
+        observedTokens.push(`info:${accessToken}:${repoFullName}`);
+        return {
+          id: 42,
+          fullName: repoFullName,
+          defaultBranch: "main",
+          private: false,
+        };
+      },
+      async getBranchHeadSha(accessToken, repoFullName, branch) {
+        observedTokens.push(`sha:${accessToken}:${repoFullName}:${branch}`);
+        return "feedface1234567890";
+      },
+      async downloadRepoZipball(accessToken, repoFullName, branch) {
+        observedTokens.push(`zip:${accessToken}:${repoFullName}:${branch}`);
+        return zipBuffer;
+      },
+    };
+
+    const ghService = new GitHubAppService(conn.db, {
+      appId: "6024984",
+      appSlug: "seo-engine-analyzer",
+      clientId: "Iv23liTestClient",
+      clientSecret: "",
+      stateSecret: TEST_SECRET,
+      tokenEncryptionKey: TEST_SECRET,
+      transport: directTransport,
+    });
+
+    expect(ghService.isOAuthConfigured).toBe(false);
+
+    const initialOverview = await ghService.getSiteOverview(context.scope, site.id);
+    expect(initialOverview.oauthConfigured).toBe(false);
+    expect(initialOverview.connection).toBeNull();
+
+    const connected = await ghService.connectDirectRepository(
+      context.scope,
+      site.id,
+      {
+        repoUrl: "https://github.com/matio82/public-demo",
+        branch: "main",
+      },
+    );
+    expect(connected.status).toBe("connected");
+    expect(connected.selectedRepoFullName).toBe("matio82/public-demo");
+    expect(connected.selectedBranch).toBe("main");
+    expect(connected.installationId).toBeNull();
+
+    const refreshed = await ghService.refreshRepositories(context.scope, site.id);
+    expect(refreshed.selectedRepoFullName).toBe("matio82/public-demo");
+
+    const run = await ghService.analyzeConnectedRepo(context.scope, site.id);
+    expect(run.repoFullName).toBe("matio82/public-demo");
+    expect(run.branch).toBe("main");
+    expect(run.commitSha).toBe("feedface1234567890");
+    expect(run.analysis.framework).toBe("nextjs");
+    expect(run.analysis.findings.length).toBeGreaterThan(0);
+    expect(observedTokens).toEqual([
+      "info::matio82/public-demo",
+      "sha::matio82/public-demo:main",
+      "zip::matio82/public-demo:main",
+    ]);
+  });
 });

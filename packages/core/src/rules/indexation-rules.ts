@@ -61,6 +61,10 @@ export const indexSitemapNon200OrNoindexRule: SeoRule = {
   id: "INDEX_SITEMAP_NON_200_OR_NOINDEX",
   version: "1.0.0",
   category: "indexation",
+  description: "شناسایی URLهای موجود در sitemap.xml که وضعیت سالم 200 قابل ایندکس ندارند.",
+  preconditions: ["inSitemap=true", "در robots.txt مسدود نباشد"],
+  detectionLogic: "بررسی وضعیت کد >= 300، ریدایرکت، noindex یا canonical غیرخودارجاع برای URLهای سایت‌مپ.",
+  falsePositiveConditions: ["سایت‌مپ کش‌شده قدیمی پیش از بازسازی خودکار CMS"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const invalidInSitemap = ctx.pages.filter(
       (p) =>
@@ -107,6 +111,10 @@ export const indexMissingOrMalformedSitemapRobotsRule: SeoRule = {
   id: "INDEX_MISSING_OR_MALFORMED_SITEMAP_OR_ROBOTS",
   version: "1.0.0",
   category: "indexation",
+  description: "شناسایی نبود robots.txt، نبود sitemap.xml یا خطاهای ساختاری XML در نقشه سایت.",
+  preconditions: ["تلاش برای واکشی /robots.txt و فایل‌های sitemap معرفی‌شده"],
+  detectionLogic: "بررسی robotsFound و sitemapErrors و sitemapUrlsFound === 0 در crawlMetadata.",
+  falsePositiveConditions: ["مسیر غیراستاندارد sitemap که در robots.txt ثبت نشده باشد"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const findings: FindingDraft[] = [];
 
@@ -212,6 +220,10 @@ export const indexNoindexPagesRule: SeoRule = {
   id: "INDEX_NOINDEX_ON_PAGES",
   version: "1.0.0",
   category: "indexation",
+  description: "شناسایی دستور noindex در صفحه اصلی (بحرانی) یا صفحات غیرریشه (نیازمند بررسی).",
+  preconditions: ["وجود noindex در meta[name=robots] یا هدر X-Robots-Tag"],
+  detectionLogic: "تفکیک صفحه اصلی از صفحات داخلی دارای indexability === 'noindex'.",
+  falsePositiveConditions: ["noindex عمدی در صفحات فیلترشده، سبد خرید یا صفحات خصوصی کاربران"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const noindexPages = ctx.pages.filter((p) => p.indexability === "noindex");
     if (noindexPages.length === 0) return [];

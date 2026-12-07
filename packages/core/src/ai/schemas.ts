@@ -30,6 +30,31 @@ export type AllowedGeminiModel = (typeof ALLOWED_GEMINI_MODELS)[number];
 
 export const DEFAULT_GEMINI_MODEL: AllowedGeminiModel = "gemini-4-hydrogen";
 
+export const MODEL_PRICING_PER_1M_TOKENS: Record<
+  AllowedGeminiModel,
+  { inputUsd: number; outputUsd: number }
+> = {
+  "gemini-4-hydrogen": { inputUsd: 1.25, outputUsd: 5.0 },
+  "gemini-4-neon": { inputUsd: 0.75, outputUsd: 3.0 },
+  "gemini-4-carbon": { inputUsd: 0.3, outputUsd: 1.2 },
+  "gemini-4-argon": { inputUsd: 0.15, outputUsd: 0.6 },
+  "gemini-3.5-flash-lite": { inputUsd: 0.075, outputUsd: 0.3 },
+};
+
+export function estimateAiCostUsd(
+  modelName: string,
+  inputTokens: number,
+  outputTokens: number,
+): number {
+  const pricing =
+    MODEL_PRICING_PER_1M_TOKENS[modelName as AllowedGeminiModel] ??
+    MODEL_PRICING_PER_1M_TOKENS[DEFAULT_GEMINI_MODEL];
+  const raw =
+    (Math.max(0, inputTokens) / 1_000_000) * pricing.inputUsd +
+    (Math.max(0, outputTokens) / 1_000_000) * pricing.outputUsd;
+  return Number(raw.toFixed(6));
+}
+
 const DEPRECATED_MODEL_PREFIXES = [
   "gemini-2.5",
   "gemini-2.0",
@@ -98,6 +123,8 @@ export const RunAiAnalysisRequestSchema = z.object({
   taskType: z.enum(AI_TASK_TYPES),
 });
 
+export const AiConfidenceSchema = z.enum(["high", "medium", "low"]);
+
 export const InterpretAuditActionSchema = z.object({
   ruleId: z.string().trim().min(1).max(100),
   priorityRank: z.number().int().min(1).max(10),
@@ -105,6 +132,9 @@ export const InterpretAuditActionSchema = z.object({
   remediationStepFa: z.string().trim().min(5).max(500),
   caveatsFa: z.string().trim().min(1).max(400),
   targetPathOrUrl: z.string().trim().max(500).nullable(),
+  confidence: AiConfidenceSchema.optional(),
+  confidenceReasonFa: z.string().trim().max(300).optional(),
+  requiresHumanApproval: z.boolean().optional(),
 });
 
 export const InterpretAuditOutputSchema = z.object({
@@ -122,6 +152,9 @@ export const MetaSuggestionItemSchema = z.object({
   suggestedH1Fa: z.string().trim().min(4).max(100),
   rationaleFa: z.string().trim().min(5).max(400),
   relatedRuleIds: z.array(z.string().trim().min(1).max(100)).min(0).max(5),
+  confidence: AiConfidenceSchema.optional(),
+  confidenceReasonFa: z.string().trim().max(300).optional(),
+  requiresHumanApproval: z.boolean().optional(),
 });
 
 export const SuggestMetaOutputSchema = z.object({
@@ -147,6 +180,9 @@ export const TriageDecisionItemSchema = z.object({
     .array(z.string().trim().min(3).max(250))
     .min(1)
     .max(4),
+  confidence: AiConfidenceSchema.optional(),
+  confidenceReasonFa: z.string().trim().max(300).optional(),
+  requiresHumanApproval: z.boolean().optional(),
 });
 
 export const TriageReviewOutputSchema = z.object({
@@ -170,6 +206,9 @@ export const StrategicMoveSchema = z.object({
   rootCauseFa: z.string().trim().min(5).max(500),
   exactExecutionPlanFa: z.string().trim().min(5).max(650),
   expectedImpactFa: z.string().trim().min(5).max(320),
+  confidence: AiConfidenceSchema.optional(),
+  confidenceReasonFa: z.string().trim().max(300).optional(),
+  requiresHumanApproval: z.boolean().optional(),
 });
 
 export const SeoStrategistOutputSchema = z.object({
