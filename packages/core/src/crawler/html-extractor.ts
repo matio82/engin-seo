@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import * as cheerio from "cheerio";
 import type {
   HreflangEntry,
+  PageExtendedSignals,
   PageHeadingsSummary,
   PageIndexability,
   StructuredDataIssue,
@@ -34,6 +35,39 @@ export interface ExtractedHtmlSignals {
   htmlDir: string | null;
   hasViewport: boolean;
   detectedTechHints: string[];
+  technicalSignals: PageExtendedSignals;
+}
+
+/**
+ * Computes a deterministic 64-bit SimHash (16-char hex) over normalized Persian/Latin tokens
+ * and bigrams so near-duplicate pages can be detected without external dependencies.
+ */
+export function computeTextSimHash(normalizedText: string): string | null {
+  const tokens = normalizedText.split(/\s+/).filter(Boolean);
+  if (tokens.length < 15) return null;
+
+  const weights = new Int32Array(64);
+  const features: string[] = [...tokens];
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    features.push(`${tokens[i]} ${tokens[i + 1]}`);
+  }
+
+  for (const feat of features) {
+    const digest = crypto.createHash("sha256").update(feat, "utf8").digest();
+    for (let bit = 0; bit < 64; bit += 1) {
+      const byteVal = digest[bit >> 3] ?? 0;
+      const isSet = (byteVal & (1 << (bit & 7))) !== 0;
+      weights[bit] = (weights[bit] ?? 0) + (isSet ? 1 : -1);
+    }
+  }
+
+  let simBits = 0n;
+  for (let bit = 0; bit < 64; bit += 1) {
+    if ((weights[bit] ?? 0) >= 0) {
+      simBits |= 1n << BigInt(bit);
+    }
+  }
+  return simBits.toString(16).padStart(16, "0");
 }
 
 const SKIPPED_BINARY_EXTENSIONS =
@@ -297,7 +331,14 @@ export function extractHtmlSignals(
   });
   const metaRobots = robotsContents.length > 0 ? robotsContents.join(", ") : null;
 
-  const rawCanonical = $('link[rel="canonical"]').first().attr("href")?.trim();
+  const canonicalDeclarations: string[] = [];
+  $('link[rel="canonical"]').each((_, el) => {
+    const raw = $(el).attr("href")?.trim();
+    if (!raw) return;
+    const resolved = resolveSafeHttpLink(raw, linkResolutionBase);
+    canonicalDeclarations.push(resolved ? resolved.toString() : raw);
+  });
+  const rawCanonical = canonicalDeclarations[0];
   let canonicalUrl: string | null = null;
   let canonicalNormalized: string | null = null;
   if (rawCanonical) {
@@ -309,6 +350,21 @@ export function extractHtmlSignals(
       canonicalUrl = rawCanonical;
     }
   }
+
+  const rawRelNext = $('link[rel="next"]').first().attr("href")?.trim();
+  const rawRelPrev = $('link[rel="prev"]').first().attr("href")?.trim();
+  const paginationNext = rawRelNext
+    ? (resolveSafeHttpLink(rawRelNext, linkResolutionBase)?.toString() ?? rawRelNext)
+    : null;
+  const paginationPrev = rawRelPrev
+    ? (resolveSafeHttpLink(rawRelPrev, linkResolutionBase)?.toString() ?? rawRelPrev)
+    : null;
+  const pathPageMatch = pageUrl.pathname.match(/\/page\/(\d+)\/?$/i);
+  const pageParamValue =
+    pageUrl.searchParams.get("page") ??
+    pageUrl.searchParams.get("p") ??
+    pageUrl.searchParams.get("paged") ??
+    (pathPageMatch ? pathPageMatch[1]! : null);
 
   const hreflangLinks: HreflangEntry[] = [];
   $('link[rel="alternate"][hreflang]').each((_, el) => {
@@ -347,12 +403,28 @@ export function extractHtmlSignals(
   });
 
   const internalSet = new Set<string>();
+  const externalSet = new Set<string>();
+  const invalidExternalSet = new Set<string>();
   let externalLinksCount = 0;
   $("a[href]").each((_, el) => {
-    const href = $(el).attr("href");
+    const href = $(el).attr("href")?.trim();
     if (!href) return;
+    if (
+      href.startsWith("#") ||
+      href.startsWith("mailto:") ||
+      href.startsWith("tel:") ||
+      href.startsWith("javascript:") ||
+      href.startsWith("data:")
+    ) {
+      return;
+    }
     const resolved = resolveSafeHttpLink(href, linkResolutionBase);
-    if (!resolved) return;
+    if (!resolved) {
+      if (/^(?:https?:|\/\/)/i.test(href) && invalidExternalSet.size < 15) {
+        invalidExternalSet.add(href.slice(0, 300));
+      }
+      return;
+    }
 
     if (resolved.origin === pageUrl.origin) {
       if (
@@ -363,6 +435,9 @@ export function extractHtmlSignals(
       }
     } else {
       externalLinksCount += 1;
+      if (externalSet.size < 15) {
+        externalSet.add(resolved.toString());
+      }
     }
   });
 
@@ -405,6 +480,30 @@ export function extractHtmlSignals(
       ? crypto.createHash("sha256").update(normalizedBodyText, "utf8").digest("hex")
       : null;
 
+  const scriptTagsCount = $("script").length;
+  const simHash = computeTextSimHash(normalizedBodyText);
+  const hasClientShellOnly =
+    wordCount < 35 &&
+    scriptTagsCount >= 2 &&
+    ($("#__next").length > 0 ||
+      $("#root").length > 0 ||
+      $("#app").length > 0 ||
+      html.includes("__NEXT_DATA__") ||
+      html.includes("__NUXT__"));
+
+  const technicalSignals: PageExtendedSignals = {
+    canonicalTagCount: canonicalDeclarations.length,
+    canonicalDeclarations: canonicalDeclarations.slice(0, 10),
+    paginationNext,
+    paginationPrev,
+    pageParamValue,
+    simHash,
+    externalLinksSample: Array.from(externalSet),
+    invalidExternalLinks: Array.from(invalidExternalSet),
+    scriptTagsCount,
+    hasClientShellOnly,
+  };
+
   return {
     title,
     titleNormalized,
@@ -428,6 +527,7 @@ export function extractHtmlSignals(
     htmlDir,
     hasViewport,
     detectedTechHints,
+    technicalSignals,
   };
 }
 

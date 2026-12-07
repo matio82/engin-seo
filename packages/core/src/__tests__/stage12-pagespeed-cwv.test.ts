@@ -178,6 +178,7 @@ describe("Stage 12: PageSpeed Insights, Core Web Vitals & JS Render Parity", () 
           htmlDir: "rtl",
           hasViewport: true,
           detectedTechHints: [],
+          technicalSignals: null,
           createdAt: new Date(),
         },
       ],

@@ -7,6 +7,7 @@ import {
   sites,
   type AuditCrawlMetadata,
   type AuditSummaryCounts,
+  type RuleVersionChange,
 } from "../db/schema.js";
 import type { FindingDraft, TenantScope } from "../domain/types.js";
 import { TenantError } from "../tenants/repository.js";
@@ -58,12 +59,24 @@ export function buildDiffedFindingRows(params: {
   }
 
   const summaryCounts = emptyAuditSummaryCounts();
+  const versionChanges: RuleVersionChange[] = [];
   const rowsToInsert: Array<typeof findings.$inferInsert> = [];
   const currentFingerprints = new Set<string>();
 
   for (const draft of params.drafts) {
     currentFingerprints.add(draft.fingerprint);
     const prevMatch = prevActiveByFingerprint.get(draft.fingerprint);
+
+    if (prevMatch && prevMatch.ruleVersion !== draft.ruleVersion) {
+      versionChanges.push({
+        ruleId: draft.ruleId,
+        fingerprint: draft.fingerprint,
+        previousVersion: prevMatch.ruleVersion,
+        currentVersion: draft.ruleVersion,
+        previousSeverity: prevMatch.severity,
+        currentSeverity: draft.severity,
+      });
+    }
 
     const detectedState = prevMatch ? "recurring" : "new";
     if (detectedState === "new") {
@@ -136,7 +149,65 @@ export function buildDiffedFindingRows(params: {
     });
   }
 
+  if (versionChanges.length > 0) {
+    summaryCounts.ruleVersionChanges = versionChanges;
+  }
+
   return { summaryCounts, rowsToInsert };
+}
+
+/**
+ * Compares findings between two audits while explicitly distinguishing
+ * changes caused by rule version upgrades vs actual site changes.
+ */
+export function compareAuditRuleVersions(
+  previousFindings: ReadonlyArray<{
+    fingerprint: string;
+    ruleId: string;
+    ruleVersion: string;
+    severity: FindingDraft["severity"];
+  }>,
+  currentFindings: ReadonlyArray<{
+    fingerprint: string;
+    ruleId: string;
+    ruleVersion: string;
+    severity: FindingDraft["severity"];
+  }>,
+): {
+  unchanged: number;
+  added: number;
+  resolved: number;
+  versionChanges: RuleVersionChange[];
+} {
+  const prevMap = new Map(previousFindings.map((f) => [f.fingerprint, f]));
+  const curMap = new Map(currentFindings.map((f) => [f.fingerprint, f]));
+  const versionChanges: RuleVersionChange[] = [];
+  let unchanged = 0;
+  let added = 0;
+  let resolved = 0;
+
+  for (const cur of currentFindings) {
+    const prev = prevMap.get(cur.fingerprint);
+    if (!prev) {
+      added += 1;
+      continue;
+    }
+    unchanged += 1;
+    if (prev.ruleVersion !== cur.ruleVersion) {
+      versionChanges.push({
+        ruleId: cur.ruleId,
+        fingerprint: cur.fingerprint,
+        previousVersion: prev.ruleVersion,
+        currentVersion: cur.ruleVersion,
+        previousSeverity: prev.severity,
+        currentSeverity: cur.severity,
+      });
+    }
+  }
+  for (const prev of previousFindings) {
+    if (!curMap.has(prev.fingerprint)) resolved += 1;
+  }
+  return { unchanged, added, resolved, versionChanges };
 }
 
 export class AuditAnalysisService {

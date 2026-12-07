@@ -4,9 +4,15 @@ import type {
   crawledPages,
 } from "../db/schema.js";
 import type {
+  ConfidenceLevel,
   FindingDraft,
   FindingImpactScope,
+  SeverityLevel,
 } from "../domain/types.js";
+import {
+  buildSiteTechnicalSnapshot,
+  type SiteTechnicalSnapshot,
+} from "../crawler/technical-profile.js";
 import { normalizeUrlForComparison } from "../persian/normalize.js";
 
 export type CrawledPageRecord = typeof crawledPages.$inferSelect;
@@ -27,13 +33,48 @@ export interface RuleEvaluationContext {
   pages: ReadonlyArray<CrawledPageRecord>;
   crawlMetadata: AuditCrawlMetadata;
   detectedTechHints: ReadonlyArray<string>;
+  snapshot?: SiteTechnicalSnapshot;
 }
 
-export interface SeoRule {
+export interface RuleContractMetadata {
   readonly id: string;
   readonly version: string;
   readonly category: RuleCategory;
+  readonly description?: string;
+  readonly preconditions?: ReadonlyArray<string>;
+  readonly detectionLogic?: string;
+  readonly severity?: SeverityLevel;
+  readonly confidence?: ConfidenceLevel;
+  readonly impactScope?: FindingImpactScope;
+  readonly remediation?: string;
+  readonly falsePositiveConditions?: ReadonlyArray<string>;
+}
+
+export interface NormalizedRuleDefinition {
+  id: string;
+  version: string;
+  category: RuleCategory;
+  description: string;
+  preconditions: string[];
+  detectionLogic: string;
+  severity: SeverityLevel;
+  confidence: ConfidenceLevel;
+  impactScope: FindingImpactScope;
+  remediation: string;
+  falsePositiveConditions: string[];
+}
+
+export interface SeoRule extends RuleContractMetadata {
   evaluate(context: RuleEvaluationContext): FindingDraft[];
+}
+
+export function getOrBuildSiteSnapshot(
+  ctx: RuleEvaluationContext,
+): SiteTechnicalSnapshot {
+  return (
+    ctx.snapshot ??
+    buildSiteTechnicalSnapshot(ctx.pages, ctx.siteBaseUrl, ctx.crawlMetadata)
+  );
 }
 
 export function buildFindingFingerprint(

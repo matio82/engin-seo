@@ -3,7 +3,7 @@ import {
   buildFindingFingerprint,
   deriveImpactScope,
   formatTechStackContextNote,
-  isHtml200Page,
+  getOrBuildSiteSnapshot,
   isRootPageUrl,
   type RuleEvaluationContext,
   type SeoRule,
@@ -11,8 +11,12 @@ import {
 
 export const indexSitemapBlockedByRobotsRule: SeoRule = {
   id: "INDEX_SITEMAP_URL_BLOCKED_BY_ROBOTS",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "indexation",
+  description: "شناسایی آدرس‌های موجود در sitemap.xml که هم‌زمان توسط robots.txt مسدود شده‌اند.",
+  preconditions: ["وجود فایل sitemap.xml و robots.txt خزش‌شده"],
+  detectionLogic: "تقاطع صفحات دارای inSitemap=true و blockedByRobots=true",
+  falsePositiveConditions: ["عمدی بودن مسدودسازی برای ربات عمومی در حالی که URL در سایت‌مپ قدیمی باقی مانده است"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const blockedInSitemap = ctx.pages.filter(
       (p) => p.inSitemap && p.blockedByRobots,
@@ -287,30 +291,136 @@ export const indexNoindexPagesRule: SeoRule = {
 
 export const canonicalConflictOrMissingRule: SeoRule = {
   id: "CANONICAL_CONFLICT_OR_MISSING",
-  version: "1.0.0",
+  version: "2.0.0",
   category: "canonical",
+  description:
+    "تشخیص دقیق نبود canonical، چندگانگی/تعارض تگ‌های canonical، زنجیره و حلقه canonical و ارجاع به صفحات خطادار/ریدایرکتی/noindex با ثبت مقدار اعلام‌شده، مورد انتظار و دلیل.",
+  preconditions: [
+    "صفحه دارای پاسخ HTML با کد وضعیت 2xx باشد",
+    "صفحه دارای دستور noindex نباشد",
+  ],
+  detectionLogic:
+    "بررسی پروفایل canonical یکپارچه در SiteTechnicalSnapshot شامل شمارش تگ‌ها، دنبال‌کردن زنجیره تا ۸ گام و تطبیق وضعیت صفحه مقصد.",
+  falsePositiveConditions: [
+    "در صفحات ارجاع‌شده به نسخه canonical خارجی یا صفحاتی که مقصد canonical در محدوده maxPages خزش نشده، فقط تناقض‌های قابل راستی‌آزمایی با شواهد کامل گزارش می‌شوند.",
+  ],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
-    const html200 = ctx.pages.filter(
-      (p) => isHtml200Page(p) && p.indexability !== "noindex",
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const eligible = snapshot.profiles.filter(
+      (prof) => prof.isHtml200 && prof.page.indexability !== "noindex",
     );
-    if (html200.length === 0) return [];
+    if (eligible.length === 0) return [];
 
-    const byNorm = new Map(ctx.pages.map((p) => [p.normalizedUrl, p]));
-    const missing = html200.filter((p) => !p.canonicalUrl);
-    const brokenTargets = html200.filter((p) => {
-      if (!p.canonicalNormalized || p.canonicalNormalized === p.normalizedUrl) {
-        return false;
-      }
-      const target = byNorm.get(p.canonicalNormalized);
-      return (
-        target !== undefined &&
-        (target.blockedByRobots ||
-          (target.statusCode !== null && target.statusCode >= 300) ||
-          target.indexability === "noindex")
-      );
-    });
+    const multipleTags = eligible.filter(
+      (p) => p.canonical.status === "multiple",
+    );
+    const loops = eligible.filter((p) => p.canonical.status === "loop");
+    const chains = eligible.filter((p) => p.canonical.status === "chain");
+    const brokenTargets = eligible.filter(
+      (p) =>
+        p.canonical.status === "points_to_broken" ||
+        p.canonical.status === "points_to_redirect" ||
+        p.canonical.status === "points_to_noindex",
+    );
+    const missing = eligible.filter((p) => p.canonical.status === "missing");
 
     const findings: FindingDraft[] = [];
+
+    if (multipleTags.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "canonical-multiple-tags"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "تعارض چند تگ Canonical در یک صفحه",
+        description: `در ${multipleTags.length} صفحه بیش از یک تگ <link rel="canonical"> با مقادیر متفاوت یافت شد.`,
+        diagnosticLogic:
+          "شمارش تمام تگ‌های link[rel=canonical] صفحه و شناسایی بیش از یک مقدار متمایز.",
+        impactScope: deriveImpactScope(multipleTags.length),
+        affectedUrls: multipleTags.map((p) => p.page.url),
+        affectedFiles: [],
+        evidence: multipleTags.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.page.url,
+          declaredValue: p.canonical.canonicalDeclarations.join(" | "),
+          expectedValue: p.canonical.expectedSelfUrl,
+          reason: p.canonical.reason,
+          summary: `آدرس اصلی: ${p.page.url} | مقادیر اعلام‌شده: ${p.canonical.canonicalDeclarations.join(" ، ")} | مورد انتظار: ${p.canonical.expectedSelfUrl}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        confidenceReason: "تعدد و تعارض مستقیم تگ‌ها در HTML یک صفحه مشاهده شده است.",
+        severity: "high",
+        seoImpact:
+          "اعلام هم‌زمان چند canonical متناقض باعث نادیده‌گرفتن هر دو سیگنال توسط موتور جستجو می‌شود.",
+        remediation:
+          "تگ‌های canonical تکراری را از قالب یا افزونه‌های سئو حذف کرده و فقط یک canonical معتبر نگه دارید.",
+        limitations: null,
+      });
+    }
+
+    if (loops.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "canonical-loop"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "حلقه ارجاع Canonical (Canonical Loop)",
+        description: `در ${loops.length} صفحه زنجیره canonical به یک چرخه بسته بازمی‌گردد.`,
+        diagnosticLogic:
+          "ردیابی گراف canonical میان صفحات خزش‌شده و مشاهده تکرار یک URL در مسیر.",
+        impactScope: deriveImpactScope(loops.length),
+        affectedUrls: loops.map((p) => p.page.url),
+        affectedFiles: [],
+        evidence: loops.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.page.url,
+          declaredValue: p.canonical.declaredUrl,
+          expectedValue: p.canonical.expectedSelfUrl,
+          reason: p.canonical.reason,
+          summary: `${p.canonical.reason} | مورد انتظار: ${p.canonical.expectedSelfUrl}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        confidenceReason: "چرخه کامل میان صفحات خزش‌شده با وضعیت 200 تایید شده است.",
+        severity: "critical",
+        seoImpact:
+          "حلقه canonical به موتور جستجو سیگنال متناقض بی‌انتها ارسال می‌کند و ایندکس صفحات را بی‌ثبات می‌سازد.",
+        remediation:
+          "چرخه را قطع کنید؛ هر صفحه یا به خودش canonical دهد یا مستقیماً به یک مقصد نهایی واحد اشاره کند.",
+        limitations: null,
+      });
+    }
+
+    if (chains.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "canonical-chain"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "زنجیره ارجاع Canonical (بیش از ۱ گام)",
+        description: `در ${chains.length} صفحه، canonical به صفحه‌ای اشاره دارد که خود آن صفحه canonical به نشانی دیگری دارد.`,
+        diagnosticLogic:
+          "ردیابی پیوسته canonical میان صفحات خزش‌شده و یافتن مسیر با طول >= 2 گام.",
+        impactScope: deriveImpactScope(chains.length),
+        affectedUrls: chains.map((p) => p.page.url),
+        affectedFiles: [],
+        evidence: chains.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.page.url,
+          declaredValue: p.canonical.declaredUrl,
+          expectedValue: p.canonical.resolvedTargetUrl ?? p.canonical.expectedSelfUrl,
+          reason: p.canonical.reason,
+          summary: `${p.canonical.reason} | مقصد نهایی مورد انتظار: ${p.canonical.resolvedTargetUrl ?? p.canonical.expectedSelfUrl}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        confidenceReason: "هر دو گام زنجیره در صفحات خزش‌شده بررسی شده‌اند.",
+        severity: "high",
+        seoImpact:
+          "زنجیره canonical انتقال سیگنال و اعتبار را تضعیف می‌کند و ممکن است باعث نادیده‌گرفتن مقصد نهایی شود.",
+        remediation:
+          "تگ canonical صفحه مبدا را مستقیماً به مقصد نهایی زنجیره تغییر دهید.",
+        limitations: null,
+      });
+    }
 
     if (brokenTargets.length > 0) {
       findings.push({
@@ -320,20 +430,21 @@ export const canonicalConflictOrMissingRule: SeoRule = {
         title: "اشاره تگ Canonical به صفحه خطادار، ریدایرکتی یا noindex",
         description: `در ${brokenTargets.length} صفحه، تگ canonical به آدرسی اشاره می‌کند که خود آن صفحه وضعیت سالم 200 و قابل ایندکس ندارد.`,
         diagnosticLogic:
-          "تطبیق canonicalNormalized صفحه با وضعیت صفحه مقصد در داده‌های خزش‌شده.",
+          "تطبیق canonicalNormalized صفحه با وضعیت صفحه مقصد در SiteTechnicalSnapshot.",
         impactScope: deriveImpactScope(brokenTargets.length),
-        affectedUrls: brokenTargets.map((p) => p.url),
+        affectedUrls: brokenTargets.map((p) => p.page.url),
         affectedFiles: [],
-        evidence: brokenTargets.slice(0, 12).map((p) => {
-          const target = byNorm.get(p.canonicalNormalized!);
-          return {
-            kind: "html",
-            location: p.url,
-            summary: `canonical=${p.canonicalUrl} | وضعیت مقصد: ${target?.statusCode ?? target?.indexability ?? "نامشخص"}`,
-          };
-        }),
+        evidence: brokenTargets.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.page.url,
+          declaredValue: p.canonical.declaredUrl,
+          expectedValue: p.canonical.expectedSelfUrl,
+          reason: p.canonical.reason,
+          summary: `canonical=${p.canonical.declaredUrl} | مورد انتظار: ${p.canonical.expectedSelfUrl} | علت: ${p.canonical.reason}`,
+        })),
         findingType: "definite",
         confidence: "high",
+        confidenceReason: "وضعیت واقعی صفحه مقصد در همان خزش بررسی شده است.",
         severity: "high",
         seoImpact:
           "سیگنال متناقض canonical می‌تواند باعث سردرگمی موتور جستجو یا از دست رفتن ایندکس صفحه اصلی شود.",
@@ -353,15 +464,19 @@ export const canonicalConflictOrMissingRule: SeoRule = {
         diagnosticLogic:
           "بررسی نبود canonicalUrl در صفحات HTML با وضعیت 2xx و بدون noindex.",
         impactScope: deriveImpactScope(missing.length),
-        affectedUrls: missing.map((p) => p.url),
+        affectedUrls: missing.map((p) => p.page.url),
         affectedFiles: [],
         evidence: missing.slice(0, 12).map((p) => ({
           kind: "html",
-          location: p.url,
-          summary: "تگ link[rel=canonical] در <head> یافت نشد.",
+          location: p.page.url,
+          declaredValue: null,
+          expectedValue: p.canonical.expectedSelfUrl,
+          reason: p.canonical.reason,
+          summary: `تگ canonical اعلام نشده | مقدار مورد انتظار: ${p.canonical.expectedSelfUrl}`,
         })),
         findingType: "probable",
         confidence: "high",
+        confidenceReason: "نبود کامل تگ link[rel=canonical] در DOM صفحه قابل ایندکس مشاهده شد.",
         severity: "medium",
         seoImpact:
           "در نبود canonical صریح، پارامترهای URL یا نسخه‌های تکراری صفحه می‌توانند باعث تکه‌تکه‌شدن سیگنال سئو شوند.",

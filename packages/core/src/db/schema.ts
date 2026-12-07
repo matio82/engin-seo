@@ -170,6 +170,15 @@ export const sites = pgTable(
   ],
 );
 
+export interface RuleVersionChange {
+  ruleId: string;
+  fingerprint: string;
+  previousVersion: string;
+  currentVersion: string;
+  previousSeverity: SeverityLevel;
+  currentSeverity: SeverityLevel;
+}
+
 export interface AuditSummaryCounts {
   critical: number;
   high: number;
@@ -178,6 +187,7 @@ export interface AuditSummaryCounts {
   newCount: number;
   recurringCount: number;
   resolvedCount: number;
+  ruleVersionChanges?: RuleVersionChange[];
 }
 
 export interface AuditCrawlMetadata {
@@ -187,6 +197,9 @@ export interface AuditCrawlMetadata {
   sitemapErrors: string[];
   detectedTechHints: string[];
   crawlTruncated?: boolean;
+  totalRequestsMade?: number;
+  failedRequestsCount?: number;
+  totalBytesTransferred?: number;
 }
 
 export const audits = pgTable(
@@ -431,6 +444,19 @@ export interface HreflangEntry {
   href: string;
 }
 
+export interface PageExtendedSignals {
+  canonicalTagCount: number;
+  canonicalDeclarations: string[];
+  paginationNext: string | null;
+  paginationPrev: string | null;
+  pageParamValue: string | null;
+  simHash: string | null;
+  externalLinksSample: string[];
+  invalidExternalLinks: string[];
+  scriptTagsCount: number;
+  hasClientShellOnly: boolean;
+}
+
 export interface PageHeadingsSummary {
   h1: string[];
   h2: string[];
@@ -530,6 +556,8 @@ export const crawledPages = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    technicalSignals: jsonb("technical_signals")
+      .$type<PageExtendedSignals | null>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -1,0 +1,1 @@
+ALTER TABLE "crawled_pages" ADD COLUMN "technical_signals" jsonb;

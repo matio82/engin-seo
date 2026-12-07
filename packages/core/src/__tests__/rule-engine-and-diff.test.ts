@@ -68,6 +68,7 @@ function makePageRecord(
     htmlDir: "rtl",
     hasViewport: true,
     detectedTechHints: [],
+    technicalSignals: null,
     createdAt: new Date(),
     ...overrides,
   };

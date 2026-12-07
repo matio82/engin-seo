@@ -145,6 +145,10 @@ export interface EvidenceItem {
   summary: string;
   location: string;
   rawSnippet?: string;
+  declaredValue?: string | null;
+  expectedValue?: string | null;
+  actualValue?: string | null;
+  reason?: string;
 }
 
 export interface AffectedFileRef {
@@ -168,8 +172,10 @@ export interface FindingDraft {
   evidence: EvidenceItem[];
   findingType: FindingType;
   confidence: ConfidenceLevel;
+  confidenceReason?: string;
   severity: SeverityLevel;
   seoImpact: string;
   remediation: string;
   limitations: string | null;
+  falsePositiveNotes?: string[];
 }

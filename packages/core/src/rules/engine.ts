@@ -1,9 +1,14 @@
+import { buildSiteTechnicalSnapshot } from "../crawler/technical-profile.js";
 import type { FindingDraft, SeverityLevel } from "../domain/types.js";
 import { ARCHITECTURE_AND_SCHEMA_RULES } from "./architecture-and-schema-rules.js";
 import { CONTENT_AND_ONPAGE_RULES } from "./content-and-onpage-rules.js";
 import { INDEXATION_RULES } from "./indexation-rules.js";
 import { TECHNICAL_RULES } from "./technical-rules.js";
-import type { RuleEvaluationContext, SeoRule } from "./types.js";
+import type {
+  NormalizedRuleDefinition,
+  RuleEvaluationContext,
+  SeoRule,
+} from "./types.js";
 
 export const BUILTIN_SEO_RULES: ReadonlyArray<SeoRule> = [
   ...TECHNICAL_RULES,
@@ -32,9 +37,27 @@ export function sortFindingsByPriority<
   });
 }
 
+export function normalizeRuleDefinition(
+  rule: SeoRule,
+): NormalizedRuleDefinition {
+  return {
+    id: rule.id,
+    version: rule.version,
+    category: rule.category,
+    description: rule.description ?? `قانون سئو ${rule.id} در دسته ${rule.category}`,
+    preconditions: [...(rule.preconditions ?? [])],
+    detectionLogic: rule.detectionLogic ?? "ارزیابی قطعی بر اساس داده‌های خزش‌شده صفحه",
+    severity: rule.severity ?? "medium",
+    confidence: rule.confidence ?? "high",
+    impactScope: rule.impactScope ?? "single_page",
+    remediation: rule.remediation ?? "بررسی و اصلاح سیگنال‌های فنی گزارش‌شده در شواهد.",
+    falsePositiveConditions: [...(rule.falsePositiveConditions ?? [])],
+  };
+}
+
 /**
- * Extensible, versioned Rule Engine.
- * New rules or future v2 adapters can be registered without modifying crawler, DB, or UI.
+ * Extensible, versioned Rule Engine operating over a unified SiteTechnicalSnapshot
+ * with standardized rule metadata, evidence guarantees, and false-positive annotations.
  */
 export class RuleEngine {
   private readonly rules: ReadonlyArray<SeoRule>;
@@ -43,12 +66,8 @@ export class RuleEngine {
     this.rules = rules;
   }
 
-  getRegisteredRules(): ReadonlyArray<Pick<SeoRule, "id" | "version" | "category">> {
-    return this.rules.map((r) => ({
-      id: r.id,
-      version: r.version,
-      category: r.category,
-    }));
+  getRegisteredRules(): ReadonlyArray<NormalizedRuleDefinition> {
+    return this.rules.map(normalizeRuleDefinition);
   }
 
   withExtraRules(extraRules: ReadonlyArray<SeoRule>): RuleEngine {
@@ -63,13 +82,39 @@ export class RuleEngine {
   }
 
   evaluate(context: RuleEvaluationContext): FindingDraft[] {
+    const snapshot =
+      context.snapshot ??
+      buildSiteTechnicalSnapshot(
+        context.pages,
+        context.siteBaseUrl,
+        context.crawlMetadata,
+      );
+    const enrichedContext: RuleEvaluationContext = {
+      ...context,
+      snapshot,
+    };
+
     const byFingerprint = new Map<string, FindingDraft>();
 
     for (const rule of this.rules) {
-      const ruleFindings = rule.evaluate(context);
+      const def = normalizeRuleDefinition(rule);
+      const ruleFindings = rule.evaluate(enrichedContext);
       for (const draft of ruleFindings) {
         if (!byFingerprint.has(draft.fingerprint)) {
-          byFingerprint.set(draft.fingerprint, draft);
+          const fpNotes =
+            draft.falsePositiveNotes ??
+            (def.falsePositiveConditions.length > 0
+              ? def.falsePositiveConditions
+              : undefined);
+          const normalizedDraft: FindingDraft = {
+            ...draft,
+            ruleVersion: draft.ruleVersion || def.version,
+            confidenceReason:
+              draft.confidenceReason ??
+              `سطح اطمینان ${draft.confidence} بر مبنای شواهد استخراج‌شده و شرایط پیش‌فرض قانون ${rule.id}.`,
+            ...(fpNotes ? { falsePositiveNotes: fpNotes } : {}),
+          };
+          byFingerprint.set(draft.fingerprint, normalizedDraft);
         }
       }
     }

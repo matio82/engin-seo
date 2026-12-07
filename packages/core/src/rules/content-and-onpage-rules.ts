@@ -3,6 +3,7 @@ import { normalizePersianText } from "../persian/normalize.js";
 import {
   buildFindingFingerprint,
   deriveImpactScope,
+  getOrBuildSiteSnapshot,
   isIndexable200HtmlPage,
   isRootPageUrl,
   type CrawledPageRecord,
@@ -252,38 +253,49 @@ export const headingH1Rule: SeoRule = {
 
 export const duplicatePersianContentRule: SeoRule = {
   id: "CONTENT_DUPLICATE_PERSIAN",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "content",
+  description:
+    "تشخیص محتوای تکراری دقیق (SHA-256) و محتوای بسیار مشابه (SimHash Hamming <= 4) میان صفحات قابل ایندکس.",
+  preconditions: [
+    "صفحه وضعیت 200 HTML و قابل ایندکس دارد",
+    "حداقل ۳۰ کلمه برای تطابق دقیق و ۶۰ کلمه برای تطابق شبه‌تکراری دارد",
+  ],
+  detectionLogic:
+    "گروه‌بندی بر اساس contentHash یکسان و خوشه‌بندی SimHash 64-bit با فاصله همینگ <= 4 در SiteTechnicalSnapshot.",
+  falsePositiveConditions: [
+    "صفحات دارای canonical به صفحه دیگر قبلاً از مجموعه صفحات قابل ایندکس حذف شده‌اند",
+    "در صفحات CSR که پوسته HTML مشابه دارند، شباهت فقط در متن خام دیده می‌شود",
+  ],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
-    const indexableWithContent = ctx.pages.filter(
-      (p) => isIndexable200HtmlPage(p) && p.contentHash && p.wordCount >= 30,
-    );
-    const dupClusters = groupByNormalizedKey(
-      indexableWithContent,
-      (p) => p.contentHash,
-    );
-    if (dupClusters.length === 0) return [];
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const findings: FindingDraft[] = [];
 
-    const affectedUrls = dupClusters.flatMap((c) => c.pages.map((p) => p.url));
-    return [
-      {
+    if (snapshot.exactDuplicateClusters.length > 0) {
+      const affectedUrls = snapshot.exactDuplicateClusters.flatMap((c) =>
+        c.pages.map((p) => p.page.url),
+      );
+      findings.push({
         fingerprint: buildFindingFingerprint(this.id, "exact-normalized-dup"),
         ruleId: this.id,
         ruleVersion: this.version,
         title: "محتوای تکراری میان صفحات قابل ایندکس",
-        description: `تعداد ${dupClusters.length} خوشه محتوای یکسان (پس از نرمال‌سازی یونیکد فارسی) در ${affectedUrls.length} صفحه شناسایی شد.`,
+        description: `تعداد ${snapshot.exactDuplicateClusters.length} خوشه محتوای یکسان (پس از نرمال‌سازی یونیکد فارسی) در ${affectedUrls.length} صفحه شناسایی شد.`,
         diagnosticLogic:
           "تطابق هش SHA-256 متن قابل مشاهده صفحه پس از نرمال‌سازی ی/ک/ارقام/نیم‌فاصله میان صفحات با >= 30 کلمه.",
         impactScope: "multi_page",
         affectedUrls,
         affectedFiles: [],
-        evidence: dupClusters.slice(0, 10).map((c) => ({
+        evidence: snapshot.exactDuplicateClusters.slice(0, 10).map((c) => ({
           kind: "html",
-          location: c.pages.map((p) => p.url).slice(0, 3).join(" , "),
-          summary: `${c.pages.length} صفحه با محتوای یکسان (${c.pages[0]?.wordCount ?? 0} کلمه)`,
+          location: c.pages.map((p) => p.page.url).slice(0, 3).join(" , "),
+          actualValue: c.hash,
+          reason: `تطابق دقیق محتوای ${c.pages.length} صفحه`,
+          summary: `${c.pages.length} صفحه با محتوای یکسان (${c.pages[0]?.content.wordCount ?? 0} کلمه)`,
         })),
-        findingType: "probable",
+        findingType: "definite",
         confidence: "high",
+        confidenceReason: "تطابق کامل هش SHA-256 متن نرمال‌شده در صفحات مستقل.",
         severity: "medium",
         seoImpact:
           "محتوای تکراری باعث رقابت داخلی صفحات (Cannibalization) و اتلاف بودجه خزش می‌شود.",
@@ -291,23 +303,65 @@ export const duplicatePersianContentRule: SeoRule = {
           "صفحات تکراری را با canonical یا ریدایرکت 301 به نسخه اصلی هدایت کنید یا محتوای اختصاصی برای هر کدام بنویسید.",
         limitations:
           "بررسی بر اساس متن HTML است؛ در صفحاتی که بدنه اصلی با JS لود می‌شود ممکن است فقط پوسته مشترک یکسان دیده شود.",
-      },
-    ];
+      });
+    }
+
+    if (snapshot.nearDuplicateClusters.length > 0) {
+      const affectedUrls = snapshot.nearDuplicateClusters.flatMap((c) =>
+        c.pages.map((p) => p.page.url),
+      );
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "simhash-near-dup"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "محتوای بسیار مشابه (Near-Duplicate) میان چند صفحه",
+        description: `تعداد ${snapshot.nearDuplicateClusters.length} خوشه محتوای نزدیک به هم (SimHash) در ${affectedUrls.length} صفحه شناسایی شد.`,
+        diagnosticLogic:
+          "محاسبه فاصله همینگ <= 4 روی SimHash 64 بیتی متن نرمال‌شده برای صفحات >= 60 کلمه.",
+        impactScope: "multi_page",
+        affectedUrls,
+        affectedFiles: [],
+        evidence: snapshot.nearDuplicateClusters.slice(0, 10).map((c) => ({
+          kind: "html",
+          location: c.pages.map((p) => p.page.url).slice(0, 3).join(" , "),
+          actualValue: `hamming<=${c.maxDistance}`,
+          reason: `شباهت متنی بالا (فاصله SimHash <= ${c.maxDistance} از ۶۴ بیت)`,
+          summary: `${c.pages.length} صفحه با محتوای بسیار مشابه (فاصله همینگ ${c.maxDistance})`,
+        })),
+        findingType: "probable",
+        confidence: "medium",
+        confidenceReason: "تشخیص شباهت ساختاری متن با SimHash که نیازمند مرور تفاوت‌های معنایی است.",
+        severity: "medium",
+        seoImpact:
+          "صفحات بسیار مشابه با تغییرات جزئی می‌توانند بودجه خزش را هدر دهند و سیگنال رتبه‌بندی را تقسیم کنند.",
+        remediation:
+          "صفحات هم‌پوشان را ادغام کنید یا بخش‌های اختصاصی متمایز و ساختار canonical شفاف اضافه نمایید.",
+        limitations:
+          "صفحات قالب‌بندی‌شده با متن مشترک زیاد (مثل جداول مشخصات یا قالب‌های کوتاه) ممکن است شباهت بالا نشان دهند.",
+      });
+    }
+
+    return findings;
   },
 };
 
 export const thinHtmlContentRule: SeoRule = {
   id: "CONTENT_THIN_HTML",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "content",
+  description: "شناسایی صفحات قابل ایندکس با محتوای متنی کم در HTML اولیه و تفکیک صفحات CSR/SPA.",
+  preconditions: ["صفحه 200 HTML قابل ایندکس غیر از صفحه اصلی", "تعداد کلمات < 150"],
+  detectionLogic:
+    "بررسی prof.content.isThin و تفکیک صفحات دارای پوسته JS (hasClientShellOnly) از صفحات استاتیک کم‌محتوا.",
+  falsePositiveConditions: [
+    "صفحات ابزار/تماس عمداً کوتاه یا صفحات CSR که متن اصلی را با جاوااسکریپت لود می‌کنند",
+  ],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
-    const thinPages = ctx.pages.filter(
-      (p) =>
-        isIndexable200HtmlPage(p) &&
-        !isRootPageUrl(p.normalizedUrl, ctx.siteBaseUrl) &&
-        p.wordCount < 150,
-    );
-    if (thinPages.length === 0) return [];
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const thinProfiles = snapshot.profiles.filter((p) => p.content.isThin);
+    if (thinProfiles.length === 0) return [];
+
+    const hasSpaShell = thinProfiles.some((p) => p.content.hasClientShellOnly);
 
     return [
       {
@@ -315,26 +369,33 @@ export const thinHtmlContentRule: SeoRule = {
         ruleId: this.id,
         ruleVersion: this.version,
         title: "صفحات با متن HTML کم (نیازمند بررسی انسانی)",
-        description: `تعداد ${thinPages.length} صفحه قابل ایندکس در HTML اولیه کمتر از ۱۵۰ کلمه متن دارند.`,
+        description: `تعداد ${thinProfiles.length} صفحه قابل ایندکس در HTML اولیه کمتر از ۱۵۰ کلمه متن دارند.`,
         diagnosticLogic:
           "شمارش کلمات متن قابل مشاهده HTML پس از نرمال‌سازی فارسی (< 150 کلمه).",
-        impactScope: deriveImpactScope(thinPages.length),
-        affectedUrls: thinPages.map((p) => p.url),
+        impactScope: deriveImpactScope(thinProfiles.length),
+        affectedUrls: thinProfiles.map((p) => p.page.url),
         affectedFiles: [],
-        evidence: thinPages.slice(0, 12).map((p) => ({
+        evidence: thinProfiles.slice(0, 12).map((p) => ({
           kind: "html",
-          location: p.url,
-          summary: `تعداد کلمات HTML: ${p.wordCount}`,
+          location: p.page.url,
+          actualValue: `${p.content.wordCount} words`,
+          reason: p.content.hasClientShellOnly
+            ? "احتمال رندر سمت کلاینت (پوسته SPA با اسکریپت‌های متعدد)"
+            : "حجم متن اولیه HTML کمتر از ۱۵۰ کلمه است",
+          summary: `تعداد کلمات HTML: ${p.content.wordCount}${p.content.hasClientShellOnly ? " (پوسته CSR/SPA)" : ""}`,
         })),
         findingType: "needs_human_review",
         confidence: "low",
+        confidenceReason: hasSpaShell
+          ? "نشانه‌های پوسته جاوااسکریپتی (SPA/CSR) مشاهده شده؛ محتوای نهایی ممکن است پس از رندر مرورگر کامل باشد."
+          : "کوتاه‌بودن متن ممکن است ناشی از ماهیت صفحه (تماس/ابزار) یا رندر سمت کلاینت باشد.",
         severity: "low",
         seoImpact:
           "اگر این صفحات قرار است روی کلمات کلیدی رقابت کنند، محتوای کم می‌تواند مانع رتبه‌گیری شود.",
         remediation:
           "بررسی کنید که آیا محتوای صفحه عمداً کوتاه است (مثل صفحه تماس/ابزار) یا با جاوااسکریپت لود می‌شود؛ برای صفحات محتوایی یا دسته‌بندی، توضیحات مفید اضافه کنید.",
         limitations:
-          "خزنده MVP رندر JavaScript ندارد و تحلیل معنایی محتوای فارسی در MVP انجام نمی‌شود؛ صفحات تعاملی یا CSR ممکن است در مرورگر متن بیشتری داشته باشند.",
+          "خزنده HTML اولیه را بررسی می‌کند و صفحات CSR ممکن است در مرورگر متن بیشتری داشته باشند.",
       },
     ];
   },

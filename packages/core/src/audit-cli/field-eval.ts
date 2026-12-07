@@ -447,6 +447,7 @@ function makeEvalPageRecord(
     htmlDir: null,
     hasViewport: false,
     detectedTechHints: [],
+    technicalSignals: null,
     createdAt: new Date(),
     ...partial,
   };

@@ -1,8 +1,8 @@
 import type { FindingDraft } from "../domain/types.js";
 import {
   buildFindingFingerprint,
-  buildInlinkSourceMap,
   deriveImpactScope,
+  getOrBuildSiteSnapshot,
   isHtml200Page,
   isIndexable200HtmlPage,
   isRootPageUrl,
@@ -138,7 +138,8 @@ export const lowInternalInlinksBottleneckRule: SeoRule = {
     );
     if (bottleneckPages.length === 0) return [];
 
-    const inlinkMap = buildInlinkSourceMap(ctx.pages);
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const inlinkMap = snapshot.inlinkSources;
 
     return [
       {
@@ -418,11 +419,70 @@ export const missingHomepageEntitySchemaRule: SeoRule = {
   },
 };
 
+export const paginationIssuesRule: SeoRule = {
+  id: "ARCH_PAGINATION_ISSUES",
+  version: "1.0.0",
+  category: "architecture",
+  description:
+    "بررسی صفحه‌بندی (Pagination) و تشخیص خطای رایج تنظیم canonical صفحات صفحه ۲ به بعد به صفحه اول.",
+  preconditions: [
+    "صفحه وضعیت 200 HTML دارد",
+    "صفحه دارای پارامتر/مسیر صفحه‌بندی (?page=, /page/N) یا rel=next/prev است",
+  ],
+  detectionLogic:
+    "تطبیق صفحات صفحه‌بندی‌شده با canonicalNormalized؛ در صورتی که صفحه ?page=2 به صفحه دیگر یا صفحه ۱ canonical شود، ثبت خطا می‌شود.",
+  falsePositiveConditions: [
+    "استفاده عمدی از صفحه View-All که canonical همه صفحات به نسخه View-All اشاره می‌کند",
+  ],
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const mismatched = snapshot.profiles.filter(
+      (p) => p.isHtml200 && p.pagination.canonicalMismatchOnPaginated,
+    );
+    if (mismatched.length === 0) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "paginated-non-self-canonical"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "تنظیم اشتباه Canonical در صفحات صفحه‌بندی (Pagination)",
+        description: `در ${mismatched.length} صفحه صفحه‌بندی‌شده، تگ canonical به جای خود صفحه به آدرس دیگری (معمولاً صفحه اول) اشاره دارد.`,
+        diagnosticLogic:
+          "بررسی صفحات دارای pageParamValue یا rel=next/prev که canonicalNormalized آن‌ها با خود صفحه برابر نیست.",
+        impactScope: deriveImpactScope(mismatched.length),
+        affectedUrls: mismatched.map((p) => p.page.url),
+        affectedFiles: [],
+        evidence: mismatched.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.page.url,
+          declaredValue: p.canonical.declaredUrl,
+          expectedValue: p.canonical.expectedSelfUrl,
+          reason: "صفحات صفحه‌بندی‌شده نباید به صفحه ۱ canonical شوند، مگر صفحه مقصد View-All کامل باشد.",
+          summary: `صفحه ${p.pagination.pageParamValue ?? "صفحه‌بندی"} دارای canonical=${p.canonical.declaredUrl} (مورد انتظار: ${p.page.url})`,
+        })),
+        findingType: "probable",
+        confidence: "medium",
+        confidenceReason:
+          "مگر اینکه مقصد یک صفحه View-All واقعی باشد، canonical کردن صفحات صفحه‌بندی به صفحه ۱ مانع ایندکس لینک‌های صفحات بعدی می‌شود.",
+        severity: "medium",
+        seoImpact:
+          "ربات گوگل صفحات ۲ به بعد را از ایندکس خارج می‌کند و محصولات/مقالات موجود در آن صفحات کشف یا رتبه‌بندی نمی‌شوند.",
+        remediation:
+          "برای هر صفحه از سری صفحه‌بندی، canonical خودارجاع (Self-referencing) تنظیم کنید.",
+        limitations:
+          "در صورت وجود صفحه View-All واقعی با کل اقلام، ارجاع canonical به آن قابل قبول است.",
+      },
+    ];
+  },
+};
+
 export const ARCHITECTURE_AND_SCHEMA_RULES: SeoRule[] = [
   deepClickDepthRule,
   lowInternalInlinksBottleneckRule,
   parameterizedCrawlBudgetWasteRule,
   nonCanonicalInternalLinksRule,
+  paginationIssuesRule,
   incompleteSchemaRichResultRule,
   missingHomepageEntitySchemaRule,
 ];

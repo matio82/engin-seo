@@ -1,8 +1,8 @@
 import type { FindingDraft } from "../domain/types.js";
 import {
   buildFindingFingerprint,
-  buildInlinkSourceMap,
   deriveImpactScope,
+  getOrBuildSiteSnapshot,
   type RuleEvaluationContext,
   type SeoRule,
 } from "./types.js";
@@ -89,7 +89,8 @@ export const techBrokenInternalLinksRule: SeoRule = {
   version: "1.0.0",
   category: "technical",
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
-    const inlinkSources = buildInlinkSourceMap(ctx.pages);
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const inlinkSources = snapshot.inlinkSources;
     const broken = ctx.pages.filter(
       (p) =>
         !p.blockedByRobots &&
@@ -213,7 +214,8 @@ export const techInternalRedirectLinksRule: SeoRule = {
   version: "1.0.0",
   category: "technical",
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
-    const inlinkSources = buildInlinkSourceMap(ctx.pages);
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const inlinkSources = snapshot.inlinkSources;
     const singleHopRedirects = ctx.pages.filter(
       (p) => p.redirectChain.length === 1 && p.statusCode !== 310,
     );
@@ -255,9 +257,58 @@ export const techInternalRedirectLinksRule: SeoRule = {
   },
 };
 
+export const techInvalidExternalLinksRule: SeoRule = {
+  id: "TECH_INVALID_EXTERNAL_LINKS",
+  version: "1.0.0",
+  category: "technical",
+  description: "شناسایی لینک‌های خروجی خارجی با ساختار URL خراب یا غیرقابل‌تجزیه در صفحات خزش‌شده.",
+  preconditions: ["صفحه وضعیت 200 HTML دارد و تگ <a> با نشانی http(s) یا // نامعتبر دارد"],
+  detectionLogic: "استخراج hrefهای خارجی که هنگام تجزیه URL استاندارد با خطا مواجه می‌شوند.",
+  falsePositiveConditions: ["لینک‌های قالب‌های داینامیک جایگزین‌نشده یا ویژگی‌های متادیتای غیراستاندارد"],
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const affected = snapshot.profiles.filter(
+      (p) => p.isHtml200 && p.links.invalidExternalLinks.length > 0,
+    );
+    if (affected.length === 0) return [];
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "malformed-external-href"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "لینک‌های خروجی با ساختار نشانی نامعتبر",
+        description: `در ${affected.length} صفحه لینک‌های خروجی با ساختار URL نامعتبر شناسایی شد.`,
+        diagnosticLogic:
+          "بررسی hrefهای دارای پیشوند http/https یا // که ساختار URL معتبر ندارند.",
+        impactScope: deriveImpactScope(affected.length),
+        affectedUrls: affected.map((p) => p.page.url),
+        affectedFiles: [],
+        evidence: affected.slice(0, 12).map((p) => ({
+          kind: "html",
+          location: p.page.url,
+          declaredValue: p.links.invalidExternalLinks.join(" | "),
+          reason: "نشانی لینک خارجی قابل پارس به URL استاندارد نیست.",
+          summary: `لینک نامعتبر: ${p.links.invalidExternalLinks[0]}`,
+        })),
+        findingType: "definite",
+        confidence: "high",
+        confidenceReason: "خطای نحوی مستقیم در صفت href صفحه HTML مشاهده شده است.",
+        severity: "low",
+        seoImpact:
+          "لینک‌های خراب تجربه کاربر و کیفیت خروجی صفحه را کاهش می‌دهند.",
+        remediation:
+          "نشانی‌های خارجی خراب را اصلاح یا حذف کنید تا فقط لینک‌های معتبر HTTP(S) منتشر شوند.",
+        limitations: null,
+      },
+    ];
+  },
+};
+
 export const TECHNICAL_RULES: SeoRule[] = [
   tech5xxErrorsRule,
   techBrokenInternalLinksRule,
   techRedirectLoopOrChainRule,
   techInternalRedirectLinksRule,
+  techInvalidExternalLinksRule,
 ];

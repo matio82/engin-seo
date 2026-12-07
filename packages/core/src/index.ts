@@ -23,6 +23,7 @@ export * from "./sites/verification.js";
 export * from "./crawler/robots.js";
 export * from "./crawler/sitemap.js";
 export * from "./crawler/html-extractor.js";
+export * from "./crawler/technical-profile.js";
 export * from "./crawler/crawl-service.js";
 export * from "./rules/types.js";
 export * from "./rules/technical-rules.js";

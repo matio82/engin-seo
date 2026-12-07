@@ -353,6 +353,9 @@ export class SeoCrawlerService {
       const pageRows: Array<typeof crawledPages.$inferInsert> = [];
       const inboundCountMap = new Map<string, number>();
       const techHintsAggregate = new Set<string>();
+      let totalRequestsMade = 0;
+      let failedRequestsCount = 0;
+      let totalBytesTransferred = 0;
 
       while (
         (bfsQueue.length > 0 || sitemapFallbackQueue.length > 0) &&
@@ -406,7 +409,12 @@ export class SeoCrawlerService {
         }
 
         try {
+          totalRequestsMade += 1;
           const res = await safeFetch(candidate.url, fetchOpts);
+          totalBytesTransferred += res.body.length;
+          if (res.statusCode >= 500 || res.statusCode === 310) {
+            failedRequestsCount += 1;
+          }
           const finalNorm = normalizeUrlForComparison(res.finalUrl);
           visitedNormalized.add(finalNorm);
           const contentType = res.headers["content-type"] ?? null;
@@ -523,8 +531,10 @@ export class SeoCrawlerService {
             htmlDir: extracted.htmlDir,
             hasViewport: extracted.hasViewport,
             detectedTechHints: extracted.detectedTechHints,
+            technicalSignals: extracted.technicalSignals,
           });
         } catch (err) {
+          failedRequestsCount += 1;
           pageRows.push({
             workspaceId: scope.workspaceId,
             siteId: site.id,
@@ -564,6 +574,9 @@ export class SeoCrawlerService {
         sitemapErrors,
         detectedTechHints,
         crawlTruncated,
+        totalRequestsMade,
+        failedRequestsCount,
+        totalBytesTransferred,
       };
 
       const analysis = await this.analysisService.evaluateAndPersistAudit(
