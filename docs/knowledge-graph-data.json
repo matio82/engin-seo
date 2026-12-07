@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T17:28:50.773Z",
-  "gitSha": "1f21b26",
+  "generatedAt": "2026-12-07T21:17:44.969Z",
+  "gitSha": "b21d77e",
   "metrics": {
     "nodeCount": 62,
     "edgeCount": 162,
@@ -21,7 +21,7 @@
     "valid": true,
     "danglingEdges": [],
     "missingFiles": [],
-    "checkedAt": "2026-12-07T17:28:50.831Z"
+    "checkedAt": "2026-12-07T21:17:45.105Z"
   },
   "nodes": [
     {

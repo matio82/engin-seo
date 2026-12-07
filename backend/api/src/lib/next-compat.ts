@@ -118,16 +118,24 @@ export class NextResponse extends Response {
 
 /**
  * Schedules a non-blocking background task after the HTTP response is sent.
+ * Uses Vercel Fluid Compute waitUntil when available, falling back to microtask.
  */
 export function after(task: () => void | Promise<void>): void {
-  queueMicrotask(() => {
-    Promise.resolve()
-      .then(task)
-      .catch((err) => {
-        console.error(
-          "[api:after] Background task failed:",
-          err instanceof Error ? err.message : err,
-        );
-      });
-  });
+  const promise = Promise.resolve()
+    .then(task)
+    .catch((err) => {
+      console.error(
+        "[api:after] Background task failed:",
+        err instanceof Error ? err.message : err,
+      );
+    });
+
+  const ctxSymbol = Symbol.for("@vercel/request-context");
+  const vercelCtx = (
+    globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } }>
+  )[ctxSymbol]?.get?.();
+
+  if (typeof vercelCtx?.waitUntil === "function") {
+    vercelCtx.waitUntil(promise);
+  }
 }
