@@ -71,11 +71,14 @@ export interface GeminiAIProviderConfig {
   fallbackModels?: readonly string[] | undefined;
   timeoutMs?: number;
   maxRetriesPerModel?: number;
+  transientBackoffMs?: number;
   transport?: GeminiInteractionsTransport;
 }
 
 const DEFAULT_FALLBACK_MODELS: readonly AllowedGeminiModel[] = [
   "gemini-3.5-flash-lite",
+  "gemini-4-neon",
+  "gemini-4-carbon",
 ];
 
 function isTransientCapacityError(messageText: string): boolean {
@@ -171,6 +174,8 @@ export class GeminiAIProvider implements AIProvider {
   private readonly fallbackModels: readonly AllowedGeminiModel[];
   private readonly timeoutMs: number;
   private readonly maxRetriesPerModel: number;
+  private readonly transientBackoffMs: number;
+  private readonly usesCustomTransport: boolean;
   private readonly transport: GeminiInteractionsTransport | null;
 
   constructor(config: GeminiAIProviderConfig = {}) {
@@ -184,6 +189,9 @@ export class GeminiAIProvider implements AIProvider {
       .filter((model) => model !== this.defaultModel);
     this.timeoutMs = config.timeoutMs ?? 45_000;
     this.maxRetriesPerModel = config.maxRetriesPerModel ?? 1;
+    this.usesCustomTransport = Boolean(config.transport);
+    this.transientBackoffMs =
+      config.transientBackoffMs ?? (this.usesCustomTransport ? 0 : 1_500);
 
     if (config.transport) {
       this.transport = config.transport;
@@ -288,80 +296,121 @@ export class GeminiAIProvider implements AIProvider {
           ...this.fallbackModels.filter((m) => m !== validatedModel),
         ];
 
-    for (let idx = 0; idx < candidateModels.length; idx += 1) {
-      const candidate = candidateModels[idx]!;
-      const hasNextFallback = idx < candidateModels.length - 1;
-      try {
-        return await this.invokeSingleModel(
-          candidate,
-          params,
-          jsonSchema,
-          generationConfig,
-        );
-      } catch (error) {
-        if (error instanceof AiGuardError) {
-          const supportsMinimalThinking = candidate !== "gemini-4-hydrogen";
-          const retryThinkingLevel: "minimal" | "low" = supportsMinimalThinking
-            ? "minimal"
-            : "low";
-          const retryTokens = Math.max(generationConfig.max_output_tokens, 6144);
-          const canRetryForThinkingBudget =
-            error.code === "PROVIDER_ERROR" &&
-            (generationConfig.thinking_level !== retryThinkingLevel ||
-              generationConfig.max_output_tokens < retryTokens);
+    const passes: AllowedGeminiModel[][] = [candidateModels];
+    if (
+      !this.usesCustomTransport &&
+      this.maxRetriesPerModel > 0 &&
+      this.transientBackoffMs > 0
+    ) {
+      passes.push(candidateModels.slice(0, 2));
+    }
 
-          if (canRetryForThinkingBudget) {
-            try {
-              return await this.invokeSingleModel(
-                candidate,
-                params,
-                jsonSchema,
-                {
-                  max_output_tokens: retryTokens,
-                  thinking_level: retryThinkingLevel,
-                },
-              );
-            } catch (retryErr) {
-              if (hasNextFallback && retryErr instanceof AiGuardError && retryErr.code === "PROVIDER_ERROR") {
-                continue;
-              }
-              throw retryErr;
-            }
-          }
-          if (hasNextFallback && error.code === "PROVIDER_ERROR") {
-            continue;
-          }
-          throw error;
-        }
+    let lastTransientMessage: string | null = null;
 
-        const redactedErr = redactSensitiveData(error) as {
-          message?: string;
-          name?: string;
-        };
-        const messageText =
-          redactedErr.message ?? "خطا در ارتباط با سرویس Gemini";
-
-        if (hasNextFallback && isTransientCapacityError(messageText)) {
-          continue;
-        }
-
-        if (
-          messageText.toLowerCase().includes("timeout") ||
-          messageText.toLowerCase().includes("aborted")
-        ) {
-          throw new AiGuardError(
-            "زمان انتظار پاسخ از سرویس هوش مصنوعی به پایان رسید.",
-            "TIMEOUT",
-            504,
-          );
-        }
-
-        throw new AiGuardError(
-          `ارتباط با سرویس هوش مصنوعی با خطا مواجه شد: ${messageText}`,
-          "PROVIDER_ERROR",
-          502,
+    for (let passIdx = 0; passIdx < passes.length; passIdx += 1) {
+      const passModels = passes[passIdx]!;
+      const hasNextPass = passIdx < passes.length - 1;
+      if (passIdx > 0) {
+        await new Promise<void>((resolve) =>
+          setTimeout(resolve, this.transientBackoffMs),
         );
       }
+
+      for (let idx = 0; idx < passModels.length; idx += 1) {
+        const candidate = passModels[idx]!;
+        const hasNextFallback = idx < passModels.length - 1 || hasNextPass;
+        try {
+          return await this.invokeSingleModel(
+            candidate,
+            params,
+            jsonSchema,
+            generationConfig,
+          );
+        } catch (error) {
+          if (error instanceof AiGuardError) {
+            const supportsMinimalThinking = candidate !== "gemini-4-hydrogen";
+            const retryThinkingLevel: "minimal" | "low" = supportsMinimalThinking
+              ? "minimal"
+              : "low";
+            const retryTokens = Math.max(generationConfig.max_output_tokens, 6144);
+            const canRetryForThinkingBudget =
+              error.code === "PROVIDER_ERROR" &&
+              (generationConfig.thinking_level !== retryThinkingLevel ||
+                generationConfig.max_output_tokens < retryTokens);
+
+            if (canRetryForThinkingBudget) {
+              try {
+                return await this.invokeSingleModel(
+                  candidate,
+                  params,
+                  jsonSchema,
+                  {
+                    max_output_tokens: retryTokens,
+                    thinking_level: retryThinkingLevel,
+                  },
+                );
+              } catch (retryErr) {
+                if (
+                  hasNextFallback &&
+                  retryErr instanceof AiGuardError &&
+                  retryErr.code === "PROVIDER_ERROR"
+                ) {
+                  continue;
+                }
+                throw retryErr;
+              }
+            }
+            if (hasNextFallback && error.code === "PROVIDER_ERROR") {
+              continue;
+            }
+            throw error;
+          }
+
+          const redactedErr = redactSensitiveData(error) as {
+            message?: string;
+            name?: string;
+          };
+          const messageText =
+            redactedErr.message ?? "خطا در ارتباط با سرویس Gemini";
+
+          if (isTransientCapacityError(messageText)) {
+            lastTransientMessage = messageText;
+            if (hasNextFallback) {
+              continue;
+            }
+            throw new AiGuardError(
+              "سرویس هوش مصنوعی جمینی موقتاً با ترافیک بالا (503 / محدودیت موقت) روبه‌رو است. لطفاً چند ثانیه بعد دوباره تلاش کنید.",
+              "PROVIDER_ERROR",
+              503,
+            );
+          }
+
+          if (
+            messageText.toLowerCase().includes("timeout") ||
+            messageText.toLowerCase().includes("aborted")
+          ) {
+            throw new AiGuardError(
+              "زمان انتظار پاسخ از سرویس هوش مصنوعی به پایان رسید.",
+              "TIMEOUT",
+              504,
+            );
+          }
+
+          throw new AiGuardError(
+            `ارتباط با سرویس هوش مصنوعی با خطا مواجه شد: ${messageText}`,
+            "PROVIDER_ERROR",
+            502,
+          );
+        }
+      }
+    }
+
+    if (lastTransientMessage) {
+      throw new AiGuardError(
+        "سرویس هوش مصنوعی جمینی موقتاً با ترافیک بالا (503 / محدودیت موقت) روبه‌رو است. لطفاً چند ثانیه بعد دوباره تلاش کنید.",
+        "PROVIDER_ERROR",
+        503,
+      );
     }
 
     throw new AiGuardError(

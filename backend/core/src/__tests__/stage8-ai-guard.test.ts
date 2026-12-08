@@ -300,6 +300,25 @@ describe("Stage 8: 7-Layer AI Guard, Gemini 4 Interactions Provider & Tenant Quo
     expect(attemptedModels).toEqual(["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
     expect(result.modelVersion).toBe("gemini-3.5-flash-lite");
     expect(result.usage.inputTokens).toBe(90);
+
+    // When all candidate models hit 503 capacity limits, surface clean 503 Persian message
+    const allDownProvider = new GeminiAIProvider({
+      defaultModel: "gemini-4-hydrogen",
+      fallbackModels: ["gemini-3.5-flash-lite"],
+      transport: {
+        async createInteraction(params) {
+          throw new Error(`503 ${params.model} is currently experiencing high demand`);
+        },
+      },
+    });
+    await expect(
+      allDownProvider.executeGuardedInteraction({
+        taskType: "interpret_audit",
+        systemInstruction: "system",
+        inputText: "input",
+        maxOutputTokens: 1024,
+      }),
+    ).rejects.toMatchObject({ code: "PROVIDER_ERROR", statusCode: 503 });
   });
 
   it("quarantines untrusted site data, redacts tokens, and strips hallucinated references", async () => {
