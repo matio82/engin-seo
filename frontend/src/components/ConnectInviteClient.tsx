@@ -107,34 +107,13 @@ export function ConnectInviteClient({
       </div>
 
       {notice && (
-        <div
-          style={{
-            background: "#f0fdfa",
-            color: "#115e59",
-            border: "1px solid #99f6e4",
-            borderRadius: "8px",
-            padding: "10px 12px",
-            fontSize: "0.9rem",
-            marginBottom: "14px",
-          }}
-        >
+        <div className="se-alert se-alert-success" style={{ marginBottom: "14px" }}>
           {notice}
         </div>
       )}
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            background: "#fef2f2",
-            color: "#991b1b",
-            border: "1px solid #fecaca",
-            borderRadius: "8px",
-            padding: "10px 12px",
-            fontSize: "0.9rem",
-            marginBottom: "14px",
-          }}
-        >
+        <div role="alert" className="se-alert se-alert-error" style={{ marginBottom: "14px" }}>
           {error}
         </div>
       )}
@@ -159,7 +138,7 @@ export function ConnectInviteClient({
         </p>
 
         {!invite.oauthConfigured && (
-          <p style={{ margin: "0 0 10px", fontSize: "0.84rem", color: "#b45309" }}>
+          <p style={{ margin: "0 0 10px", fontSize: "0.84rem", color: "var(--warning)" }}>
             تنظیمات OAuth گوگل هنوز روی سرور تکمیل نشده است؛ لطفاً از روش دوم (DNS یا فایل متنی) استفاده کنید یا با مدیر سیستم تماس بگیرید.
           </p>
         )}

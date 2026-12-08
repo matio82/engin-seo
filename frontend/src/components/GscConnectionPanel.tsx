@@ -214,7 +214,7 @@ export function GscConnectionPanel({
   return (
     <section
       className="card"
-      style={{ marginBottom: "20px", borderColor: "#0284c7" }}
+      style={{ marginBottom: "20px", borderColor: "var(--border-gold)" }}
     >
       <div
         style={{
@@ -402,16 +402,13 @@ export function GscConnectionPanel({
 
           {generatedInviteUrl && (
             <div
+              className="se-alert se-alert-info"
               style={{
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
                 gap: "8px",
                 flexWrap: "wrap",
-                background: "#eff6ff",
-                border: "1px solid #bfdbfe",
-                borderRadius: "8px",
-                padding: "10px 12px",
                 fontSize: "0.84rem",
               }}
             >
@@ -434,34 +431,13 @@ export function GscConnectionPanel({
       )}
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            background: "#fef2f2",
-            color: "#991b1b",
-            border: "1px solid #fecaca",
-            borderRadius: "8px",
-            padding: "10px 12px",
-            fontSize: "0.88rem",
-            marginBottom: "10px",
-          }}
-        >
+        <div role="alert" className="se-alert se-alert-error" style={{ marginBottom: "10px" }}>
           {error}
         </div>
       )}
 
       {notice && (
-        <div
-          style={{
-            background: "#f0fdfa",
-            color: "#115e59",
-            border: "1px solid #99f6e4",
-            borderRadius: "8px",
-            padding: "8px 12px",
-            fontSize: "0.86rem",
-            marginBottom: "10px",
-          }}
-        >
+        <div className="se-alert se-alert-success" style={{ marginBottom: "10px" }}>
           {notice}
         </div>
       )}

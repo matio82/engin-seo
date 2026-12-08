@@ -30,6 +30,7 @@ interface DashboardClientProps {
   role: string;
   workspaces: WorkspaceSummary[];
   initialSites: SiteItem[];
+  sectionMode?: "all" | "sites" | "settings";
 }
 
 export function DashboardClient({
@@ -37,6 +38,7 @@ export function DashboardClient({
   role,
   workspaces,
   initialSites,
+  sectionMode = "all",
 }: DashboardClientProps) {
   const router = useRouter();
   const [baseUrl, setBaseUrl] = useState("");
@@ -191,94 +193,98 @@ export function DashboardClient({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "12px",
-        }}
-      >
-        {workspaces.length > 1 && (
-          <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ fontSize: "0.9rem" }}>تغییر فضای کاری:</span>
-            <select
-              className="select"
-              style={{ width: "auto" }}
-              value={activeWorkspaceId}
-              disabled={busy}
-              onChange={(e) => handleSwitchWorkspace(e.target.value)}
-            >
-              {workspaces.map((ws) => (
-                <option key={ws.workspaceId} value={ws.workspaceId}>
-                  {ws.name} ({ws.role})
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <div style={{ display: "flex", gap: "10px", marginRight: "auto" }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleLogout}
-            disabled={busy}
+      {sectionMode !== "sites" && (
+        <section className="se-card se-card-gold" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "12px",
+            }}
           >
-            {faDictionary.nav.logout}
-          </button>
-          {role === "owner" && (
+            <div>
+              <h2 style={{ margin: "0 0 4px", fontSize: "1.06rem" }}>
+                مدیریت فضای کاری فعال
+              </h2>
+              <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-muted)" }}>
+                جابه جایی بین فضاهای کاری یا مدیریت چرخه حیات داده‌ها
+              </p>
+            </div>
+            {workspaces.length > 1 && (
+              <label style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span style={{ fontSize: "0.9rem" }}>تغییر فضای کاری:</span>
+                <select
+                  className="select"
+                  style={{ width: "auto" }}
+                  value={activeWorkspaceId}
+                  disabled={busy}
+                  onChange={(e) => handleSwitchWorkspace(e.target.value)}
+                >
+                  {workspaces.map((ws) => (
+                    <option key={ws.workspaceId} value={ws.workspaceId}>
+                      {ws.name} ({ws.role})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
+              flexWrap: "wrap",
+              paddingTop: "12px",
+              borderTop: "1px solid var(--border)",
+            }}
+          >
             <button
               type="button"
-              className="btn btn-danger"
-              onClick={handleDeleteWorkspace}
+              className="btn btn-secondary"
+              onClick={handleLogout}
               disabled={busy}
             >
-              {faDictionary.dashboard.deleteWorkspaceBtn}
+              {faDictionary.nav.logout}
             </button>
-          )}
-        </div>
-      </div>
+            {role === "owner" && (
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={handleDeleteWorkspace}
+                disabled={busy}
+              >
+                {faDictionary.dashboard.deleteWorkspaceBtn}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            background: "var(--danger-soft)",
-            color: "var(--danger)",
-            padding: "10px 14px",
-            borderRadius: "8px",
-          }}
-        >
+        <div role="alert" className="se-alert se-alert-error">
           {error}
         </div>
       )}
 
       {notice && (
-        <div
-          role="status"
-          style={{
-            background: "var(--primary-soft)",
-            color: "#115e59",
-            padding: "10px 14px",
-            borderRadius: "8px",
-          }}
-        >
+        <div role="status" className="se-alert se-alert-success">
           {notice}
         </div>
       )}
 
-      {role !== "viewer" && (
-        <section className="card">
-          <h2 style={{ margin: "0 0 14px", fontSize: "1.05rem" }}>
+      {sectionMode !== "settings" && role !== "viewer" && (
+        <section className="se-card se-card-gold">
+          <h2 style={{ margin: "0 0 14px", fontSize: "1.08rem" }}>
             {faDictionary.dashboard.registerSiteTitle}
           </h2>
           <form
             onSubmit={handleCreateSite}
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 220px auto",
+              gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
               gap: "12px",
               alignItems: "end",
             }}
@@ -319,127 +325,147 @@ export function DashboardClient({
               </select>
             </label>
 
-            <button type="submit" className="btn btn-primary" disabled={busy}>
+            <button type="submit" className="btn btn-gold" disabled={busy}>
               {faDictionary.dashboard.registerSiteBtn}
             </button>
           </form>
         </section>
       )}
 
-      <section className="card">
-        <h2 style={{ margin: "0 0 14px", fontSize: "1.05rem" }}>
-          {faDictionary.dashboard.sitesListTitle}
-        </h2>
-        {initialSites.length === 0 ? (
-          <p style={{ margin: 0, color: "var(--text-muted)" }}>
-            {faDictionary.dashboard.emptySites}
-          </p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {initialSites.map((site) => (
-              <div
-                key={site.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: "10px",
-                  padding: "14px",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "12px",
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      marginBottom: "6px",
-                    }}
-                  >
-                    <strong className="mono">{site.domain}</strong>
-                    <span
-                      className={`badge ${
-                        site.ownershipStatus === "verified"
-                          ? "badge-teal"
-                          : "badge-amber"
-                      }`}
-                    >
-                      {
-                        faDictionary.dashboard.ownershipStatus[
-                          site.ownershipStatus
-                        ]
-                      }
-                    </span>
-                    <span className="badge badge-slate">
-                      {
-                        faDictionary.dashboard.verificationMethods[
-                          site.verificationMethod
-                        ]
-                      }
-                    </span>
-                    <span className="badge badge-slate">
-                      زمان‌بندی:{" "}
-                      {faDictionary.scheduleIntervals[site.scheduleInterval]}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                    {faDictionary.dashboard.verificationTokenLabel}:{" "}
-                    <code className="mono">{site.verificationToken}</code>
-                  </div>
-                  {site.lastAuditStatus && (
-                    <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "4px" }}>
-                      آخرین خزش: <span className="mono">{site.lastAuditStatus}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <Link
-                    href={`/dashboard/sites/${site.id}`}
-                    className="btn btn-secondary"
-                  >
-                    {faDictionary.dashboard.viewSiteBtn}
-                  </Link>
-                  {role !== "viewer" && (
-                    <>
-                      {site.ownershipStatus !== "verified" ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={busy}
-                          onClick={() => handleVerifySite(site.id)}
-                        >
-                          {faDictionary.dashboard.verifyBtn}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={busy}
-                          onClick={() => handleStartCrawl(site.id)}
-                        >
-                          {faDictionary.dashboard.startCrawlBtn}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-danger"
-                        disabled={busy}
-                        onClick={() => handleDeleteSite(site.id)}
-                      >
-                        {faDictionary.dashboard.deleteSiteBtn}
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
+      {sectionMode !== "settings" && (
+        <section className="se-card">
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "14px",
+              flexWrap: "wrap",
+              gap: "8px",
+            }}
+          >
+            <h2 style={{ margin: 0, fontSize: "1.08rem" }}>
+              {faDictionary.dashboard.sitesListTitle}
+            </h2>
+            <span className="badge badge-gold se-num">
+              {initialSites.length} وب‌سایت فعال
+            </span>
           </div>
-        )}
-      </section>
+          {initialSites.length === 0 ? (
+            <p style={{ margin: 0, color: "var(--text-muted)" }}>
+              {faDictionary.dashboard.emptySites}
+            </p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {initialSites.map((site) => (
+                <div
+                  key={site.id}
+                  style={{
+                    border: "1px solid var(--border-gold)",
+                    background: "var(--surface-muted)",
+                    borderRadius: "12px",
+                    padding: "16px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        flexWrap: "wrap",
+                        marginBottom: "6px",
+                      }}
+                    >
+                      <strong className="mono" style={{ fontSize: "1.02rem" }}>
+                        {site.domain}
+                      </strong>
+                      <span
+                        className={`badge ${
+                          site.ownershipStatus === "verified"
+                            ? "badge-teal"
+                            : "badge-amber"
+                        }`}
+                      >
+                        {
+                          faDictionary.dashboard.ownershipStatus[
+                            site.ownershipStatus
+                          ]
+                        }
+                      </span>
+                      <span className="badge badge-slate">
+                        {
+                          faDictionary.dashboard.verificationMethods[
+                            site.verificationMethod
+                          ]
+                        }
+                      </span>
+                      <span className="badge badge-gold">
+                        زمان‌بندی:{" "}
+                        {faDictionary.scheduleIntervals[site.scheduleInterval]}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                      {faDictionary.dashboard.verificationTokenLabel}:{" "}
+                      <code className="mono">{site.verificationToken}</code>
+                    </div>
+                    {site.lastAuditStatus && (
+                      <div style={{ fontSize: "0.82rem", color: "var(--text-subtle)", marginTop: "4px" }}>
+                        آخرین خزش: <span className="mono">{site.lastAuditStatus}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <Link
+                      href={`/dashboard/sites/${site.id}`}
+                      className="btn btn-primary"
+                    >
+                      ورود به پنل تحلیل سایت
+                    </Link>
+                    {role !== "viewer" && (
+                      <>
+                        {site.ownershipStatus !== "verified" ? (
+                          <button
+                            type="button"
+                            className="btn btn-gold"
+                            disabled={busy}
+                            onClick={() => handleVerifySite(site.id)}
+                          >
+                            {faDictionary.dashboard.verifyBtn}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-gold"
+                            disabled={busy}
+                            onClick={() => handleStartCrawl(site.id)}
+                          >
+                            {faDictionary.dashboard.startCrawlBtn}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={busy}
+                          onClick={() => handleDeleteSite(site.id)}
+                        >
+                          {faDictionary.dashboard.deleteSiteBtn}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

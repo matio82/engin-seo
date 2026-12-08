@@ -58,13 +58,12 @@ const SEVERITY_RANK: Record<SeverityLevel, number> = {
 function severityBadgeStyle(severity: SeverityLevel): React.CSSProperties {
   switch (severity) {
     case "critical":
-      return { background: "#fee2e2", color: "#991b1b" };
+      return { background: "var(--danger-soft)", color: "var(--danger)" };
     case "high":
-      return { background: "#ffedd5", color: "#9a3412" };
     case "medium":
-      return { background: "#fef3c7", color: "#92400e" };
+      return { background: "var(--warning-soft)", color: "var(--warning)" };
     case "low":
-      return { background: "#f1f5f9", color: "#334155" };
+      return { background: "var(--surface-muted)", color: "var(--text-muted)" };
   }
 }
 
@@ -251,8 +250,8 @@ export function AuditFindingsList({
                 border: "1px solid var(--border)",
                 borderRadius: "10px",
                 padding: "16px",
-                background: isResolved ? "#f8fafc" : "#ffffff",
-                opacity: isResolved ? 0.8 : 1,
+                background: isResolved ? "var(--surface-muted)" : "var(--surface)",
+                opacity: isResolved ? 0.78 : 1,
               }}
             >
               <div

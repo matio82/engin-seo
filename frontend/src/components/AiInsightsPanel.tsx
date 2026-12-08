@@ -298,34 +298,13 @@ export function AiInsightsPanel({
           </div>
 
           {error && (
-            <div
-              role="alert"
-              style={{
-                background: "#fef2f2",
-                color: "#991b1b",
-                border: "1px solid #fecaca",
-                borderRadius: "8px",
-                padding: "10px 12px",
-                fontSize: "0.88rem",
-                marginBottom: "12px",
-              }}
-            >
+            <div role="alert" className="se-alert se-alert-error" style={{ marginBottom: "12px" }}>
               {error}
             </div>
           )}
 
           {notice && (
-            <div
-              style={{
-                background: "#f0fdfa",
-                color: "#115e59",
-                border: "1px solid #99f6e4",
-                borderRadius: "8px",
-                padding: "8px 12px",
-                fontSize: "0.85rem",
-                marginBottom: "12px",
-              }}
-            >
+            <div className="se-alert se-alert-success" style={{ marginBottom: "12px" }}>
               {notice}
             </div>
           )}
@@ -358,17 +337,7 @@ export function AiInsightsPanel({
               </div>
 
               {activeAnalysis.guardWarnings.some((w) => w.includes("تناقض")) && (
-                <div
-                  role="alert"
-                  style={{
-                    background: "var(--danger-soft)",
-                    border: "1px solid #fecaca",
-                    color: "#991b1b",
-                    borderRadius: "8px",
-                    padding: "10px 12px",
-                    fontSize: "0.84rem",
-                  }}
-                >
+                <div role="alert" className="se-alert se-alert-error">
                   <strong>هشدار تناقض منطقی در پیشنهادهای هوش مصنوعی:</strong>
                   <ul style={{ margin: "6px 0 0", paddingInlineStart: "18px" }}>
                     {activeAnalysis.guardWarnings
@@ -381,15 +350,7 @@ export function AiInsightsPanel({
               )}
 
               {activeAnalysis.guardWarnings.length > 0 && (
-                <div
-                  style={{
-                    background: "#fffbeb",
-                    border: "1px solid #fde68a",
-                    borderRadius: "8px",
-                    padding: "10px 12px",
-                    fontSize: "0.84rem",
-                  }}
-                >
+                <div className="se-alert se-alert-warning">
                   <strong>{copy.guardWarningsTitle}:</strong>
                   <ul style={{ margin: "6px 0 0", paddingInlineStart: "18px" }}>
                     {activeAnalysis.guardWarnings.map((w, idx) => (
@@ -514,7 +475,7 @@ function InterpretAuditView({ output }: { output: InterpretAuditOutput }) {
               </div>
             )}
             {item.readyArtifactFa && (
-              <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "6px", padding: "8px", fontSize: "0.83rem" }}>
+              <div style={{ background: "var(--surface-muted)", border: "1px solid var(--border-gold)", borderRadius: "8px", padding: "10px", fontSize: "0.83rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
                   <strong>خروجی آماده اجرا:</strong>
                   <CopyButton text={item.readyArtifactFa} />
@@ -764,7 +725,7 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
               </div>
             )}
             {move.readyArtifactFa && (
-              <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "6px", padding: "8px", fontSize: "0.83rem" }}>
+              <div style={{ background: "var(--surface-muted)", border: "1px solid var(--border-gold)", borderRadius: "8px", padding: "10px", fontSize: "0.83rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
                   <strong>خروجی آماده اجرا:</strong>
                   <CopyButton text={move.readyArtifactFa} />

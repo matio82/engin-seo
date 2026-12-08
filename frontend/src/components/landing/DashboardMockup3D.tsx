@@ -120,13 +120,13 @@ export function DashboardMockup3D() {
         className="se-tilt-surface"
         style={{
           background:
-            "radial-gradient(circle at 20% 0%, rgba(36, 100, 72, 0.36), transparent 55%), #0D1912",
-          border: "1px solid rgba(198, 161, 91, 0.24)",
+            "radial-gradient(circle at 20% 0%, rgba(198, 161, 91, 0.18), transparent 45%), radial-gradient(circle at 80% 100%, rgba(36, 100, 72, 0.42), transparent 55%), #0D1912",
+          border: "1px solid rgba(198, 161, 91, 0.55)",
           borderRadius: "24px",
           padding: "22px",
           color: "#F3F6F2",
           boxShadow:
-            "0 34px 74px -18px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+            "0 34px 74px -18px rgba(0, 0, 0, 0.65), 0 0 36px -14px rgba(198, 161, 91, 0.28), inset 0 1px 0 rgba(223, 190, 123, 0.28)",
         }}
       >
         {/* Top bar */}
@@ -244,8 +244,10 @@ export function DashboardMockup3D() {
                     fontFamily: "inherit",
                     fontWeight: 600,
                     cursor: "pointer",
-                    background: active ? "#246448" : "transparent",
-                    color: active ? "#FFFFFF" : "#A6BDB0",
+                    background: active
+                      ? "linear-gradient(135deg, #DFBE7B 0%, #C6A15B 100%)"
+                      : "transparent",
+                    color: active ? "#0D1912" : "#A6BDB0",
                     transition: "background-color 0.2s ease, color 0.2s ease",
                   }}
                 >
@@ -269,8 +271,8 @@ export function DashboardMockup3D() {
             <div
               key={m.label}
               style={{
-                background: "rgba(18, 59, 43, 0.62)",
-                border: "1px solid rgba(243, 246, 242, 0.09)",
+                background: "rgba(18, 59, 43, 0.68)",
+                border: "1px solid rgba(198, 161, 91, 0.34)",
                 borderRadius: "14px",
                 padding: "14px 16px",
               }}
@@ -283,7 +285,7 @@ export function DashboardMockup3D() {
               </div>
               <div
                 className="se-latin se-num"
-                style={{ fontSize: "1.65rem", fontWeight: 800, color: "#FFFFFF", lineHeight: 1.2 }}
+                style={{ fontSize: "1.7rem", fontWeight: 800, color: "#DFBE7B", lineHeight: 1.2 }}
               >
                 {m.value}
               </div>
@@ -339,8 +341,8 @@ export function DashboardMockup3D() {
           >
             <defs>
               <linearGradient id="seGoldFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#C6A15B" stopOpacity="0.34" />
-                <stop offset="100%" stopColor="#246448" stopOpacity="0.02" />
+                <stop offset="0%" stopColor="#C6A15B" stopOpacity="0.48" />
+                <stop offset="100%" stopColor="#246448" stopOpacity="0.04" />
               </linearGradient>
             </defs>
             <line
@@ -348,7 +350,7 @@ export function DashboardMockup3D() {
               y1="42"
               x2="496"
               y2="42"
-              stroke="rgba(243,246,242,0.06)"
+              stroke="rgba(198, 161, 91, 0.14)"
               strokeDasharray="4 4"
             />
             <line
@@ -356,7 +358,7 @@ export function DashboardMockup3D() {
               y1="82"
               x2="496"
               y2="82"
-              stroke="rgba(243,246,242,0.06)"
+              stroke="rgba(198, 161, 91, 0.14)"
               strokeDasharray="4 4"
             />
             <path d={tab.areaD} fill="url(#seGoldFill)" />
@@ -364,12 +366,12 @@ export function DashboardMockup3D() {
               className="se-chart-path"
               d={tab.pathD}
               fill="none"
-              stroke="#C6A15B"
-              strokeWidth="2.8"
+              stroke="#DFBE7B"
+              strokeWidth="3.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <circle cx="496" cy={tab.key === "overview" ? 14 : tab.key === "technical" ? 12 : 10} r="4.5" fill="#F3F6F2" stroke="#C6A15B" strokeWidth="2.2" />
+            <circle cx="496" cy={tab.key === "overview" ? 14 : tab.key === "technical" ? 12 : 10} r="5.5" fill="#DFBE7B" stroke="#0D1912" strokeWidth="2" />
           </svg>
 
           <div

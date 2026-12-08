@@ -328,8 +328,9 @@ export function CodeFixProposalsPanel({
         <div
           role="status"
           style={{
-            background: "var(--primary-soft)",
-            color: "#115e59",
+            background: "var(--success-soft)",
+            color: "var(--success)",
+            border: "1px solid var(--success-border)",
             padding: "10px 14px",
             borderRadius: "8px",
             marginBottom: "12px",

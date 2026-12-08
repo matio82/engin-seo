@@ -222,10 +222,10 @@ export function NotificationCenter({
               <div
                 key={item.id}
                 style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: "8px",
+                  border: isUnread ? "1px solid var(--border-gold)" : "1px solid var(--border)",
+                  borderRadius: "10px",
                   padding: "10px 12px",
-                  background: isUnread ? "#f0fdfa" : "var(--surface)",
+                  background: isUnread ? "var(--gold-tint)" : "var(--surface)",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",

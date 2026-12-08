@@ -14,6 +14,7 @@ interface SiteDetailClientProps {
   role: string;
   latestAuditId?: string | null;
   hasActiveCrawl?: boolean;
+  mode?: "all" | "crawl-controls" | "zip-only";
 }
 
 export function SiteDetailClient({
@@ -25,6 +26,7 @@ export function SiteDetailClient({
   role,
   latestAuditId,
   hasActiveCrawl = false,
+  mode = "all",
 }: SiteDetailClientProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -210,146 +212,136 @@ export function SiteDetailClient({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <div
-        style={{
-          display: "flex",
-          gap: "10px",
-          flexWrap: "wrap",
-          alignItems: "center",
-        }}
-      >
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={busy}
-          onClick={handleVerify}
+      {mode !== "zip-only" && (
+        <>
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
+              flexWrap: "wrap",
+              alignItems: "center",
+            }}
+          >
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={handleVerify}
+            >
+              {faDictionary.dashboard.verifyBtn}
+            </button>
+            {ownershipStatus === "verified" && (
+              <button
+                type="button"
+                className="btn btn-gold"
+                disabled={busy}
+                onClick={handleStartCrawl}
+              >
+                {faDictionary.dashboard.startCrawlBtn}
+              </button>
+            )}
+            {latestAuditId && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={handleReanalyze}
+              >
+                تحلیل مجدد قوانین
+              </button>
+            )}
+            <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <span style={{ fontSize: "0.85rem" }}>
+                {faDictionary.siteDetail.scheduleLabel}:
+              </span>
+              <select
+                className="select"
+                style={{ width: "auto" }}
+                value={scheduleInterval}
+                disabled={busy}
+                onChange={(e) =>
+                  handleScheduleChange(
+                    e.target.value as "manual" | "daily" | "weekly",
+                  )
+                }
+              >
+                <option value="manual">
+                  {faDictionary.scheduleIntervals.manual}
+                </option>
+                <option value="daily">
+                  {faDictionary.scheduleIntervals.daily}
+                </option>
+                <option value="weekly">
+                  {faDictionary.scheduleIntervals.weekly}
+                </option>
+              </select>
+            </label>
+          </div>
+
+          {nextScheduledRunAt && (
+            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+              {faDictionary.siteDetail.nextRunLabel}:{" "}
+              <span className="mono">{nextScheduledRunAt}</span>
+            </div>
+          )}
+        </>
+      )}
+
+      {mode !== "crawl-controls" && (
+        <form
+          onSubmit={handleZipUpload}
+          style={{
+            display: "flex",
+            gap: "10px",
+            flexWrap: "wrap",
+            alignItems: "center",
+            borderTop: mode === "all" ? "1px solid var(--border)" : "none",
+            paddingTop: mode === "all" ? "10px" : 0,
+          }}
         >
-          {faDictionary.dashboard.verifyBtn}
-        </button>
-        {ownershipStatus === "verified" && (
-          <button
-            type="button"
-            className="btn btn-primary"
+          <input
+            type="file"
+            accept=".zip"
             disabled={busy}
-            onClick={handleStartCrawl}
-          >
-            {faDictionary.dashboard.startCrawlBtn}
-          </button>
-        )}
-        {latestAuditId && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy}
-            onClick={handleReanalyze}
-          >
-            تحلیل مجدد قوانین
-          </button>
-        )}
-        <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontSize: "0.85rem" }}>
-            {faDictionary.siteDetail.scheduleLabel}:
-          </span>
+            onChange={(e) => setZipFile(e.target.files?.[0] ?? null)}
+          />
           <select
             className="select"
             style={{ width: "auto" }}
-            value={scheduleInterval}
+            aria-label="فریمورک پروژه ZIP"
             disabled={busy}
+            value={preferredFramework}
             onChange={(e) =>
-              handleScheduleChange(
-                e.target.value as "manual" | "daily" | "weekly",
+              setPreferredFramework(
+                e.target.value as "auto" | "nextjs" | "wordpress",
               )
             }
           >
-            <option value="manual">
-              {faDictionary.scheduleIntervals.manual}
-            </option>
-            <option value="daily">
-              {faDictionary.scheduleIntervals.daily}
-            </option>
-            <option value="weekly">
-              {faDictionary.scheduleIntervals.weekly}
-            </option>
+            <option value="auto">تشخیص خودکار (Next.js / WordPress)</option>
+            <option value="nextjs">Next.js</option>
+            <option value="wordpress">WordPress / WooCommerce</option>
           </select>
-        </label>
-      </div>
-
-      {nextScheduledRunAt && (
-        <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-          {faDictionary.siteDetail.nextRunLabel}:{" "}
-          <span className="mono">{nextScheduledRunAt}</span>
-        </div>
+          <button
+            type="submit"
+            className="btn btn-gold"
+            disabled={busy || !zipFile}
+          >
+            تحلیل ایستا کد ZIP (حداکثر {maxZipSizeMb}MB)
+          </button>
+          <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+            کد شما هرگز اجرا یا تغییر داده نمی‌شود.
+          </span>
+        </form>
       )}
 
-      <form
-        onSubmit={handleZipUpload}
-        style={{
-          display: "flex",
-          gap: "10px",
-          flexWrap: "wrap",
-          alignItems: "center",
-          borderTop: "1px solid var(--border)",
-          paddingTop: "10px",
-        }}
-      >
-        <input
-          type="file"
-          accept=".zip"
-          disabled={busy}
-          onChange={(e) => setZipFile(e.target.files?.[0] ?? null)}
-        />
-        <select
-          className="select"
-          style={{ width: "auto" }}
-          aria-label="فریمورک پروژه ZIP"
-          disabled={busy}
-          value={preferredFramework}
-          onChange={(e) =>
-            setPreferredFramework(
-              e.target.value as "auto" | "nextjs" | "wordpress",
-            )
-          }
-        >
-          <option value="auto">تشخیص خودکار (Next.js / WordPress)</option>
-          <option value="nextjs">Next.js</option>
-          <option value="wordpress">WordPress / WooCommerce</option>
-        </select>
-        <button
-          type="submit"
-          className="btn btn-secondary"
-          disabled={busy || !zipFile}
-        >
-          تحلیل ایستا کد ZIP (حداکثر {maxZipSizeMb}MB)
-        </button>
-        <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-          کد شما هرگز اجرا یا تغییر داده نمی‌شود.
-        </span>
-      </form>
-
       {error && (
-        <div
-          role="alert"
-          style={{
-            background: "var(--danger-soft)",
-            color: "var(--danger)",
-            padding: "10px 14px",
-            borderRadius: "8px",
-          }}
-        >
+        <div role="alert" className="se-alert se-alert-error">
           {error}
         </div>
       )}
 
       {notice && (
-        <div
-          role="status"
-          style={{
-            background: "var(--primary-soft)",
-            color: "#115e59",
-            padding: "10px 14px",
-            borderRadius: "8px",
-          }}
-        >
+        <div role="status" className="se-alert se-alert-success">
           {notice}
         </div>
       )}

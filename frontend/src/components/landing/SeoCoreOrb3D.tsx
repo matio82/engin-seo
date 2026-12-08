@@ -21,8 +21,8 @@ function buildFibonacciSphere(count: number): LatticeNode[] {
       x: Math.cos(theta) * radiusAtY,
       y,
       z: Math.sin(theta) * radiusAtY,
-      isGold: i % 5 === 0,
-      size: i % 5 === 0 ? 3.4 : 2.1,
+      isGold: i % 3 === 0,
+      size: i % 3 === 0 ? 3.8 : 2.1,
     });
   }
   return nodes;
@@ -90,27 +90,28 @@ export function SeoCoreOrb3D({ size = 340 }: { size?: number }) {
       const cy = size / 2;
 
       // Ambient emerald & gold radial core glow
-      const coreGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, size * 0.45);
-      coreGrad.addColorStop(0, "rgba(36, 100, 72, 0.38)");
-      coreGrad.addColorStop(0.55, "rgba(18, 59, 43, 0.16)");
+      const coreGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, size * 0.48);
+      coreGrad.addColorStop(0, "rgba(198, 161, 91, 0.28)");
+      coreGrad.addColorStop(0.35, "rgba(36, 100, 72, 0.34)");
+      coreGrad.addColorStop(0.7, "rgba(18, 59, 43, 0.16)");
       coreGrad.addColorStop(1, "rgba(13, 25, 18, 0)");
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
+      ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
       ctx.fill();
 
       // Subtle tilted orbital rings
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(-0.35 + pointerTiltRef.current.x * 0.08);
-      ctx.strokeStyle = "rgba(198, 161, 91, 0.28)";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(198, 161, 91, 0.48)";
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.ellipse(0, 0, size * 0.42, size * 0.14, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.rotate(1.05);
-      ctx.strokeStyle = "rgba(36, 100, 72, 0.38)";
+      ctx.strokeStyle = "rgba(223, 190, 123, 0.32)";
       ctx.beginPath();
       ctx.ellipse(0, 0, size * 0.39, size * 0.12, 0, 0, Math.PI * 2);
       ctx.stroke();

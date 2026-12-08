@@ -34,16 +34,16 @@ function gradeAccentColor(grade: SeoHealthGrade | null): {
 } {
   switch (grade) {
     case "A":
-      return { bg: "#ccfbf1", fg: "#0f766e", border: "#5eead4" };
+      return { bg: "var(--success-soft)", fg: "var(--success)", border: "var(--success-border)" };
     case "B":
-      return { bg: "#ecfdf5", fg: "#047857", border: "#6ee7b7" };
+      return { bg: "var(--gold-soft)", fg: "var(--se-gold-text)", border: "var(--border-gold)" };
     case "C":
-      return { bg: "#fef3c7", fg: "#b45309", border: "#fcd34d" };
+      return { bg: "var(--warning-soft)", fg: "var(--warning)", border: "var(--warning-border)" };
     case "D":
     case "F":
-      return { bg: "#fee2e2", fg: "#b91c1c", border: "#fca5a5" };
+      return { bg: "var(--danger-soft)", fg: "var(--danger)", border: "var(--danger-border)" };
     default:
-      return { bg: "#f1f5f9", fg: "#475569", border: "#cbd5e1" };
+      return { bg: "var(--surface-muted)", fg: "var(--text-muted)", border: "var(--border)" };
   }
 }
 
@@ -147,13 +147,8 @@ export function SiteHealthScorePanel({
 
       {topHighlight && (
         <div
+          className="se-alert se-alert-warning"
           style={{
-            background: "#fffbeb",
-            border: "1px solid #fde68a",
-            color: "#92400e",
-            borderRadius: "8px",
-            padding: "10px 14px",
-            fontSize: "0.88rem",
             marginBottom: "16px",
           }}
         >
@@ -187,12 +182,12 @@ export function SiteHealthScorePanel({
           const barWidth = cat.score !== null ? cat.score : 0;
           const barColor =
             cat.score === null
-              ? "#cbd5e1"
+              ? "var(--border-strong)"
               : cat.score >= 85
-                ? "#0f766e"
+                ? "var(--se-emerald)"
                 : cat.score >= 65
-                  ? "#d97706"
-                  : "#dc2626";
+                  ? "var(--se-gold)"
+                  : "var(--danger)";
           return (
             <div
               key={cat.category}
@@ -221,7 +216,7 @@ export function SiteHealthScorePanel({
                 style={{
                   height: "6px",
                   borderRadius: "999px",
-                  background: "#e2e8f0",
+                  background: "var(--surface-muted)",
                   overflow: "hidden",
                   marginBottom: "6px",
                 }}

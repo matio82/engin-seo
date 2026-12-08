@@ -160,15 +160,18 @@ export function LandingPageView({
                 سئو را با{" "}
                 <span
                   style={{
-                    background:
-                      "linear-gradient(120deg, var(--se-emerald) 0%, var(--se-gold-text) 100%)",
+                    background: "var(--se-gold-gradient)",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                   }}
                 >
                   دقت مهندسی کد
                 </span>{" "}
-                و داده‌های واقعی ببینید
+                و داده‌های{" "}
+                <span style={{ color: "var(--se-gold-text)", textDecoration: "underline", textDecorationColor: "var(--se-gold)", textUnderlineOffset: "8px" }}>
+                  واقعی
+                </span>{" "}
+                ببینید
               </h1>
 
               <p
@@ -246,13 +249,12 @@ export function LandingPageView({
         <section style={{ paddingBottom: "28px" }}>
           <div className="se-container">
             <div
-              className="se-card"
+              className="se-card se-card-gold"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
                 gap: "18px",
-                padding: "20px 26px",
-                borderColor: "var(--border-gold)",
+                padding: "24px 28px",
               }}
             >
               {[
@@ -320,7 +322,7 @@ export function LandingPageView({
               {CORE_CAPABILITIES.map((cap, idx) => (
                 <RevealOnScroll key={cap.title} delayMs={idx * 55}>
                   <article
-                    className="se-card se-card-interactive"
+                    className="se-card se-card-gold se-card-interactive"
                     style={{ height: "100%", display: "flex", flexDirection: "column", gap: "12px" }}
                   >
                     <div
@@ -332,15 +334,16 @@ export function LandingPageView({
                     >
                       <span
                         style={{
-                          width: "44px",
-                          height: "44px",
+                          width: "46px",
+                          height: "46px",
                           borderRadius: "12px",
-                          background: "var(--primary-soft)",
+                          background: "linear-gradient(135deg, rgba(198,161,91,0.28) 0%, rgba(198,161,91,0.1) 100%)",
                           color: "var(--se-gold-text)",
                           border: "1px solid var(--border-gold)",
                           display: "inline-flex",
                           alignItems: "center",
                           justifyContent: "center",
+                          boxShadow: "0 6px 16px -6px rgba(198,161,91,0.35)",
                         }}
                       >
                         {cap.icon}
@@ -541,7 +544,7 @@ export function LandingPageView({
               {WORKFLOW_STEPS.map((item, idx) => (
                 <RevealOnScroll key={item.step} delayMs={idx * 70}>
                   <div
-                    className="se-card se-card-interactive"
+                    className="se-card se-card-gold se-card-interactive"
                     style={{ height: "100%", position: "relative", overflow: "hidden" }}
                   >
                     <div
@@ -555,7 +558,7 @@ export function LandingPageView({
                       <span
                         className="se-num"
                         style={{
-                          fontSize: "1.8rem",
+                          fontSize: "1.95rem",
                           fontWeight: 800,
                           color: "var(--se-gold-text)",
                           lineHeight: 1,
@@ -563,7 +566,7 @@ export function LandingPageView({
                       >
                         {item.step}
                       </span>
-                      <span className="badge badge-teal se-latin">{item.tag}</span>
+                      <span className="badge badge-gold se-latin">{item.tag}</span>
                     </div>
                     <h3 style={{ margin: "0 0 8px", fontSize: "1.06rem", fontWeight: 700 }}>
                       {item.title}
@@ -620,8 +623,15 @@ export function LandingPageView({
                       <th style={{ padding: "14px 18px", color: "var(--text-muted)" }}>
                         ابزارهای مرسوم سئو
                       </th>
-                      <th style={{ padding: "14px 18px", color: "var(--se-gold-text)" }}>
-                        SEO ENGIN
+                      <th
+                        style={{
+                          padding: "14px 18px",
+                          color: "var(--se-gold-text)",
+                          background: "var(--gold-soft)",
+                          borderBottom: "2px solid var(--se-gold)",
+                        }}
+                      >
+                        SEO ENGIN ★
                       </th>
                     </tr>
                   </thead>
@@ -635,8 +645,14 @@ export function LandingPageView({
                         <td style={{ padding: "14px 18px", color: "var(--text-muted)" }}>
                           {row.others}
                         </td>
-                        <td style={{ padding: "14px 18px", fontWeight: 600 }}>
-                          <span style={{ color: "var(--emerald)", marginInlineEnd: "6px" }}>✓</span>
+                        <td
+                          style={{
+                            padding: "14px 18px",
+                            fontWeight: 600,
+                            background: "var(--gold-tint)",
+                          }}
+                        >
+                          <span style={{ color: "var(--se-gold-text)", marginInlineEnd: "6px" }}>✓</span>
                           {row.engin}
                         </td>
                       </tr>

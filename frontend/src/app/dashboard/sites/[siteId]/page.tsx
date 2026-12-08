@@ -1,5 +1,4 @@
 import type { TenantRepository } from "@seo-engine/core";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AiInsightsPanel } from "@/components/AiInsightsPanel";
 import { AuditFindingsList } from "@/components/AuditFindingsList";
@@ -11,8 +10,13 @@ import { PageSpeedPanel } from "@/components/PageSpeedPanel";
 import { SiteDetailClient } from "@/components/SiteDetailClient";
 import { SiteHealthScorePanel } from "@/components/SiteHealthScorePanel";
 import { WordPressCmsPanel } from "@/components/WordPressCmsPanel";
+import {
+  SiteWorkspaceShell,
+  type SiteSectionKey,
+} from "@/components/workspace/SiteWorkspaceShell";
 import { faDictionary } from "@/i18n/fa";
 import { fetchBackendApi, type FrontendSessionContext } from "@/lib/api-server";
+import { UrlBdiChip } from "@/lib/url-display";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +38,39 @@ interface SiteOverviewPayload {
   };
 }
 
+const VALID_SECTIONS = new Set<SiteSectionKey>([
+  "overview",
+  "technical",
+  "performance",
+  "gsc",
+  "competitors",
+  "code",
+  "ai",
+  "reports",
+]);
+
+function resolveInitialSection(params: {
+  section?: string;
+  gsc?: string;
+  gsc_error?: string;
+  github?: string;
+  github_error?: string;
+}): SiteSectionKey {
+  if (params.section && VALID_SECTIONS.has(params.section as SiteSectionKey)) {
+    return params.section as SiteSectionKey;
+  }
+  if (params.gsc || params.gsc_error) return "gsc";
+  if (params.github || params.github_error) return "code";
+  return "overview";
+}
+
 export default async function SiteDetailPage({
   params,
   searchParams,
 }: {
   params: Promise<{ siteId: string }>;
   searchParams?: Promise<{
+    section?: string;
     gsc?: string;
     gsc_error?: string;
     gsc_reason?: string;
@@ -100,6 +131,14 @@ export default async function SiteDetailPage({
       }
     : null;
 
+  const openFindingsCount = prioritizedFindings.filter(
+    (f) => f.status === "open" && f.detectedState !== "resolved",
+  ).length;
+  const pendingFixesCount = codeFixProposals.filter(
+    (p) => p.status === "pending_review",
+  ).length;
+  const gscConnected = gscOverview.connection?.status === "connected";
+
   const hasActiveCrawl = auditList.some(
     (a) =>
       a.auditScope === "crawl" &&
@@ -130,83 +169,72 @@ export default async function SiteDetailPage({
         ? "حساب GitHub متصل شد؛ لطفاً مخزن و شاخه مورد نظر را انتخاب و ذخیره کنید."
         : null;
 
-  return (
-    <main className="container">
-      <div className="no-print" style={{ marginBottom: "16px" }}>
-        <Link href="/dashboard">{faDictionary.siteDetail.backToDashboard}</Link>
-      </div>
+  const canManage = session.scope.role !== "viewer";
 
-      <header className="card" style={{ marginBottom: "20px" }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "14px",
-          }}
-        >
-          <div>
-            <h1 className="mono" style={{ margin: "0 0 6px", fontSize: "1.4rem" }}>
-              {site.domain}
-            </h1>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <span
-                className={`badge ${
-                  site.ownershipStatus === "verified"
-                    ? "badge-teal"
-                    : "badge-amber"
-                }`}
-              >
-                {faDictionary.dashboard.ownershipStatus[site.ownershipStatus]}
+  const siteHeaderBanner = (
+    <header className="se-card se-card-gold">
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: site.ownershipStatus !== "verified" ? "14px" : 0,
+        }}
+      >
+        <div>
+          <h1 className="mono" style={{ margin: "0 0 8px", fontSize: "1.45rem" }}>
+            <bdi dir="ltr">{site.domain}</bdi>
+          </h1>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <span
+              className={`badge ${
+                site.ownershipStatus === "verified" ? "badge-teal" : "badge-amber"
+              }`}
+            >
+              {faDictionary.dashboard.ownershipStatus[site.ownershipStatus]}
+            </span>
+            <span className="badge badge-slate">
+              {faDictionary.dashboard.verificationMethods[site.verificationMethod]}
+            </span>
+            {site.detectedTech.map((tech) => (
+              <span key={tech} className="badge badge-gold mono">
+                {tech}
               </span>
-              <span className="badge badge-slate">
-                {
-                  faDictionary.dashboard.verificationMethods[
-                    site.verificationMethod
-                  ]
-                }
-              </span>
-              {site.detectedTech.map((tech) => (
-                <span key={tech} className="badge badge-slate mono">
-                  hint:{tech}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="no-print">
-            <SiteDetailClient
-              siteId={site.id}
-              ownershipStatus={site.ownershipStatus}
-              scheduleInterval={site.scheduleInterval}
-              nextScheduledRunAt={
-                site.nextScheduledRunAt
-                  ? new Date(site.nextScheduledRunAt).toISOString()
-                  : null
-              }
-              maxZipSizeMb={session.workspace.maxZipSizeMb}
-              role={session.scope.role}
-              latestAuditId={latestCrawlAudit?.id ?? null}
-              hasActiveCrawl={hasActiveCrawl}
-            />
+            ))}
           </div>
         </div>
 
+        <div className="no-print">
+          <SiteDetailClient
+            mode="crawl-controls"
+            siteId={site.id}
+            ownershipStatus={site.ownershipStatus}
+            scheduleInterval={site.scheduleInterval}
+            nextScheduledRunAt={
+              site.nextScheduledRunAt
+                ? new Date(site.nextScheduledRunAt).toISOString()
+                : null
+            }
+            maxZipSizeMb={session.workspace.maxZipSizeMb}
+            role={session.scope.role}
+            latestAuditId={latestCrawlAudit?.id ?? null}
+            hasActiveCrawl={hasActiveCrawl}
+          />
+        </div>
+      </div>
+
+      {site.ownershipStatus !== "verified" && (
         <div
-          className="no-print"
-          style={{
-            background: "var(--surface-muted)",
-            borderRadius: "8px",
-            padding: "12px 14px",
-            fontSize: "0.9rem",
-          }}
+          className="no-print se-alert se-alert-warning"
+          style={{ marginTop: "8px" }}
         >
           <strong>{faDictionary.siteDetail.verificationBoxTitle}:</strong>{" "}
           {site.verificationMethod === "dns_txt" ? (
             <>
-              رکورد TXT زیر را روی <code className="mono">_seo-engine-verify</code> یا ریشه دامنه خود تنظیم کنید:
+              رکورد TXT زیر را روی{" "}
+              <code className="mono">_seo-engine-verify</code> یا ریشه دامنه تنظیم کنید:
             </>
           ) : (
             faDictionary.siteDetail.httpFileInstruction
@@ -218,8 +246,12 @@ export default async function SiteDetailPage({
             <strong>{site.verificationToken}</strong>
           </div>
         </div>
-      </header>
+      )}
+    </header>
+  );
 
+  const overviewNode = (
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <SiteHealthScorePanel
         siteId={site.id}
         health={health}
@@ -227,138 +259,116 @@ export default async function SiteDetailPage({
       />
 
       {primarySummaryAudit?.summaryCounts && (
-        <section className="grid-3" style={{ marginBottom: "20px" }}>
-          <div className="card">
+        <section className="grid-3">
+          <div className="se-card se-card-gold">
             <div style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
               یافته‌های بحرانی / بالا
             </div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 700 }}>
-              {primarySummaryAudit.summaryCounts.critical} بحرانی ·{" "}
-              {primarySummaryAudit.summaryCounts.high} بالا
+            <div className="se-num" style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: "4px" }}>
+              <span style={{ color: "var(--danger)" }}>
+                {primarySummaryAudit.summaryCounts.critical} بحرانی
+              </span>{" "}
+              ·{" "}
+              <span style={{ color: "var(--se-gold-text)" }}>
+                {primarySummaryAudit.summaryCounts.high} بالا
+              </span>
             </div>
           </div>
-          <div className="card">
+          <div className="se-card se-card-gold">
             <div style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
               یافته‌های متوسط / پایین
             </div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 700 }}>
+            <div className="se-num" style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: "4px" }}>
               {primarySummaryAudit.summaryCounts.medium} متوسط ·{" "}
               {primarySummaryAudit.summaryCounts.low} پایین
             </div>
           </div>
-          <div className="card">
+          <div className="se-card se-card-gold">
             <div style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
               تغییرات آخرین بررسی
             </div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 700 }}>
+            <div className="se-num" style={{ fontSize: "1.35rem", fontWeight: 800, marginTop: "4px" }}>
               {primarySummaryAudit.summaryCounts.newCount} جدید ·{" "}
               {primarySummaryAudit.summaryCounts.recurringCount} تکراری ·{" "}
-              {primarySummaryAudit.summaryCounts.resolvedCount} رفع‌شده
+              <span style={{ color: "var(--success)" }}>
+                {primarySummaryAudit.summaryCounts.resolvedCount} رفع‌شده
+              </span>
             </div>
           </div>
         </section>
       )}
 
-      <div className="no-print">
-        <GscConnectionPanel
-          siteId={site.id}
-          canManage={session.scope.role !== "viewer"}
-          initialOverview={gscOverview}
-          initialInvites={recentInvites}
-          initialError={gscBannerError}
-          initialNotice={gscBannerNotice}
-        />
+      <section className="se-card">
+        <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem" }}>
+          وضعیت یکپارچه‌سازی‌های سایت
+        </h2>
+        <div className="grid-3">
+          <div
+            style={{
+              border: "1px solid var(--border-gold)",
+              borderRadius: "12px",
+              padding: "14px",
+              background: "var(--surface-muted)",
+            }}
+          >
+            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+              Google Search Console
+            </div>
+            <strong style={{ display: "block", marginTop: "4px", color: gscConnected ? "var(--success)" : "var(--se-gold-text)" }}>
+              {gscConnected ? "متصل و آماده همگام‌سازی ✓" : "در انتظار اتصال"}
+            </strong>
+          </div>
+          <div
+            style={{
+              border: "1px solid var(--border-gold)",
+              borderRadius: "12px",
+              padding: "14px",
+              background: "var(--surface-muted)",
+            }}
+          >
+            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+              مخزن کد منبع (GitHub / ZIP)
+            </div>
+            <strong style={{ display: "block", marginTop: "4px" }}>
+              {githubOverview.connection?.status === "connected"
+                ? `متصل (${snapshots.length} اسنپ‌شات)`
+                : `${snapshots.length} بسته ZIP تحلیل‌شده`}
+            </strong>
+          </div>
+          <div
+            style={{
+              border: "1px solid var(--border-gold)",
+              borderRadius: "12px",
+              padding: "14px",
+              background: "var(--surface-muted)",
+            }}
+          >
+            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+              پیشنهادهای اصلاح کد
+            </div>
+            <strong style={{ display: "block", marginTop: "4px", color: "var(--se-gold-text)" }}>
+              {pendingFixesCount} در انتظار تأیید انسانی
+            </strong>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 
-        <GitHubConnectionPanel
-          siteId={site.id}
-          canManage={session.scope.role !== "viewer"}
-          initialOverview={githubOverview}
-          initialError={githubBannerError}
-          initialNotice={githubBannerNotice}
-        />
-      </div>
-
-      <PageSpeedPanel
-        siteId={site.id}
-        baseUrl={site.baseUrl}
-        isVerified={site.ownershipStatus === "verified"}
-        canManage={session.scope.role !== "viewer"}
-        initialOverview={pageSpeedOverview}
-      />
-
-      <CodeFixProposalsPanel
-        siteId={site.id}
-        canManage={session.scope.role !== "viewer"}
-        githubConnected={githubOverview.connection?.status === "connected"}
-        initialProposals={codeFixProposals}
-      />
-
-      <WordPressCmsPanel
-        siteId={site.id}
-        baseUrl={site.baseUrl}
-        canManage={session.scope.role !== "viewer"}
-        initialOverview={wpCmsOverview}
-      />
-
-      <CompetitorBenchmarkPanel
-        siteId={site.id}
-        isVerified={site.ownershipStatus === "verified"}
-        canManage={session.scope.role !== "viewer"}
-        initialBenchmarks={competitorBenchmarks}
-      />
-
-      <AiInsightsPanel
-        auditId={primarySummaryAudit?.id ?? null}
-        canRunAi={session.scope.role !== "viewer"}
-        initialAnalyses={initialAiState.analyses}
-        initialQuota={initialAiState.quota}
-      />
-
-      <section className="card" style={{ marginBottom: "20px" }}>
-        <h2 style={{ margin: "0 0 14px", fontSize: "1.08rem" }}>
+  const technicalNode = (
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+      <section className="se-card">
+        <h2 style={{ margin: "0 0 14px", fontSize: "1.1rem" }}>
           {faDictionary.siteDetail.findingsTitle}
         </h2>
         <AuditFindingsList
           findings={prioritizedFindings}
-          canEdit={session.scope.role !== "viewer"}
+          canEdit={canManage}
         />
       </section>
 
-      {snapshots.length > 0 && (
-        <section className="card" style={{ marginBottom: "20px" }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem" }}>
-            بسته‌های کد تحلیل‌شده (ZIP)
-          </h2>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {snapshots.map((snap) => (
-              <div
-                key={snap.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: "8px",
-                  paddingBottom: "8px",
-                  borderBottom: "1px solid var(--border)",
-                  fontSize: "0.88rem",
-                }}
-              >
-                <span>
-                  <span className="badge badge-teal mono">{snap.framework}</span>{" "}
-                  — فایل‌ها: <strong>{snap.fileCount}</strong> · وضعیت:{" "}
-                  <span className="mono">{snap.status}</span>
-                </span>
-                <span className="mono" style={{ color: "var(--text-muted)" }}>
-                  {new Date(snap.createdAt).toISOString()}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="card" style={{ marginBottom: "20px" }}>
-        <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem" }}>
+      <section className="se-card">
+        <h2 style={{ margin: "0 0 12px", fontSize: "1.08rem" }}>
           {faDictionary.siteDetail.auditsTitle}
         </h2>
         {auditList.length === 0 ? (
@@ -384,10 +394,11 @@ export default async function SiteDetailPage({
                   <span className="badge badge-slate">
                     {faDictionary.siteDetail.auditStatuses[audit.status]}
                   </span>{" "}
-                  <span className="badge badge-slate mono">
+                  <span className="badge badge-gold mono">
                     {audit.auditScope}
                   </span>{" "}
-                  — تعداد: <strong>{audit.pagesCrawled}</strong>
+                  — صفحات:{" "}
+                  <strong className="se-num">{audit.pagesCrawled}</strong>
                   {audit.summaryCounts
                     ? ` | بحرانی: ${audit.summaryCounts.critical}، بالا: ${audit.summaryCounts.high}، جدید: ${audit.summaryCounts.newCount}، رفع‌شده: ${audit.summaryCounts.resolvedCount}`
                     : ""}
@@ -402,8 +413,8 @@ export default async function SiteDetailPage({
         )}
       </section>
 
-      <section className="card">
-        <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem" }}>
+      <section className="se-card">
+        <h2 style={{ margin: "0 0 12px", fontSize: "1.08rem" }}>
           {faDictionary.siteDetail.pagesTitle}
         </h2>
         {crawledPageRows.length === 0 ? (
@@ -422,7 +433,7 @@ export default async function SiteDetailPage({
               <thead>
                 <tr
                   style={{
-                    borderBottom: "2px solid var(--border)",
+                    borderBottom: "2px solid var(--border-strong)",
                     textAlign: "right",
                   }}
                 >
@@ -433,7 +444,7 @@ export default async function SiteDetailPage({
                   <th style={{ padding: "8px" }}>عمق کلیک</th>
                   <th style={{ padding: "8px" }}>لینک ورودی</th>
                   <th style={{ padding: "8px" }}>اسکیما (JSON-LD)</th>
-                  <th style={{ padding: "8px" }}>تعداد کلمات</th>
+                  <th style={{ padding: "8px" }}>کلمات</th>
                 </tr>
               </thead>
               <tbody>
@@ -442,15 +453,8 @@ export default async function SiteDetailPage({
                     key={page.id}
                     style={{ borderBottom: "1px solid var(--border)" }}
                   >
-                    <td
-                      className="mono"
-                      style={{
-                        padding: "8px",
-                        maxWidth: "280px",
-                        wordBreak: "break-all",
-                      }}
-                    >
-                      {page.url}
+                    <td style={{ padding: "8px", maxWidth: "280px" }}>
+                      <UrlBdiChip value={page.url} />
                     </td>
                     <td className="mono" style={{ padding: "8px" }}>
                       {page.statusCode ?? "—"}
@@ -507,6 +511,191 @@ export default async function SiteDetailPage({
           </div>
         )}
       </section>
-    </main>
+    </div>
+  );
+
+  const performanceNode = (
+    <PageSpeedPanel
+      siteId={site.id}
+      baseUrl={site.baseUrl}
+      isVerified={site.ownershipStatus === "verified"}
+      canManage={canManage}
+      initialOverview={pageSpeedOverview}
+    />
+  );
+
+  const gscNode = (
+    <GscConnectionPanel
+      siteId={site.id}
+      canManage={canManage}
+      initialOverview={gscOverview}
+      initialInvites={recentInvites}
+      initialError={gscBannerError}
+      initialNotice={gscBannerNotice}
+    />
+  );
+
+  const competitorsNode = (
+    <CompetitorBenchmarkPanel
+      siteId={site.id}
+      isVerified={site.ownershipStatus === "verified"}
+      canManage={canManage}
+      initialBenchmarks={competitorBenchmarks}
+    />
+  );
+
+  const codeNode = (
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+      {canManage && (
+        <section className="se-card se-card-gold">
+          <h2 style={{ margin: "0 0 10px", fontSize: "1.08rem" }}>
+            آپلود بسته کد منبع (ZIP) برای تحلیل ایستا AST
+          </h2>
+          <SiteDetailClient
+            mode="zip-only"
+            siteId={site.id}
+            ownershipStatus={site.ownershipStatus}
+            scheduleInterval={site.scheduleInterval}
+            nextScheduledRunAt={
+              site.nextScheduledRunAt
+                ? new Date(site.nextScheduledRunAt).toISOString()
+                : null
+            }
+            maxZipSizeMb={session.workspace.maxZipSizeMb}
+            role={session.scope.role}
+            latestAuditId={latestCrawlAudit?.id ?? null}
+            hasActiveCrawl={hasActiveCrawl}
+          />
+        </section>
+      )}
+
+      <GitHubConnectionPanel
+        siteId={site.id}
+        canManage={canManage}
+        initialOverview={githubOverview}
+        initialError={githubBannerError}
+        initialNotice={githubBannerNotice}
+      />
+
+      <CodeFixProposalsPanel
+        siteId={site.id}
+        canManage={canManage}
+        githubConnected={githubOverview.connection?.status === "connected"}
+        initialProposals={codeFixProposals}
+      />
+
+      {snapshots.length > 0 && (
+        <section className="se-card">
+          <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem" }}>
+            بسته‌های کد تحلیل‌شده (ZIP)
+          </h2>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            {snapshots.map((snap) => (
+              <div
+                key={snap.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                  paddingBottom: "8px",
+                  borderBottom: "1px solid var(--border)",
+                  fontSize: "0.88rem",
+                }}
+              >
+                <span>
+                  <span className="badge badge-gold mono">{snap.framework}</span>{" "}
+                  — فایل‌ها: <strong>{snap.fileCount}</strong> · وضعیت:{" "}
+                  <span className="mono">{snap.status}</span>
+                </span>
+                <span className="mono" style={{ color: "var(--text-muted)" }}>
+                  {new Date(snap.createdAt).toISOString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <WordPressCmsPanel
+        siteId={site.id}
+        baseUrl={site.baseUrl}
+        canManage={canManage}
+        initialOverview={wpCmsOverview}
+      />
+    </div>
+  );
+
+  const aiNode = (
+    <AiInsightsPanel
+      auditId={primarySummaryAudit?.id ?? null}
+      canRunAi={canManage}
+      initialAnalyses={initialAiState.analyses}
+      initialQuota={initialAiState.quota}
+    />
+  );
+
+  const reportsNode = (
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+      <SiteHealthScorePanel
+        siteId={site.id}
+        health={health}
+        topHighlight={topHighlight}
+      />
+
+      <section className="se-card se-card-gold">
+        <h2 style={{ margin: "0 0 8px", fontSize: "1.1rem" }}>
+          مرکز دریافت گزارش یکپارچه SEO ENGIN
+        </h2>
+        <p style={{ margin: "0 0 16px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+          گزارش فنی، اولویت‌های اجرایی و شواهد سئو را در فرمت مناسب تیم فنی یا ارائه به مشتری
+          دریافت کنید.
+        </p>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <a
+            href={`/api/sites/${site.id}/report?format=markdown&download=1`}
+            className="btn btn-gold"
+          >
+            دانلود گزارش Markdown (.md)
+          </a>
+          <a
+            href={`/api/sites/${site.id}/report?format=csv&download=1`}
+            className="btn btn-primary"
+          >
+            دانلود اکسل یافته‌ها (.csv)
+          </a>
+          <a
+            href={`/api/sites/${site.id}/report?format=json&download=1`}
+            className="btn btn-secondary"
+          >
+            دریافت ساختاریافته JSON
+          </a>
+        </div>
+      </section>
+    </div>
+  );
+
+  return (
+    <SiteWorkspaceShell
+      initialSection={resolveInitialSection(resolvedSearch)}
+      workspaceName={workspace.name}
+      userEmail={session.user.email}
+      userRole={session.scope.role}
+      domain={site.domain}
+      openFindingsCount={openFindingsCount}
+      pendingFixesCount={pendingFixesCount}
+      gscConnected={gscConnected}
+      siteHeaderBanner={siteHeaderBanner}
+      sectionsMap={{
+        overview: overviewNode,
+        technical: technicalNode,
+        performance: performanceNode,
+        gsc: gscNode,
+        competitors: competitorsNode,
+        code: codeNode,
+        ai: aiNode,
+        reports: reportsNode,
+      }}
+    />
   );
 }

@@ -24,24 +24,24 @@ function vitalStatusBadge(
   if (value === null) {
     return {
       label: "ناموجود",
-      style: { background: "#f1f5f9", color: "#475569" },
+      style: { background: "var(--surface-muted)", color: "var(--text-muted)" },
     };
   }
   if (value <= goodMax) {
     return {
       label: "خوب",
-      style: { background: "#ccfbf1", color: "#0f766e" },
+      style: { background: "var(--success-soft)", color: "var(--success)" },
     };
   }
   if (value <= poorMin) {
     return {
       label: "نیازمند بهبود",
-      style: { background: "#fef3c7", color: "#b45309" },
+      style: { background: "var(--warning-soft)", color: "var(--warning)" },
     };
   }
   return {
     label: "ضعیف",
-    style: { background: "#fee2e2", color: "#b91c1c" },
+    style: { background: "var(--danger-soft)", color: "var(--danger)" },
   };
 }
 
@@ -319,8 +319,9 @@ export function PageSpeedPanel({
         <div
           role="status"
           style={{
-            background: "var(--primary-soft)",
-            color: "#115e59",
+            background: "var(--success-soft)",
+            color: "var(--success)",
+            border: "1px solid var(--success-border)",
             padding: "10px 14px",
             borderRadius: "8px",
             marginBottom: "12px",

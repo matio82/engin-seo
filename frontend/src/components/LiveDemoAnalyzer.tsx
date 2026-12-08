@@ -398,7 +398,7 @@ export function LiveDemoAnalyzer({
               gap: "14px",
             }}
           >
-            <div className="se-card">
+            <div className="se-card se-card-gold">
               <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
                 امتیاز سلامت فنی SEO ENGIN
               </div>
@@ -409,7 +409,7 @@ export function LiveDemoAnalyzer({
                 >
                   {result.crawlSummary.healthScore.score ?? "—"}
                 </strong>
-                <span className="badge badge-teal">
+                <span className="badge badge-gold">
                   رتبه {result.crawlSummary.healthScore.grade ?? "—"}
                 </span>
               </div>
@@ -420,12 +420,15 @@ export function LiveDemoAnalyzer({
               </div>
             </div>
 
-            <div className="se-card">
+            <div className="se-card se-card-gold">
               <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
                 امتیاز بهینه‌سازی On-Page
               </div>
               <div style={{ display: "flex", alignItems: "baseline", gap: "10px", margin: "8px 0" }}>
-                <strong className="se-num" style={{ fontSize: "2.1rem", lineHeight: 1.1 }}>
+                <strong
+                  className="se-num"
+                  style={{ fontSize: "2.1rem", color: "var(--se-gold-text)", lineHeight: 1.1 }}
+                >
                   {intel?.onPageScore ??
                     (result.dataForSeo.onPage?.onpageScore !== null &&
                     result.dataForSeo.onPage?.onpageScore !== undefined
