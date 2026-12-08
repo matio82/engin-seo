@@ -253,7 +253,12 @@ describe("Stage 19: No-Login Instant Demo & DataForSEO v3 Live Analyzer", () => 
       });
       expect(res.dataForSeo.configured).toBe(false);
       expect(res.dataForSeo.status).toBe("not_configured");
+      expect(res.dataForSeo.notices).toEqual([]);
       expect(res.crawlSummary.pagesSampled).toBe(1);
+      expect(res.engineIntelligence.onPageScore).toBeGreaterThanOrEqual(15);
+      expect(res.engineIntelligence.onPageScore).toBeLessThanOrEqual(100);
+      expect(res.engineIntelligence.checks.length).toBeGreaterThanOrEqual(8);
+      expect(res.engineIntelligence.topicKeywords.length).toBeGreaterThan(0);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

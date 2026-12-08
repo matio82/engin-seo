@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { ThemeToggle } from "@/components/ui/ThemeProvider";
 import { faDictionary } from "@/i18n/fa";
 
 interface AuthFormProps {
@@ -52,9 +54,21 @@ export function AuthForm({ mode }: AuthFormProps) {
   return (
     <main
       className="container"
-      style={{ maxWidth: "460px", paddingTop: "56px" }}
+      style={{ maxWidth: "480px", paddingTop: "36px", paddingBottom: "48px" }}
     >
-      <div className="card" style={{ padding: "28px" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "22px",
+        }}
+      >
+        <BrandMark href="/" size="md" />
+        <ThemeToggle compact />
+      </div>
+
+      <div className="se-card" style={{ padding: "30px", borderColor: "var(--border-gold)" }}>
         <h1 style={{ fontSize: "1.35rem", margin: "0 0 20px" }}>
           {isRegister
             ? faDictionary.auth.registerTitle

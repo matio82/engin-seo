@@ -1,10 +1,13 @@
 export const faDictionary = {
-  appName: "موتور هوشمند تحلیل و پایش سئو",
-  appTagline: "تحلیل فنی مبتنی بر شواهد، نگاشت به کد منبع و پایش مستمر وب‌سایت",
+  brandName: "SEO ENGIN",
+  appName: "پلتفرم هوشمند تحلیل، عیب‌یابی و مهندسی سئو",
+  appTagline:
+    "تحلیل فنی مبتنی بر شواهد، نگاشت مستقیم به کد منبع، داده‌های واقعی جست‌وجو و پایش مداوم",
   nav: {
     dashboard: "داشبورد",
+    demo: "تحلیل فوری",
     login: "ورود",
-    register: "ثبت‌نام",
+    register: "شروع رایگان",
     logout: "خروج",
   },
   home: {
@@ -32,8 +35,8 @@ export const faDictionary = {
     ],
   },
   auth: {
-    registerTitle: "ایجاد حساب و فضای کاری",
-    loginTitle: "ورود به موتور هوشمند سئو",
+    registerTitle: "ایجاد حساب و فضای کاری در SEO ENGIN",
+    loginTitle: "ورود به پنل SEO ENGIN",
     fullNameLabel: "نام و نام خانوادگی",
     workspaceNameLabel: "نام شرکت یا فضای کاری",
     emailLabel: "ایمیل",

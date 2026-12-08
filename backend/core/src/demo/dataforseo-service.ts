@@ -12,6 +12,7 @@ import {
   PERSIAN_SERP_DESCRIPTION_MAX_PX,
   PERSIAN_SERP_TITLE_MAX_PX,
   estimateSerpPixelWidth,
+  extractTopKeywords,
 } from "../persian/seo-text.js";
 import { RuleEngine } from "../rules/engine.js";
 import {
@@ -106,16 +107,54 @@ export interface DemoLandingSnapshot {
   metaDescriptionPixelWidth: number;
   metaDescriptionMaxPx: number;
   h1Texts: string[];
+  h2Texts: string[];
+  h3Count: number;
   canonicalUrl: string | null;
   metaRobots: string | null;
   xRobotsTag: string | null;
   indexability: string;
   wordCount: number;
   mainContentWordCount: number;
+  htmlSizeKb: number;
+  scriptTagsCount: number;
+  hasClientShellOnly: boolean;
+  htmlLang: string | null;
+  htmlDir: string | null;
+  hasViewport: boolean;
+  internalLinksCount: number;
+  externalLinksCount: number;
   structuredDataTypes: string[];
   imagesTotal: number;
   imagesMissingAlt: number;
   detectedTechHints: string[];
+}
+
+export interface DemoEngineKeywordSignal {
+  term: string;
+  occurrences: number;
+  prominenceScore: number;
+  inTitle: boolean;
+  inH1: boolean;
+  inMeta: boolean;
+  inUrl: boolean;
+}
+
+export interface DemoEngineOnPageCheck {
+  key: string;
+  labelFa: string;
+  passed: boolean;
+  detailFa: string;
+}
+
+export interface DemoEngineIntelligence {
+  onPageScore: number;
+  onPageGrade: "A" | "B" | "C" | "D";
+  avgResponseTimeMs: number | null;
+  altCoveragePercent: number;
+  passedChecksCount: number;
+  totalChecksCount: number;
+  checks: DemoEngineOnPageCheck[];
+  topicKeywords: DemoEngineKeywordSignal[];
 }
 
 export interface DemoQuickFinding {
@@ -185,6 +224,7 @@ export interface DemoLiveAnalysisResult {
   targetUrl: string;
   domain: string;
   locationPreset: DataForSeoLocationPreset;
+  engineIntelligence: DemoEngineIntelligence;
   crawlSummary: {
     pagesSampled: number;
     robotsFound: boolean;
@@ -275,7 +315,7 @@ function extractTaskResult(res: DataForSeoApiResponse): {
   if (statusCode !== 20000) {
     return {
       ok: false,
-      message: task?.status_message ?? res.status_message ?? `DataForSEO status ${statusCode}`,
+      message: task?.status_message ?? res.status_message ?? `Status ${statusCode}`,
       cost,
       resultItem: null,
     };
@@ -330,7 +370,7 @@ function parseOnPageResult(res: DataForSeoApiResponse): {
     return {
       onPage: null,
       cost: extracted.cost,
-      notice: "DataForSEO On-Page پاسخی برای این نشانی برنگرداند.",
+      notice: "تحلیل عمیق رندر برای این نشانی پاسخی برنگرداند.",
     };
   }
 
@@ -485,9 +525,225 @@ function parseRankedKeywordsResult(res: DataForSeoApiResponse): {
   };
 }
 
+function computeNativeEngineIntelligence(params: {
+  landing: DemoLandingSnapshot;
+  pages: CrawledPageRow[];
+  robotsFound: boolean;
+  sitemapFound: boolean;
+  bodyTextPool: string;
+}): DemoEngineIntelligence {
+  const { landing, pages, robotsFound, sitemapFound, bodyTextPool } = params;
+
+  const altCoveragePercent =
+    landing.imagesTotal > 0
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(
+              ((landing.imagesTotal - landing.imagesMissingAlt) / landing.imagesTotal) *
+                100,
+            ),
+          ),
+        )
+      : 100;
+
+  const timedPages = pages
+    .map((p) => p.responseTimeMs)
+    .filter((ms): ms is number => typeof ms === "number" && ms >= 0);
+  const avgResponseTimeMs =
+    timedPages.length > 0
+      ? Math.round(timedPages.reduce((sum, ms) => sum + ms, 0) / timedPages.length)
+      : landing.responseTimeMs;
+
+  const checks: Array<DemoEngineOnPageCheck & { weight: number; partialWeight?: number }> = [
+    {
+      key: "title_fit",
+      labelFa: "عنوان صفحه (Title) و عرض پیکسلی SERP",
+      passed:
+        Boolean(landing.title) &&
+        landing.titlePixelWidth > 0 &&
+        landing.titlePixelWidth <= landing.titleMaxPx,
+      detailFa: landing.title
+        ? `${landing.titlePixelWidth}px از ${landing.titleMaxPx}px (${landing.titleLength} کاراکتر)`
+        : "تگ Title یافت نشد.",
+      weight: 14,
+      partialWeight: landing.title ? 7 : 0,
+    },
+    {
+      key: "meta_fit",
+      labelFa: "توضیحات متا (Meta Description)",
+      passed:
+        Boolean(landing.metaDescription) &&
+        landing.metaDescriptionPixelWidth >= 220 &&
+        landing.metaDescriptionPixelWidth <= landing.metaDescriptionMaxPx,
+      detailFa: landing.metaDescription
+        ? `${landing.metaDescriptionPixelWidth}px از ${landing.metaDescriptionMaxPx}px (${landing.metaDescriptionLength} کاراکتر)`
+        : "Meta Description تنظیم نشده است.",
+      weight: 11,
+      partialWeight: landing.metaDescription ? 5 : 0,
+    },
+    {
+      key: "h1_structure",
+      labelFa: "ساختار هدینگ اصلی (یک تگ H1 + سلسله‌مراتب)",
+      passed: landing.h1Texts.length === 1 && landing.h2Texts.length >= 1,
+      detailFa:
+        landing.h1Texts.length === 0
+          ? "تگ H1 در صفحه اصلی یافت نشد."
+          : `${landing.h1Texts.length} تگ H1 · ${landing.h2Texts.length} تگ H2 · ${landing.h3Count} تگ H3`,
+      weight: 10,
+      partialWeight: landing.h1Texts.length === 1 ? 7 : 2,
+    },
+    {
+      key: "canonical_ok",
+      labelFa: "برچسب Canonical استاندارد",
+      passed: Boolean(landing.canonicalUrl),
+      detailFa: landing.canonicalUrl
+        ? "تگ Canonical معتبر شناسایی شد."
+        : "برچسب Canonical در صفحه وجود ندارد.",
+      weight: 9,
+    },
+    {
+      key: "indexable",
+      labelFa: "قابلیت ایندکس‌پذیری صفحه فرود",
+      passed: landing.indexability === "indexable",
+      detailFa:
+        landing.indexability === "indexable"
+          ? "صفحه آماده ایندکس بدون بلاک robots/noindex است."
+          : `وضعیت فعلی: ${landing.indexability}`,
+      weight: 14,
+    },
+    {
+      key: "crawl_files",
+      labelFa: "زیرساخت خزش (robots.txt و Sitemap XML)",
+      passed: robotsFound && sitemapFound,
+      detailFa: `robots.txt: ${robotsFound ? "موجود" : "ناموجود"} · sitemap.xml: ${sitemapFound ? "موجود" : "ناموجود"}`,
+      weight: 10,
+      partialWeight: robotsFound || sitemapFound ? 5 : 0,
+    },
+    {
+      key: "mobile_lang",
+      labelFa: "آمادگی موبایل (Viewport) و زبان صفحه",
+      passed: landing.hasViewport && Boolean(landing.htmlLang),
+      detailFa: `Viewport: ${landing.hasViewport ? "فعال" : "ناقص"} · lang: ${landing.htmlLang ?? "تنظیم‌نشده"}`,
+      weight: 8,
+      partialWeight: landing.hasViewport || landing.htmlLang ? 4 : 0,
+    },
+    {
+      key: "alt_coverage",
+      labelFa: "پوشش متن جایگزین تصاویر (Alt)",
+      passed: landing.imagesTotal === 0 || altCoveragePercent >= 85,
+      detailFa:
+        landing.imagesTotal > 0
+          ? `${altCoveragePercent}% پوشش (${landing.imagesTotal - landing.imagesMissingAlt} از ${landing.imagesTotal} تصویر)`
+          : "تصویری برای ارزیابی در صفحه اصلی ثبت نشد.",
+      weight: 8,
+      partialWeight: altCoveragePercent >= 50 ? 4 : 1,
+    },
+    {
+      key: "schema_jsonld",
+      labelFa: "داده‌های ساختاری (JSON-LD / Schema)",
+      passed: landing.structuredDataTypes.length > 0,
+      detailFa:
+        landing.structuredDataTypes.length > 0
+          ? landing.structuredDataTypes.slice(0, 4).join("، ")
+          : "اسکیما JSON-LD در صفحه فرود یافت نشد.",
+      weight: 8,
+    },
+    {
+      key: "ssr_content",
+      labelFa: "رندر سمت سرور (SSR) و عمق محتوایی",
+      passed: !landing.hasClientShellOnly && landing.mainContentWordCount >= 180,
+      detailFa: landing.hasClientShellOnly
+        ? "HTML اولیه بسیار سبک/Client-only است."
+        : `${landing.mainContentWordCount} کلمه محتوای اصلی در HTML اولیه`,
+      weight: 8,
+      partialWeight: !landing.hasClientShellOnly && landing.mainContentWordCount >= 60 ? 4 : 0,
+    },
+  ];
+
+  let scoreTotal = 0;
+  let passedChecksCount = 0;
+  const normalizedChecks: DemoEngineOnPageCheck[] = checks.map((chk) => {
+    if (chk.passed) {
+      passedChecksCount += 1;
+      scoreTotal += chk.weight;
+    } else if (chk.partialWeight) {
+      scoreTotal += chk.partialWeight;
+    }
+    return {
+      key: chk.key,
+      labelFa: chk.labelFa,
+      passed: chk.passed,
+      detailFa: chk.detailFa,
+    };
+  });
+
+  const onPageScore = Math.max(15, Math.min(100, Math.round(scoreTotal)));
+  const onPageGrade: DemoEngineIntelligence["onPageGrade"] =
+    onPageScore >= 85 ? "A" : onPageScore >= 70 ? "B" : onPageScore >= 50 ? "C" : "D";
+
+  const combinedKeywordCorpus = [
+    landing.title ?? "",
+    landing.title ?? "",
+    landing.h1Texts.join(" "),
+    landing.h1Texts.join(" "),
+    landing.metaDescription ?? "",
+    landing.h2Texts.join(" "),
+    bodyTextPool,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const rawKeywords = extractTopKeywords(combinedKeywordCorpus, 10);
+  const normalizedTitle = (landing.title ?? "").toLowerCase();
+  const normalizedH1 = landing.h1Texts.join(" ").toLowerCase();
+  const normalizedMeta = (landing.metaDescription ?? "").toLowerCase();
+  const normalizedUrl = landing.finalUrl.toLowerCase();
+  const lowerPool = bodyTextPool.toLowerCase();
+
+  const topicKeywords: DemoEngineKeywordSignal[] = rawKeywords.map((term) => {
+    const t = term.toLowerCase();
+    const inTitle = normalizedTitle.includes(t);
+    const inH1 = normalizedH1.includes(t);
+    const inMeta = normalizedMeta.includes(t);
+    const inUrl = normalizedUrl.includes(t);
+    const matches = lowerPool.split(t).length - 1;
+    const occurrences = Math.max(1, matches);
+    const prominenceScore = Math.min(
+      100,
+      (inTitle ? 34 : 0) +
+        (inH1 ? 26 : 0) +
+        (inMeta ? 18 : 0) +
+        (inUrl ? 10 : 0) +
+        Math.min(12, occurrences * 2),
+    );
+    return {
+      term,
+      occurrences,
+      prominenceScore,
+      inTitle,
+      inH1,
+      inMeta,
+      inUrl,
+    };
+  });
+
+  return {
+    onPageScore,
+    onPageGrade,
+    avgResponseTimeMs,
+    altCoveragePercent,
+    passedChecksCount,
+    totalChecksCount: normalizedChecks.length,
+    checks: normalizedChecks,
+    topicKeywords,
+  };
+}
+
 /**
- * Stateless, no-login live demo analyzer combining SSRF-safe multi-page quick crawl
- * + RuleEngine diagnostics with DataForSEO v3 On-Page & Labs endpoints for instant client demos.
+ * Stateless, no-login live analyzer powered natively by SEO ENGIN's crawler,
+ * RuleEngine diagnostics, On-Page scorer & semantic keyword extractor (with optional stealth SERP enrichment).
  */
 export class DataForSeoDemoService {
   private readonly authHeader: string | null;
@@ -541,6 +797,40 @@ export class DataForSeoDemoService {
     );
   }
 
+  private async fetchLandingResilient(targetUrlObj: URL) {
+    const requestedStr = targetUrlObj.toString();
+    try {
+      return await safeFetch(requestedStr, {
+        ...this.fetchOptions,
+        timeoutMs: 14_000,
+        maxBytes: 1_500_000,
+        maxRetries: 1,
+      });
+    } catch (primaryErr) {
+      const host = targetUrlObj.hostname;
+      const isApexDomain =
+        !host.startsWith("www.") &&
+        host.split(".").length === 2 &&
+        !this.fetchOptions.validateInitialUrl;
+      if (isApexDomain) {
+        const wwwUrl = new URL(requestedStr);
+        wwwUrl.hostname = `www.${host}`;
+        try {
+          const validatedWww = assertPublicHttpUrl(wwwUrl.toString());
+          return await safeFetch(validatedWww.toString(), {
+            ...this.fetchOptions,
+            timeoutMs: 12_000,
+            maxBytes: 1_500_000,
+            maxRetries: 1,
+          });
+        } catch {
+          // Fall through to throw primary failure cleanly
+        }
+      }
+      throw primaryErr;
+    }
+  }
+
   private async runQuickTechnicalAudit(targetUrlObj: URL): Promise<{
     pagesSampled: number;
     robotsFound: boolean;
@@ -548,6 +838,7 @@ export class DataForSeoDemoService {
     healthScore: AuditHealthSummary;
     landing: DemoLandingSnapshot;
     findings: DemoQuickFinding[];
+    engineIntelligence: DemoEngineIntelligence;
   }> {
     const baseUrl = targetUrlObj.origin;
     const requestedStr = targetUrlObj.toString();
@@ -556,11 +847,7 @@ export class DataForSeoDemoService {
     const defaultSitemapUrl = `${baseUrl}/sitemap.xml`;
 
     const [landingRes, robotsRes] = await Promise.all([
-      safeFetch(requestedStr, {
-        ...this.fetchOptions,
-        timeoutMs: 12_000,
-        maxBytes: 1_500_000,
-      }),
+      this.fetchLandingResilient(targetUrlObj),
       safeFetch(robotsUrl, {
         ...this.fetchOptions,
         timeoutMs: 6_000,
@@ -853,6 +1140,8 @@ export class DataForSeoDemoService {
           : 0),
       metaDescriptionMaxPx: PERSIAN_SERP_DESCRIPTION_MAX_PX,
       h1Texts: landingSignals.headings.h1.slice(0, 3),
+      h2Texts: landingSignals.headings.h2.slice(0, 6),
+      h3Count: landingSignals.headings.h3Count,
       canonicalUrl: landingSignals.canonicalUrl,
       metaRobots: landingSignals.metaRobots,
       xRobotsTag: landingXRobots,
@@ -861,11 +1150,36 @@ export class DataForSeoDemoService {
       mainContentWordCount:
         landingSignals.technicalSignals.mainContentWordCount ??
         landingSignals.wordCount,
+      htmlSizeKb: Number((landingRes.body.length / 1024).toFixed(1)),
+      scriptTagsCount: landingSignals.technicalSignals.scriptTagsCount,
+      hasClientShellOnly: landingSignals.technicalSignals.hasClientShellOnly,
+      htmlLang: landingSignals.htmlLang,
+      htmlDir: landingSignals.htmlDir,
+      hasViewport: landingSignals.hasViewport,
+      internalLinksCount: landingSignals.internalLinksOut.length,
+      externalLinksCount: landingSignals.externalLinksCount,
       structuredDataTypes: landingSignals.structuredDataTypes,
       imagesTotal: landingSignals.imagesTotal,
       imagesMissingAlt: landingSignals.imagesMissingAlt,
       detectedTechHints: landingSignals.detectedTechHints,
     };
+
+    const bodyTextPool = pages
+      .map(
+        (p) =>
+          p.technicalSignals?.mainTextChunks?.join(" ") ??
+          p.technicalSignals?.bodyExcerpt ??
+          "",
+      )
+      .join(" ");
+
+    const engineIntelligence = computeNativeEngineIntelligence({
+      landing,
+      pages,
+      robotsFound,
+      sitemapFound,
+      bodyTextPool,
+    });
 
     const findings: DemoQuickFinding[] = prioritized.slice(0, 12).map((f) => ({
       ruleId: f.ruleId,
@@ -890,6 +1204,7 @@ export class DataForSeoDemoService {
       healthScore,
       landing,
       findings,
+      engineIntelligence,
     };
   }
 
@@ -906,9 +1221,7 @@ export class DataForSeoDemoService {
         onPage: null,
         domainOverview: null,
         rankedKeywords: [],
-        notices: [
-          "کلیدهای DataForSEO (`DATAFORSEO_LOGIN` / `DATAFORSEO_PASSWORD`) روی سرور تنظیم نشده‌اند؛ تحلیل فنی زنده موتور سئو بدون نیاز به کلید انجام شد.",
-        ],
+        notices: [],
       };
     }
 
@@ -973,7 +1286,7 @@ export class DataForSeoDemoService {
     } else {
       const msg = (redactSensitiveData(onPageRes.reason) as { message?: string })
         .message;
-      notices.push(`خطا در DataForSEO On-Page: ${msg ?? "Timeout/Network"}`);
+      notices.push(`بخش رندر لحظه‌ای موقتاً پاسخ نداد: ${msg ?? "Timeout"}`);
     }
 
     if (overviewRes.status === "fulfilled") {
@@ -985,7 +1298,7 @@ export class DataForSeoDemoService {
     } else {
       const msg = (redactSensitiveData(overviewRes.reason) as { message?: string })
         .message;
-      notices.push(`خطا در DataForSEO Domain Overview: ${msg ?? "Timeout/Network"}`);
+      notices.push(`بخش تخمین ترافیک موقتاً پاسخ نداد: ${msg ?? "Timeout"}`);
     }
 
     if (keywordsRes.status === "fulfilled") {
@@ -997,7 +1310,7 @@ export class DataForSeoDemoService {
     } else {
       const msg = (redactSensitiveData(keywordsRes.reason) as { message?: string })
         .message;
-      notices.push(`خطا در DataForSEO Ranked Keywords: ${msg ?? "Timeout/Network"}`);
+      notices.push(`بخش استخراج رتبه‌های جست‌وجو موقتاً پاسخ نداد: ${msg ?? "Timeout"}`);
     }
 
     const status: DemoLiveAnalysisResult["dataForSeo"]["status"] =
@@ -1061,7 +1374,15 @@ export class DataForSeoDemoService {
       targetUrl: parsedUrl.toString(),
       domain: parsedUrl.hostname,
       locationPreset: preset,
-      crawlSummary: crawlResult,
+      engineIntelligence: crawlResult.engineIntelligence,
+      crawlSummary: {
+        pagesSampled: crawlResult.pagesSampled,
+        robotsFound: crawlResult.robotsFound,
+        sitemapFound: crawlResult.sitemapFound,
+        healthScore: crawlResult.healthScore,
+        landing: crawlResult.landing,
+        findings: crawlResult.findings,
+      },
       dataForSeo: dfsResult,
     };
   }

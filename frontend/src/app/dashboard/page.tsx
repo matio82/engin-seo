@@ -68,9 +68,9 @@ export default async function DashboardPage({
             <span className="mono">{session.user.email}</span>
           </div>
         </div>
-        <div>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
           <Link href="/demo" className="btn btn-secondary">
-            دموی فوری برای مشتری (DataForSEO)
+            تحلیل فوری برای مشتری
           </Link>
         </div>
       </header>
@@ -81,9 +81,9 @@ export default async function DashboardPage({
           className="card"
           style={{
             marginBottom: "20px",
-            background: "#fef2f2",
-            borderColor: "#fecaca",
-            color: "#991b1b",
+            background: "var(--danger-soft)",
+            borderColor: "var(--danger)",
+            color: "var(--danger)",
             fontSize: "0.9rem",
           }}
         >
@@ -96,9 +96,9 @@ export default async function DashboardPage({
         className="card"
         style={{
           marginBottom: "20px",
-          background: "#f0fdfa",
-          borderColor: "#99f6e4",
-          color: "#134e4a",
+          background: "var(--primary-soft)",
+          borderColor: "var(--border-gold)",
+          color: "var(--text)",
           fontSize: "0.92rem",
         }}
       >
