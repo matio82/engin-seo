@@ -1,4 +1,9 @@
+import type { SearchIntentType, SeoPageType } from "../crawler/page-classifier.js";
 import type { AiTaskType } from "../db/schema.js";
+import type {
+  FindingEffortLevel,
+  RuleFalsePositiveSummary,
+} from "../rules/health-and-report.js";
 
 export type GscConnectionState =
   | "not_connected"
@@ -12,6 +17,7 @@ export interface SanitizedFindingDto {
   title: string;
   severity: string;
   confidence: string;
+  effortLevel: FindingEffortLevel;
   findingType: string;
   impactScope: string;
   status: string;
@@ -20,6 +26,7 @@ export interface SanitizedFindingDto {
   seoImpact: string;
   remediation: string;
   limitations: string | null;
+  pageGroupSummary: string[];
   affectedUrls: string[];
   affectedFiles: Array<{
     filePath: string;
@@ -36,10 +43,17 @@ export interface SanitizedFindingDto {
 export interface SanitizedPageDto {
   url: string;
   statusCode: number | null;
+  pageType: SeoPageType;
+  searchIntent: SearchIntentType;
   title: string | null;
   metaDescription: string | null;
+  h1Texts: string[];
   h1Count: number;
   wordCount: number;
+  mainContentWordCount: number;
+  bodyExcerpt: string | null;
+  topKeywords: string[];
+  noindexSource: "meta" | "x_robots" | "both" | null;
   indexable: boolean;
 }
 
@@ -101,6 +115,7 @@ export interface SanitizedAiInputPayload {
   findings: SanitizedFindingDto[];
   pages: SanitizedPageDto[];
   gscSignals: SanitizedGscSignalsDto;
+  ignoredFeedback?: RuleFalsePositiveSummary[];
 }
 
 export interface RuleEvidenceEntry {

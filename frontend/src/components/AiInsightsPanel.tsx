@@ -28,6 +28,18 @@ const TASK_ORDER: readonly AiTaskType[] = [
   "triage_review",
 ];
 
+const LEVEL_LABELS_FA: Record<"low" | "medium" | "high", string> = {
+  low: "کم",
+  medium: "متوسط",
+  high: "بالا",
+};
+
+const CONFIDENCE_LABELS_FA: Record<"low" | "medium" | "high", string> = {
+  low: "پایین",
+  medium: "متوسط",
+  high: "بالا",
+};
+
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -459,16 +471,59 @@ function InterpretAuditView({ output }: { output: InterpretAuditOutput }) {
             <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
               <span className="badge badge-teal">اولویت {item.priorityRank}</span>
               <span className="badge badge-slate mono">{item.ruleId}</span>
+              {item.confidence && (
+                <span className="badge badge-slate">
+                  اطمینان: {CONFIDENCE_LABELS_FA[item.confidence]}
+                </span>
+              )}
+              {item.effortLevel && (
+                <span className="badge badge-slate">
+                  زحمت: {LEVEL_LABELS_FA[item.effortLevel]}
+                </span>
+              )}
+              {item.riskLevel && (
+                <span className="badge badge-amber">
+                  ریسک: {LEVEL_LABELS_FA[item.riskLevel]}
+                </span>
+              )}
               {item.targetPathOrUrl && (
                 <UrlBdiChip value={item.targetPathOrUrl} />
               )}
             </div>
+            {item.observedFactsFa && (
+              <div style={{ fontSize: "0.88rem", background: "var(--surface-muted)", padding: "6px 8px", borderRadius: "6px" }}>
+                <span className="badge badge-slate" style={{ marginInlineEnd: "6px" }}>واقعیت (داده)</span>
+                <BidiProse text={item.observedFactsFa} />
+              </div>
+            )}
+            {item.aiInferenceFa && (
+              <div style={{ fontSize: "0.88rem" }}>
+                <span className="badge badge-teal" style={{ marginInlineEnd: "6px" }}>استنباط سئو</span>
+                <BidiProse text={item.aiInferenceFa} />
+              </div>
+            )}
             <div style={{ fontSize: "0.9rem" }}>
               <strong>دلیل:</strong> <BidiProse text={item.rationaleFa} />
             </div>
             <div style={{ fontSize: "0.9rem" }}>
               <strong>اقدام پیشنهادی:</strong> <BidiProse text={item.remediationStepFa} />
             </div>
+            {item.successMetricFa && (
+              <div style={{ fontSize: "0.84rem", color: "var(--primary)" }}>
+                <strong>معیار سنجش موفقیت:</strong> <BidiProse text={item.successMetricFa} />
+              </div>
+            )}
+            {item.readyArtifactFa && (
+              <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "6px", padding: "8px", fontSize: "0.83rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                  <strong>خروجی آماده اجرا:</strong>
+                  <CopyButton text={item.readyArtifactFa} />
+                </div>
+                <pre dir="auto" className="mono" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                  {item.readyArtifactFa}
+                </pre>
+              </div>
+            )}
             <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
               <strong>محدودیت / احتیاط:</strong> <BidiProse text={item.caveatsFa} />
             </div>
@@ -519,14 +574,22 @@ function SuggestMetaView({ output }: { output: SuggestMetaOutput }) {
 
           <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }}>
             <div style={{ fontSize: "0.9rem" }}>
-              <strong>Title پیشنهادی:</strong> {s.suggestedTitleFa}
+              <strong>Title پیشنهادی:</strong> {s.suggestedTitleFa}{" "}
+              <span className="badge badge-slate mono" style={{ fontSize: "0.75rem" }}>
+                {s.suggestedTitleFa.length} کاراکتر
+                {typeof s.titlePixelWidth === "number" ? ` · ~${s.titlePixelWidth}px` : ""}
+              </span>
             </div>
             <CopyButton text={s.suggestedTitleFa} />
           </div>
 
           <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }}>
             <div style={{ fontSize: "0.9rem" }}>
-              <strong>Meta Description:</strong> {s.suggestedMetaDescriptionFa}
+              <strong>Meta Description:</strong> {s.suggestedMetaDescriptionFa}{" "}
+              <span className="badge badge-slate mono" style={{ fontSize: "0.75rem" }}>
+                {s.suggestedMetaDescriptionFa.length} کاراکتر
+                {typeof s.metaPixelWidth === "number" ? ` · ~${s.metaPixelWidth}px` : ""}
+              </span>
             </div>
             <CopyButton text={s.suggestedMetaDescriptionFa} />
           </div>
@@ -647,6 +710,21 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
               {move.relatedRuleId && (
                 <span className="badge badge-slate mono">{move.relatedRuleId}</span>
               )}
+              {move.confidence && (
+                <span className="badge badge-slate">
+                  اطمینان: {CONFIDENCE_LABELS_FA[move.confidence]}
+                </span>
+              )}
+              {move.effortLevel && (
+                <span className="badge badge-slate">
+                  زحمت: {LEVEL_LABELS_FA[move.effortLevel]}
+                </span>
+              )}
+              {move.riskLevel && (
+                <span className="badge badge-amber">
+                  ریسک: {LEVEL_LABELS_FA[move.riskLevel]}
+                </span>
+              )}
               {move.targetQuery && (
                 <span className="badge badge-amber">کوئری: {move.targetQuery}</span>
               )}
@@ -656,6 +734,18 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
               <UrlBdiChip value={move.targetUrlOrFile} />
             </div>
 
+            {move.observedFactsFa && (
+              <div style={{ fontSize: "0.88rem", background: "var(--surface-muted)", padding: "6px 8px", borderRadius: "6px" }}>
+                <span className="badge badge-slate" style={{ marginInlineEnd: "6px" }}>واقعیت (داده)</span>
+                <BidiProse text={move.observedFactsFa} />
+              </div>
+            )}
+            {move.aiInferenceFa && (
+              <div style={{ fontSize: "0.88rem" }}>
+                <span className="badge badge-teal" style={{ marginInlineEnd: "6px" }}>استنباط سئو</span>
+                <BidiProse text={move.aiInferenceFa} />
+              </div>
+            )}
             <div style={{ fontSize: "0.9rem" }}>
               <strong>ریشه مشکل:</strong> <BidiProse text={move.rootCauseFa} />
             </div>
@@ -667,6 +757,23 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
               <strong>اثر مورد انتظار:</strong>{" "}
               <BidiProse text={move.expectedImpactFa} />
             </div>
+            {move.successMetricFa && (
+              <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                <strong>معیار سنجش موفقیت:</strong>{" "}
+                <BidiProse text={move.successMetricFa} />
+              </div>
+            )}
+            {move.readyArtifactFa && (
+              <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "6px", padding: "8px", fontSize: "0.83rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                  <strong>خروجی آماده اجرا:</strong>
+                  <CopyButton text={move.readyArtifactFa} />
+                </div>
+                <pre dir="auto" className="mono" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                  {move.readyArtifactFa}
+                </pre>
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -1,10 +1,16 @@
 import type { FindingDraft } from "../domain/types.js";
 import {
+  PAGE_TYPE_LABELS_FA,
+  classifyPageTypeAndIntent,
+  type SeoPageType,
+} from "../crawler/page-classifier.js";
+import {
   buildFindingFingerprint,
   deriveImpactScope,
   formatTechStackContextNote,
   getOrBuildSiteSnapshot,
   isRootPageUrl,
+  type CrawledPageRecord,
   type RuleEvaluationContext,
   type SeoRule,
 } from "./types.js";
@@ -216,13 +222,34 @@ export const indexMissingOrMalformedSitemapRobotsRule: SeoRule = {
   },
 };
 
+function classifyNoindexSource(p: CrawledPageRecord): "meta" | "x_robots" | "both" {
+  const hasMeta = Boolean(p.metaRobots && /\b(?:noindex|none)\b/i.test(p.metaRobots));
+  const hasHeader = Boolean(p.xRobotsTag && /\b(?:noindex|none)\b/i.test(p.xRobotsTag));
+  if (hasMeta && hasHeader) return "both";
+  if (hasHeader) return "x_robots";
+  return "meta";
+}
+
+function formatNoindexSourceLabelFa(source: "meta" | "x_robots" | "both"): string {
+  switch (source) {
+    case "both":
+      return "هر دو (meta robots و هدر X-Robots-Tag)";
+    case "x_robots":
+      return "فقط هدر HTTP (X-Robots-Tag)";
+    default:
+      return "فقط تگ HTML (meta robots)";
+  }
+}
+
 export const indexNoindexPagesRule: SeoRule = {
   id: "INDEX_NOINDEX_ON_PAGES",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "indexation",
-  description: "شناسایی دستور noindex در صفحه اصلی (بحرانی) یا صفحات غیرریشه (نیازمند بررسی).",
+  description:
+    "شناسایی دستور noindex در صفحه اصلی (بحرانی) یا صفحات غیرریشه با تفکیک دقیق منبع (meta در مقابل X-Robots-Tag) و گروه‌بندی بر اساس نوع/قالب صفحه.",
   preconditions: ["وجود noindex در meta[name=robots] یا هدر X-Robots-Tag"],
-  detectionLogic: "تفکیک صفحه اصلی از صفحات داخلی دارای indexability === 'noindex'.",
+  detectionLogic:
+    "تفکیک صفحه اصلی از صفحات داخلی دارای indexability === 'noindex' همراه با مشخص‌کردن منبع (HTML meta یا HTTP X-Robots-Tag) و دسته‌بندی نوع صفحه.",
   falsePositiveConditions: ["noindex عمدی در صفحات فیلترشده، سبد خرید یا صفحات خصوصی کاربران"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const noindexPages = ctx.pages.filter((p) => p.indexability === "noindex");
@@ -238,13 +265,13 @@ export const indexNoindexPagesRule: SeoRule = {
 
     if (rootNoindex.length > 0) {
       const rootPage = rootNoindex[0]!;
+      const rootSrc = classifyNoindexSource(rootPage);
       findings.push({
         fingerprint: buildFindingFingerprint(this.id, "root-noindex"),
         ruleId: this.id,
         ruleVersion: this.version,
         title: "مسدودسازی ایندکس صفحه اصلی سایت با دستور noindex",
-        description:
-          "صفحه اصلی وب‌سایت دارای دستور noindex است و از نتایج جستجو حذف می‌شود.",
+        description: `صفحه اصلی وب‌سایت از طریق ${formatNoindexSourceLabelFa(rootSrc)} دارای دستور noindex است و از نتایج جستجو حذف می‌شود.`,
         diagnosticLogic:
           "وجود meta robots یا هدر X-Robots-Tag شامل noindex در آدرس ریشه سایت.",
         impactScope: "single_page",
@@ -252,9 +279,9 @@ export const indexNoindexPagesRule: SeoRule = {
         affectedFiles: [],
         evidence: [
           {
-            kind: "html",
+            kind: rootSrc === "x_robots" ? "http" : "html",
             location: rootPage.url,
-            summary: `metaRobots=${rootPage.metaRobots ?? "ندارد"} | X-Robots-Tag=${rootPage.xRobotsTag ?? "ندارد"}`,
+            summary: `منبع: ${formatNoindexSourceLabelFa(rootSrc)} | metaRobots=${rootPage.metaRobots ?? "ندارد"} | X-Robots-Tag=${rootPage.xRobotsTag ?? "ندارد"}`,
           },
         ],
         findingType: "definite",
@@ -263,35 +290,80 @@ export const indexNoindexPagesRule: SeoRule = {
         seoImpact:
           "ایندکس نشدن صفحه اصلی مستقیماً حضور برند و مهم‌ترین صفحه سایت در گوگل را از بین می‌برد.",
         remediation:
-          "تگ meta robots یا هدر X-Robots-Tag مربوط به محیط آزمایشی (staging) را در صفحه اصلی حذف یا به index تغییر دهید.",
+          rootSrc === "x_robots"
+            ? "هدر HTTP `X-Robots-Tag: noindex` را در تنظیمات وب‌سرور، CDN یا فایل کانفیگ (مثل next.config) حذف کنید."
+            : "تگ meta robots یا هدر X-Robots-Tag مربوط به محیط آزمایشی (staging) را در صفحه اصلی حذف یا به index تغییر دهید.",
         limitations: null,
       });
     }
 
     if (otherNoindex.length > 0) {
+      const snapshot = getOrBuildSiteSnapshot(ctx);
+      let metaOnlyCount = 0;
+      let xRobotsOnlyCount = 0;
+      let bothCount = 0;
+      const typeCounts = new Map<SeoPageType, number>();
+
+      for (const p of otherNoindex) {
+        const src = classifyNoindexSource(p);
+        if (src === "both") bothCount += 1;
+        else if (src === "x_robots") xRobotsOnlyCount += 1;
+        else metaOnlyCount += 1;
+
+        const pt =
+          snapshot.byNormalizedUrl.get(p.normalizedUrl)?.classification.pageType ??
+          classifyPageTypeAndIntent({
+            url: p.url,
+            isRoot: false,
+            structuredDataTypes: p.structuredDataTypes,
+            title: p.title,
+          }).pageType;
+        typeCounts.set(pt, (typeCounts.get(pt) ?? 0) + 1);
+      }
+
+      const sourceParts: string[] = [];
+      if (metaOnlyCount > 0) sourceParts.push(`${metaOnlyCount} مورد از تگ HTML meta robots`);
+      if (xRobotsOnlyCount > 0) sourceParts.push(`${xRobotsOnlyCount} مورد از هدر X-Robots-Tag`);
+      if (bothCount > 0) sourceParts.push(`${bothCount} مورد در هر دو`);
+
+      const groupParts = Array.from(typeCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([pt, count]) => `${count} صفحه ${PAGE_TYPE_LABELS_FA[pt]}`);
+
       findings.push({
         fingerprint: buildFindingFingerprint(this.id, "non-root-noindex"),
         ruleId: this.id,
         ruleVersion: this.version,
         title: "صفحات غیرریشه دارای دستور noindex (نیازمند بررسی عمدی بودن)",
-        description: `تعداد ${otherNoindex.length} صفحه دارای دستور noindex هستند. اگر این صفحات عمومی و هدفمند نیستند (مثل سبد خرید یا جستجوی داخلی) مشکلی نیست، اما در غیر این صورت مانع ایندکس می‌شوند.`,
+        description: `تعداد ${otherNoindex.length} صفحه دارای دستور noindex هستند (${sourceParts.join("، ")}). تفکیک قالب/نوع صفحه: ${groupParts.join("، ")}. اگر صفحات عمومی/تجاری هستند مانع ایندکس می‌شوند و اگر صفحات خصوصی/فیلترشده هستند مشکل محسوب نمی‌شوند.`,
         diagnosticLogic:
-          "شناسایی دستور noindex در صفحات غیر از صفحه اصلی؛ چون هدف صفحه از داده خزش قابل قضاوت قطعی نیست، به‌صورت نیازمند بررسی انسانی ثبت می‌شود.",
+          "شناسایی دستور noindex در صفحات غیر از صفحه اصلی به همراه تفکیک منبع HTTP/HTML و نوع صفحه؛ قضاوت قطعی نیازمند بررسی هدف تجاری است.",
         impactScope: deriveImpactScope(otherNoindex.length),
         affectedUrls: otherNoindex.map((p) => p.url),
         affectedFiles: [],
-        evidence: otherNoindex.slice(0, 12).map((p) => ({
-          kind: "html",
-          location: p.url,
-          summary: `metaRobots=${p.metaRobots ?? "ندارد"} | X-Robots-Tag=${p.xRobotsTag ?? "ندارد"}`,
-        })),
+        evidence: otherNoindex.slice(0, 12).map((p) => {
+          const src = classifyNoindexSource(p);
+          const pt =
+            snapshot.byNormalizedUrl.get(p.normalizedUrl)?.classification.pageType ??
+            classifyPageTypeAndIntent({
+              url: p.url,
+              isRoot: false,
+              structuredDataTypes: p.structuredDataTypes,
+              title: p.title,
+            }).pageType;
+          return {
+            kind: src === "x_robots" ? "http" : "html",
+            location: p.url,
+            summary: `نوع: ${PAGE_TYPE_LABELS_FA[pt]} | منبع: ${formatNoindexSourceLabelFa(src)} | metaRobots=${p.metaRobots ?? "ندارد"} | X-Robots-Tag=${p.xRobotsTag ?? "ندارد"}`,
+          };
+        }),
         findingType: "needs_human_review",
         confidence: "medium",
         severity: "medium",
         seoImpact:
           "در صورتی که صفحات مهم یا دسته‌بندی‌ها سهواً noindex شده باشند، ترافیک ارگانیک آن‌ها از دست می‌رود.",
         remediation:
-          "فهرست را مرور کنید: برای صفحاتی که باید در گوگل دیده شوند، noindex را بردارید؛ برای صفحات غیرعمومی/فیلترشده، این تنظیم را حفظ کرده و آن‌ها را از sitemap خارج کنید.",
+          "فهرست را بر اساس نوع صفحه مرور کنید: برای صفحات تجاری/دسته‌بندی هدفمند، منبع مشخص‌شده (`meta robots` یا هدر `X-Robots-Tag`) را به `index, follow` تغییر دهید؛ برای صفحات فیلترشده یا کاربری، `noindex` را حفظ و آن‌ها را از `sitemap.xml` خارج کنید.",
         limitations:
           "تشخیص اینکه noindex روی صفحات غیرریشه عمدی است یا خطای پیکربندی، به بررسی هدف تجاری صفحه نیاز دارد.",
       });

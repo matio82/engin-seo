@@ -3,6 +3,12 @@ import type {
   GscSearchMetricRow,
   GscUrlInspectionRow,
 } from "../db/schema.js";
+import {
+  SEARCH_INTENT_LABELS_FA,
+  areSearchIntentsCompatible,
+  classifyPageTypeAndIntent,
+  classifyQueryIntent,
+} from "../crawler/page-classifier.js";
 import type { FindingDraft } from "../domain/types.js";
 import { normalizeUrlForComparison } from "../persian/normalize.js";
 import { buildFindingFingerprint, deriveImpactScope } from "./types.js";
@@ -12,6 +18,7 @@ export interface GscDiagnosticContext {
   siteDomain: string;
   pages: ReadonlyArray<CrawledPageRow>;
   metrics: ReadonlyArray<GscSearchMetricRow>;
+  previousMetrics?: ReadonlyArray<GscSearchMetricRow>;
   inspections: ReadonlyArray<GscUrlInspectionRow>;
 }
 
@@ -283,6 +290,250 @@ export function evaluateGscDiagnosticRules(
         "برای هر عبارت یک صفحه مرجع واحد مشخص کنید؛ صفحات موازی را یا ادغام/ریدایرکت 301 کنید یا هدف محتوا، Title و لینک‌سازی داخلی آن‌ها را به کوئری‌های متمایز تفکیک کنید.",
       limitations: null,
     });
+  }
+
+  // 6. Actionable Internal Link Anchor Opportunities driven by GSC queries
+  const crawled200Indexable = context.pages.filter(
+    (p) =>
+      p.indexability === "indexable" &&
+      p.statusCode !== null &&
+      p.statusCode >= 200 &&
+      p.statusCode < 300,
+  );
+  if (crawled200Indexable.length >= 2) {
+    const queryByNormUrl = new Map<string, GscSearchMetricRow[]>();
+    for (const q of queryLevelRows) {
+      if (!q.query || q.impressions < 40 || q.position < 4 || q.position > 25) {
+        continue;
+      }
+      const list = queryByNormUrl.get(q.normalizedUrl) ?? [];
+      list.push(q);
+      queryByNormUrl.set(q.normalizedUrl, list);
+    }
+
+    const anchorOpportunities: Array<{
+      targetUrl: string;
+      anchorQuery: string;
+      impressions: number;
+      position: number;
+      sourceUrls: string[];
+    }> = [];
+
+    for (const targetPage of crawled200Indexable) {
+      if (targetPage.inlinksCount > 2) continue;
+      if (
+        targetPage.normalizedUrl === normalizeUrlForComparison(context.siteBaseUrl)
+      ) {
+        continue;
+      }
+      const queries = queryByNormUrl.get(targetPage.normalizedUrl);
+      if (!queries || queries.length === 0) continue;
+      const topQuery = [...queries].sort(
+        (a, b) => b.impressions - a.impressions,
+      )[0]!;
+
+      const candidateSources = crawled200Indexable
+        .filter(
+          (src) =>
+            src.normalizedUrl !== targetPage.normalizedUrl &&
+            src.depth <= 2 &&
+            !src.internalLinksOut.includes(targetPage.normalizedUrl),
+        )
+        .sort((a, b) => a.depth - b.depth || b.inlinksCount - a.inlinksCount)
+        .slice(0, 3)
+        .map((s) => s.url);
+
+      if (candidateSources.length > 0) {
+        anchorOpportunities.push({
+          targetUrl: targetPage.url,
+          anchorQuery: topQuery.query!,
+          impressions: topQuery.impressions,
+          position: topQuery.position,
+          sourceUrls: candidateSources,
+        });
+      }
+    }
+
+    if (anchorOpportunities.length > 0) {
+      const topOpps = anchorOpportunities
+        .sort((a, b) => b.impressions - a.impressions)
+        .slice(0, 8);
+      drafts.push({
+        fingerprint: buildFindingFingerprint(
+          "GSC_INTERNAL_LINK_ANCHOR_OPPORTUNITY",
+          context.siteDomain,
+        ),
+        ruleId: "GSC_INTERNAL_LINK_ANCHOR_OPPORTUNITY",
+        ruleVersion: "1.0.0",
+        title: "فرصت لینک‌سازی داخلی هدفمند با Anchor Text واقعی سرچ کنسول",
+        description: `برای ${topOpps.length} صفحه کم‌لینک (inlinks <= 2) که در گوگل نمایش بالایی دارند، عبارات جستجوی واقعی و صفحات مبدا مناسب برای لینک‌سازی داخلی شناسایی شد.`,
+        diagnosticLogic:
+          "تطابق صفحات قابل ایندکس با inlinksCount <= 2 و کوئری‌های GSC در رتبه ۴ تا ۲۵ همراه با صفحات مبدا قوی‌تر که هنوز به آن‌ها لینک نداده‌اند.",
+        impactScope: deriveImpactScope(topOpps.length),
+        affectedUrls: topOpps.map((o) => o.targetUrl),
+        affectedFiles: [],
+        evidence: topOpps.map((o) => ({
+          kind: "html",
+          location: o.targetUrl,
+          summary: `انکرتکست پیشنهادی: «${o.anchorQuery}» (نمایش=${o.impressions}، رتبه=${o.position.toFixed(1)}) | لینک‌دهی از: ${o.sourceUrls.join(" ، ")}`,
+        })),
+        findingType: "probable",
+        confidence: "high",
+        severity: "medium",
+        seoImpact:
+          "افزودن لینک داخلی متنی از صفحات پرقدرت سایت با انکرتکست مطابق کوئری واقعی سرچ کنسول، ارتباط موضوعی و جایگاه صفحات لبه صفحه اول را به‌سرعت تقویت می‌کند.",
+        remediation:
+          "از صفحات مبدا پیشنهادی در متن محتوا یا بخش مرتبط، با انکرتکست‌های متنوع حول عبارت سرچ کنسول به صفحه هدف لینک داخلی بدهید.",
+        limitations: null,
+      });
+    }
+  }
+
+  // 7. Page Intent vs GSC Query Intent mismatch
+  const intentMismatches: Array<{
+    pageUrl: string;
+    query: string;
+    pageIntent: string;
+    queryIntent: string;
+    impressions: number;
+    ctr: number;
+  }> = [];
+  for (const row of queryLevelRows) {
+    if (!row.query || row.impressions < 80 || row.ctr >= 0.025) continue;
+    const crawled = pageByNormUrl.get(row.normalizedUrl);
+    if (!crawled) continue;
+    const cls = classifyPageTypeAndIntent({
+      url: crawled.url,
+      isRoot: false,
+      structuredDataTypes: crawled.structuredDataTypes,
+      title: crawled.title,
+    });
+    const qIntent = classifyQueryIntent(row.query);
+    if (
+      cls.pageType !== "home" &&
+      !areSearchIntentsCompatible(cls.searchIntent, qIntent)
+    ) {
+      intentMismatches.push({
+        pageUrl: row.pageUrl,
+        query: row.query,
+        pageIntent: SEARCH_INTENT_LABELS_FA[cls.searchIntent],
+        queryIntent: SEARCH_INTENT_LABELS_FA[qIntent],
+        impressions: row.impressions,
+        ctr: row.ctr,
+      });
+    }
+  }
+
+  if (intentMismatches.length > 0) {
+    const topMismatch = intentMismatches
+      .sort((a, b) => b.impressions - a.impressions)
+      .slice(0, 8);
+    drafts.push({
+      fingerprint: buildFindingFingerprint(
+        "GSC_SEARCH_INTENT_MISMATCH",
+        context.siteDomain,
+      ),
+      ruleId: "GSC_SEARCH_INTENT_MISMATCH",
+      ruleVersion: "1.0.0",
+      title: "ناهماهنگی نیت جستجوی کاربر (Search Intent) با نوع صفحه فرود",
+      description: `در ${topMismatch.length} کوئری با نمایش بالا و CTR پایین (< ۲.۵٪)، نیت جستجوی کاربر با ماهیت صفحه فعلی سایت هم‌خوانی ندارد.`,
+      diagnosticLogic:
+        "مقایسه نیت جستجوی کوئری GSC (تراکنشی/اطلاعاتی/تجاری) با طبقه‌بندی صفحه فرود خزش‌شده برای کوئری‌های با impressions >= 80 و ctr < 0.025.",
+      impactScope: deriveImpactScope(topMismatch.length),
+      affectedUrls: Array.from(new Set(topMismatch.map((m) => m.pageUrl))),
+      affectedFiles: [],
+      evidence: topMismatch.map((m) => ({
+        kind: "http",
+        location: m.pageUrl,
+        summary: `کوئری «${m.query}» (${m.queryIntent}، نمایش=${m.impressions}، CTR=${(m.ctr * 100).toFixed(2)}٪) روی صفحه «${m.pageIntent}»`,
+      })),
+      findingType: "probable",
+      confidence: "medium",
+      severity: "medium",
+      seoImpact:
+        "وقتی کاربر قصد خرید یا مقایسه دارد ولی به مقاله عمومی هدایت می‌شود (یا برعکس)، نرخ کلیک (CTR) و نرخ تبدیل افت می‌کند.",
+      remediation:
+        "برای کوئری‌های خرید، صفحه دسته‌بندی/محصول اختصاصی بسازید یا از مقاله با لینک برجسته به صفحه خرید هدایت کنید؛ برای کوئری‌های آموزشی، بخش راهنما و پاسخ مستقیم اضافه کنید.",
+      limitations: null,
+    });
+  }
+
+  // 8. Content Decay detection across consecutive complete GSC sync batches
+  if (context.previousMetrics && context.previousMetrics.length > 0) {
+    const prevByNorm = new Map<string, GscSearchMetricRow>();
+    for (const pm of context.previousMetrics) {
+      if (pm.query) continue;
+      const existing = prevByNorm.get(pm.normalizedUrl);
+      if (!existing || pm.impressions > existing.impressions) {
+        prevByNorm.set(pm.normalizedUrl, pm);
+      }
+    }
+
+    const decayedPages: Array<{
+      url: string;
+      prevClicks: number;
+      currClicks: number;
+      prevImpressions: number;
+      currImpressions: number;
+      clickDropPct: number;
+    }> = [];
+
+    for (const curr of pageLevelRows) {
+      const prev = prevByNorm.get(curr.normalizedUrl);
+      if (!prev) continue;
+      if (prev.clicks < 20 && prev.impressions < 300) continue;
+      const clickDropPct =
+        prev.clicks > 0 ? ((prev.clicks - curr.clicks) / prev.clicks) * 100 : 0;
+      const impDropPct =
+        prev.impressions > 0
+          ? ((prev.impressions - curr.impressions) / prev.impressions) * 100
+          : 0;
+      if (clickDropPct >= 35 || impDropPct >= 35) {
+        decayedPages.push({
+          url: curr.pageUrl,
+          prevClicks: prev.clicks,
+          currClicks: curr.clicks,
+          prevImpressions: prev.impressions,
+          currImpressions: curr.impressions,
+          clickDropPct: Math.round(clickDropPct),
+        });
+      }
+    }
+
+    if (decayedPages.length > 0) {
+      const topDecay = decayedPages
+        .sort((a, b) => b.prevClicks - a.prevClicks)
+        .slice(0, 10);
+      drafts.push({
+        fingerprint: buildFindingFingerprint(
+          "GSC_CONTENT_DECAY",
+          context.siteDomain,
+        ),
+        ruleId: "GSC_CONTENT_DECAY",
+        ruleVersion: "1.0.0",
+        title: "افت محسوس ترافیک صفحات (Content Decay) نسبت به دوره همگام‌سازی قبل",
+        description: `تعداد ${topDecay.length} صفحه پرترافیک نسبت به بازه سالم قبلی سرچ کنسول با افت بیش از ۳۵٪ در کلیک یا نمایش مواجه شده‌اند.`,
+        diagnosticLogic:
+          "مقایسه page-level metrics آخرین batch سالم با batch سالم قبلی برای صفحات دارای سابقه کلیک >= 20 یا نمایش >= 300.",
+        impactScope: deriveImpactScope(topDecay.length),
+        affectedUrls: topDecay.map((d) => d.url),
+        affectedFiles: [],
+        evidence: topDecay.map((d) => ({
+          kind: "http",
+          location: d.url,
+          summary: `کلیک: ${d.prevClicks} -> ${d.currClicks} (${d.clickDropPct}% افت) | نمایش: ${d.prevImpressions} -> ${d.currImpressions}`,
+        })),
+        findingType: "probable",
+        confidence: "high",
+        severity: "high",
+        seoImpact:
+          "افت مداوم صفحات مرجع معمولاً ناشی از قدیمی‌شدن محتوا/قیمت، ورود رقیب جدید یا تغییرات الگوریتمی است و با به‌روزرسانی هدفمند قابل بازیابی است.",
+        remediation:
+          "محتوا، قیمت/موجودی، عنوان (سال/مدل جدید) و لینک‌سازی داخلی این صفحات را بازبینی و تازه‌سازی کنید و وضعیت ایندکس آن‌ها را در GSC چک نمایید.",
+        limitations:
+          "فصلی‌بودن تقاضای بازار (مثل مناسبت‌های خاص) نیز می‌تواند باعث نوسان ترافیک شود.",
+      });
+    }
   }
 
   return drafts;

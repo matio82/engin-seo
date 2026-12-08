@@ -28,6 +28,7 @@ import {
   listGscSyncBatches,
   loadHealthyGscSearchMetrics,
   loadHealthyGscUrlInspections,
+  loadPreviousHealthyGscPageMetrics,
 } from "./queries.js";
 import {
   type GscOAuthService,
@@ -571,11 +572,21 @@ export class GscSyncService {
             100,
           );
 
+    const activeBatchId =
+      authoritativeMetrics[0]?.syncBatchId ?? syncBatchId;
+    const previousMetrics = await loadPreviousHealthyGscPageMetrics(
+      this.db,
+      scope.workspaceId,
+      site.id,
+      activeBatchId,
+    );
+
     const drafts = evaluateGscDiagnosticRules({
       siteBaseUrl: site.baseUrl,
       siteDomain: site.domain,
       pages: crawledPageRows,
       metrics: authoritativeMetrics,
+      previousMetrics,
       inspections: authoritativeInspections,
     });
 

@@ -75,13 +75,24 @@ export interface MatchedGscPageImpact {
   position: number;
 }
 
+export type FindingEffortLevel = "low" | "medium" | "high";
+
 export interface FindingPriorityMetadata {
   priorityScore: number;
+  effortLevel: FindingEffortLevel;
   layer: SeoDiagnosticLayer;
   correlatedLayers: SeoDiagnosticLayer[];
   gscClicksAtRisk: number;
   gscImpressionsAtRisk: number;
   matchedGscPages: MatchedGscPageImpact[];
+}
+
+export interface RuleFalsePositiveSummary {
+  ruleId: string;
+  totalCount: number;
+  ignoredCount: number;
+  ignoreRatePercent: number;
+  sampleReasons: string[];
 }
 
 export type PrioritizedFinding<T extends HealthScoreFindingInput> = T & {
@@ -442,9 +453,81 @@ interface NormalizedGscPageEntry {
   position: number;
 }
 
+export function estimateFindingEffort(
+  ruleId: string,
+  impactScope: FindingImpactScope,
+): FindingEffortLevel {
+  if (
+    ruleId.startsWith("META_") ||
+    ruleId === "GSC_HIGH_IMPRESSION_LOW_CTR" ||
+    ruleId === "SCHEMA_MISSING_HOMEPAGE_ENTITY" ||
+    ruleId === "INDEX_NOINDEX_ON_PAGES" ||
+    (ruleId === "CANONICAL_CONFLICT_OR_MISSING" && impactScope === "single_page")
+  ) {
+    return "low";
+  }
+  if (
+    ruleId === "CONTENT_DUPLICATE_PERSIAN" ||
+    ruleId === "CONTENT_THIN_HTML" ||
+    ruleId === "CWV_POOR_LCP" ||
+    ruleId === "CWV_SLOW_INP_OR_TBT" ||
+    ruleId === "ARCH_DEEP_CLICK_DEPTH" ||
+    (ruleId === "MEDIA_IMAGES_MISSING_ALT" && impactScope !== "single_page")
+  ) {
+    return "high";
+  }
+  return "medium";
+}
+
+const EFFORT_DIVISOR: Record<FindingEffortLevel, number> = {
+  low: 0.85,
+  medium: 1.0,
+  high: 1.25,
+};
+
+export function computeRuleFalsePositiveFeedbackSummary(
+  findingsList: ReadonlyArray<
+    Pick<HealthScoreFindingInput, "ruleId" | "status" | "statusReason">
+  >,
+): RuleFalsePositiveSummary[] {
+  const byRule = new Map<
+    string,
+    { total: number; ignored: number; reasons: Set<string> }
+  >();
+  for (const f of findingsList) {
+    const bucket = byRule.get(f.ruleId) ?? {
+      total: 0,
+      ignored: 0,
+      reasons: new Set<string>(),
+    };
+    bucket.total += 1;
+    if (f.status === "ignored") {
+      bucket.ignored += 1;
+      if (f.statusReason && f.statusReason.trim()) {
+        bucket.reasons.add(f.statusReason.trim());
+      }
+    }
+    byRule.set(f.ruleId, bucket);
+  }
+
+  return Array.from(byRule.entries())
+    .filter(([, b]) => b.ignored > 0)
+    .map(([ruleId, b]) => ({
+      ruleId,
+      totalCount: b.total,
+      ignoredCount: b.ignored,
+      ignoreRatePercent: Math.round((b.ignored / b.total) * 100),
+      sampleReasons: Array.from(b.reasons).slice(0, 5),
+    }))
+    .sort(
+      (a, b) =>
+        b.ignoreRatePercent - a.ignoreRatePercent || b.ignoredCount - a.ignoredCount,
+    );
+}
+
 /**
  * Enriches findings across crawl, source AST, and GSC layers with deterministic
- * cross-layer correlation and traffic-weighted prioritization.
+ * cross-layer correlation and Impact × Confidence ÷ Effort prioritization.
  */
 export function prioritizeFindingsWithTrafficCorrelation<
   T extends HealthScoreFindingInput,
@@ -567,6 +650,10 @@ export function prioritizeFindingsWithTrafficCorrelation<
 
     const correlatedLayers = Array.from(correlatedSet).sort();
     const isResolved = finding.detectedState === "resolved";
+    const effortLevel = estimateFindingEffort(
+      finding.ruleId,
+      finding.impactScope,
+    );
     const baseScore = isResolved ? 0 : PRIORITY_BASE_BY_SEVERITY[finding.severity];
     const scopeBoost = isResolved ? 0 : PRIORITY_SCOPE_BOOST[finding.impactScope];
     const crossBoost = isResolved
@@ -581,12 +668,17 @@ export function prioritizeFindingsWithTrafficCorrelation<
           ),
         );
 
-    const priorityScore = baseScore + scopeBoost + crossBoost + trafficBoost;
+    const impactScore = baseScore + scopeBoost + crossBoost + trafficBoost;
+    const confidenceWeight = CONFIDENCE_MULTIPLIER[finding.confidence];
+    const priorityScore = isResolved
+      ? 0
+      : Math.round((impactScore * confidenceWeight) / EFFORT_DIVISOR[effortLevel]);
 
     return {
       ...finding,
       priority: {
         priorityScore,
+        effortLevel,
         layer,
         correlatedLayers,
         gscClicksAtRisk,

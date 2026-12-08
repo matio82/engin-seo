@@ -12,7 +12,7 @@ export const AI_TASK_TYPES = [
   "seo_strategist",
 ] as const satisfies readonly AiTaskType[];
 
-export const AI_GUARD_PROMPT_VERSION = "v1.2.0-senior-seo-strategist";
+export const AI_GUARD_PROMPT_VERSION = "v1.3.0-advisor-structured";
 
 /**
  * Current Gemini frontier models supported by the `@google/genai` Interactions API.
@@ -124,6 +124,8 @@ export const RunAiAnalysisRequestSchema = z.object({
 });
 
 export const AiConfidenceSchema = z.enum(["high", "medium", "low"]);
+export const AiEffortSchema = z.enum(["low", "medium", "high"]);
+export const AiRiskSchema = z.enum(["low", "medium", "high"]);
 
 export const InterpretAuditActionSchema = z.object({
   ruleId: z.string().trim().min(1).max(100),
@@ -132,6 +134,12 @@ export const InterpretAuditActionSchema = z.object({
   remediationStepFa: z.string().trim().min(5).max(500),
   caveatsFa: z.string().trim().min(1).max(400),
   targetPathOrUrl: z.string().trim().max(500).nullable(),
+  observedFactsFa: z.string().trim().max(400).optional(),
+  aiInferenceFa: z.string().trim().max(400).optional(),
+  effortLevel: AiEffortSchema.optional(),
+  riskLevel: AiRiskSchema.optional(),
+  successMetricFa: z.string().trim().max(300).optional(),
+  readyArtifactFa: z.string().trim().max(1200).optional(),
   confidence: AiConfidenceSchema.optional(),
   confidenceReasonFa: z.string().trim().max(300).optional(),
   requiresHumanApproval: z.boolean().optional(),
@@ -152,6 +160,8 @@ export const MetaSuggestionItemSchema = z.object({
   suggestedH1Fa: z.string().trim().min(4).max(100),
   rationaleFa: z.string().trim().min(5).max(400),
   relatedRuleIds: z.array(z.string().trim().min(1).max(100)).min(0).max(5),
+  titlePixelWidth: z.number().int().min(0).max(2000).optional(),
+  metaPixelWidth: z.number().int().min(0).max(4000).optional(),
   confidence: AiConfidenceSchema.optional(),
   confidenceReasonFa: z.string().trim().max(300).optional(),
   requiresHumanApproval: z.boolean().optional(),
@@ -206,6 +216,12 @@ export const StrategicMoveSchema = z.object({
   rootCauseFa: z.string().trim().min(5).max(500),
   exactExecutionPlanFa: z.string().trim().min(5).max(650),
   expectedImpactFa: z.string().trim().min(5).max(320),
+  observedFactsFa: z.string().trim().max(400).optional(),
+  aiInferenceFa: z.string().trim().max(400).optional(),
+  effortLevel: AiEffortSchema.optional(),
+  riskLevel: AiRiskSchema.optional(),
+  successMetricFa: z.string().trim().max(300).optional(),
+  readyArtifactFa: z.string().trim().max(1200).optional(),
   confidence: AiConfidenceSchema.optional(),
   confidenceReasonFa: z.string().trim().max(300).optional(),
   requiresHumanApproval: z.boolean().optional(),

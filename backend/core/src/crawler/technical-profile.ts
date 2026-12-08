@@ -1,5 +1,11 @@
 import type { AuditCrawlMetadata, CrawledPageRow } from "../db/schema.js";
 import { normalizeUrlForComparison } from "../persian/normalize.js";
+import { computeTextSimHash } from "./html-extractor.js";
+import {
+  areSearchIntentsCompatible,
+  classifyPageTypeAndIntent,
+  type PageClassification,
+} from "./page-classifier.js";
 
 export type CanonicalResolutionStatus =
   | "self"
@@ -32,6 +38,7 @@ export interface PageTechnicalProfile {
   isRoot: boolean;
   isHtml200: boolean;
   isIndexable: boolean;
+  classification: PageClassification;
   canonical: CanonicalProfile;
   pagination: {
     isPaginated: boolean;
@@ -393,12 +400,20 @@ export function buildSiteTechnicalSnapshot(
 
     const mainContentWordCount = sig?.mainContentWordCount ?? page.wordCount;
     const isUtilityPage = isUtilityOrLegalPath(page.normalizedUrl);
+    const classification = classifyPageTypeAndIntent({
+      url: page.url,
+      isRoot,
+      structuredDataTypes: page.structuredDataTypes,
+      title: page.title,
+      isPaginated,
+    });
 
     const profile: PageTechnicalProfile = {
       page,
       isRoot,
       isHtml200,
       isIndexable,
+      classification,
       canonical,
       pagination: {
         isPaginated,
@@ -450,14 +465,53 @@ export function buildSiteTechnicalSnapshot(
     .filter(([, group]) => group.length >= 2)
     .map(([hash, group]) => ({ hash, pages: group }));
 
-  // Near-duplicate clusters via SimHash Hamming distance <= 4 on boilerplate-stripped main content (>= 60 main words)
-  const simCandidates = profiles.filter(
-    (p) =>
-      p.isIndexable &&
-      p.content.simHash &&
-      p.content.mainContentWordCount >= 60 &&
-      !isUtilityOrLegalPath(p.page.normalizedUrl),
+  // Cross-page repeated boilerplate subtraction + Near-duplicate clusters via SimHash Hamming distance <= 4
+  const chunkDocFreq = new Map<string, number>();
+  const pagesWithChunks = profiles.filter(
+    (p) => (p.page.technicalSignals?.mainTextChunks?.length ?? 0) > 0,
   );
+  if (pagesWithChunks.length >= 3) {
+    for (const p of pagesWithChunks) {
+      const uniquePageChunks = new Set(p.page.technicalSignals?.mainTextChunks ?? []);
+      for (const ch of uniquePageChunks) {
+        chunkDocFreq.set(ch, (chunkDocFreq.get(ch) ?? 0) + 1);
+      }
+    }
+  }
+  const boilerplateThreshold = Math.max(3, Math.ceil(pagesWithChunks.length * 0.5));
+
+  const effectiveSimProfile = new Map<
+    string,
+    { simHash: string | null; uniqueWordCount: number }
+  >();
+  for (const p of profiles) {
+    const chunks = p.page.technicalSignals?.mainTextChunks;
+    if (pagesWithChunks.length >= 3 && chunks && chunks.length > 0) {
+      const uniqueChunks = chunks.filter(
+        (ch) => (chunkDocFreq.get(ch) ?? 0) < boilerplateThreshold,
+      );
+      const uniqueText = uniqueChunks.join(" ");
+      const uniqueWords = uniqueText ? uniqueText.split(/\s+/).filter(Boolean).length : 0;
+      const recomputedSim = computeTextSimHash(uniqueText);
+      effectiveSimProfile.set(p.page.normalizedUrl, {
+        simHash: recomputedSim,
+        uniqueWordCount: uniqueWords,
+      });
+    } else {
+      effectiveSimProfile.set(p.page.normalizedUrl, {
+        simHash: p.content.simHash,
+        uniqueWordCount: p.content.mainContentWordCount,
+      });
+    }
+  }
+
+  const simCandidates = profiles.filter((p) => {
+    if (!p.isIndexable || p.classification.pageType === "utility" || isUtilityOrLegalPath(p.page.normalizedUrl)) {
+      return false;
+    }
+    const eff = effectiveSimProfile.get(p.page.normalizedUrl);
+    return Boolean(eff?.simHash && eff.uniqueWordCount >= 60);
+  });
   const visitedSim = new Set<string>();
   const nearDuplicateClusters: Array<{
     anchorHash: string;
@@ -468,6 +522,8 @@ export function buildSiteTechnicalSnapshot(
   for (let i = 0; i < simCandidates.length; i += 1) {
     const a = simCandidates[i]!;
     if (visitedSim.has(a.page.normalizedUrl)) continue;
+    const simA = effectiveSimProfile.get(a.page.normalizedUrl)?.simHash;
+    if (!simA) continue;
     const cluster: PageTechnicalProfile[] = [a];
     let maxDist = 0;
 
@@ -477,10 +533,18 @@ export function buildSiteTechnicalSnapshot(
       if (a.content.contentHash && a.content.contentHash === b.content.contentHash) {
         continue;
       }
-      const dist = computeSimHashHammingDistance(
-        a.content.simHash!,
-        b.content.simHash!,
-      );
+      if (
+        a.classification.pageType !== b.classification.pageType &&
+        !areSearchIntentsCompatible(
+          a.classification.searchIntent,
+          b.classification.searchIntent,
+        )
+      ) {
+        continue;
+      }
+      const simB = effectiveSimProfile.get(b.page.normalizedUrl)?.simHash;
+      if (!simB) continue;
+      const dist = computeSimHashHammingDistance(simA, simB);
       if (dist <= 4) {
         cluster.push(b);
         if (dist > maxDist) maxDist = dist;
@@ -491,7 +555,7 @@ export function buildSiteTechnicalSnapshot(
     if (cluster.length >= 2) {
       visitedSim.add(a.page.normalizedUrl);
       nearDuplicateClusters.push({
-        anchorHash: a.content.simHash!,
+        anchorHash: simA,
         maxDistance: maxDist,
         pages: cluster,
       });

@@ -452,6 +452,10 @@ export interface PageExtendedSignals {
   pageParamValue: string | null;
   simHash: string | null;
   mainContentWordCount?: number;
+  bodyExcerpt?: string;
+  mainTextChunks?: string[];
+  titlePixelWidth?: number;
+  metaDescriptionPixelWidth?: number;
   externalLinksSample: string[];
   invalidExternalLinks: string[];
   scriptTagsCount: number;

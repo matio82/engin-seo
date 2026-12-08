@@ -1,6 +1,11 @@
 import type { FindingDraft } from "../domain/types.js";
 import { normalizePersianText } from "../persian/normalize.js";
 import {
+  PERSIAN_SERP_DESCRIPTION_MAX_PX,
+  PERSIAN_SERP_TITLE_MAX_PX,
+  estimateSerpPixelWidth,
+} from "../persian/seo-text.js";
+import {
   buildFindingFingerprint,
   deriveImpactScope,
   getOrBuildSiteSnapshot,
@@ -33,11 +38,11 @@ function groupByNormalizedKey(
 
 export const metaTitleRule: SeoRule = {
   id: "META_MISSING_OR_DUPLICATE_TITLE",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "metadata",
-  description: "شناسایی نبود تگ <title> یا تکرار عنوان یکسان پس از نرمال‌سازی فارسی در صفحات قابل ایندکس.",
+  description: "شناسایی نبود تگ <title>، تکرار عنوان یکسان پس از نرمال‌سازی فارسی یا طولانی‌بودن عرض پیکسلی عنوان (> 600px).",
   preconditions: ["صفحه HTML با کد 200 و قابل ایندکس باشد"],
-  detectionLogic: "بررسی تهی‌بودن title و گروه‌بندی titleNormalized با فراوانی >= 2.",
+  detectionLogic: "بررسی تهی‌بودن title، گروه‌بندی titleNormalized با فراوانی >= 2 و تخمین عرض پیکسلی فارسی در SERP (> 600px).",
   falsePositiveConditions: ["صفحه‌بندی‌های هم‌عنوان در صورتی که شماره صفحه به عنوان اضافه نشده باشد"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const indexable = ctx.pages.filter(isIndexable200HtmlPage);
@@ -107,17 +112,59 @@ export const metaTitleRule: SeoRule = {
       });
     }
 
+    const tooWideTitles = indexable.filter((p) => {
+      if (!p.title || p.title.trim() === "") return false;
+      const px =
+        p.technicalSignals?.titlePixelWidth ??
+        estimateSerpPixelWidth(p.title, 20);
+      return px > PERSIAN_SERP_TITLE_MAX_PX;
+    });
+    if (tooWideTitles.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "title-too-wide-px"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "طولانی‌بودن عرض پیکسلی Title در نتایج جستجوی فارسی (> ۶۰۰px)",
+        description: `عنوان ${tooWideTitles.length} صفحه از سقف عرض پیکسلی نمایش در گوگل (~۶۰۰ پیکسل برای خط فارسی/ترکیبی) عبور کرده و احتمالاً در SERP بریده می‌شود.`,
+        diagnosticLogic:
+          "تخمین عرض رندر حروف فارسی و لاتین در اندازه قلم ۲۰px گوگل (> 600px).",
+        impactScope: deriveImpactScope(tooWideTitles.length),
+        affectedUrls: tooWideTitles.map((p) => p.url),
+        affectedFiles: [],
+        evidence: tooWideTitles.slice(0, 10).map((p) => {
+          const px =
+            p.technicalSignals?.titlePixelWidth ??
+            estimateSerpPixelWidth(p.title ?? "", 20);
+          return {
+            kind: "html",
+            location: p.url,
+            actualValue: `${px}px (${p.title?.length ?? 0} chars)`,
+            expectedValue: `<= ${PERSIAN_SERP_TITLE_MAX_PX}px (~50-60 chars)`,
+            summary: `عرض تخمینی ${px}px (${p.title?.length ?? 0} کاراکتر): «${(p.title ?? "").slice(0, 75)}»`,
+          };
+        }),
+        findingType: "probable",
+        confidence: "medium",
+        severity: "low",
+        seoImpact:
+          "عنوان‌های بیش‌ازحد عریض در نتایج جستجوی موبایل و دسکتاپ بریده می‌شوند و کلمه کلیدی اصلی یا نام برند دیده نمی‌شود.",
+        remediation:
+          "عنوان را حدود ۵۰ تا ۶۰ کاراکتر (حداکثر ~۵۸۰ تا ۶۰۰ پیکسل) فشرده کنید و کلمه کلیدی اصلی را در ابتدای عنوان قرار دهید.",
+        limitations: null,
+      });
+    }
+
     return findings;
   },
 };
 
 export const metaDescriptionRule: SeoRule = {
   id: "META_MISSING_OR_DUPLICATE_DESCRIPTION",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "metadata",
-  description: "شناسایی نبود meta description یا تکرار توضیحات یکسان در صفحات قابل ایندکس.",
+  description: "شناسایی نبود meta description، تکرار توضیحات یکسان یا عبور از عرض پیکسلی نمایش (> 920px).",
   preconditions: ["صفحه HTML با کد 200 و قابل ایندکس باشد"],
-  detectionLogic: "بررسی metaDescription و گروه‌بندی متن نرمال‌شده فارسی.",
+  detectionLogic: "بررسی metaDescription، گروه‌بندی متن نرمال‌شده فارسی و تخمین عرض پیکسلی در قلم ۱۴px SERP (> 920px).",
   falsePositiveConditions: ["صفحات فرود کم‌اولویت که گوگل از متن صفحه اسنیپت می‌سازد"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const indexable = ctx.pages.filter(isIndexable200HtmlPage);
@@ -181,7 +228,49 @@ export const metaDescriptionRule: SeoRule = {
         seoImpact:
           "توضیحات تکراری پیش‌نمایش نتایج را یکسان می‌کند و تمایز صفحات را کاهش می‌دهد.",
         remediation:
-          "برای هر صفحه خلاصه اختصاصی تولید کنید یا فیلد توضیحات متا را از خلاصه همان محصول/مقاله بسازید.",
+          "برای هر صفحه یک meta description یکتا با طول حدود ۱۲۰ تا ۱۵۵ کاراکتر (حداکثر ~۹۲۰ پیکسل) متناسب با نام دسته‌بندی، محصول یا برند همان صفحه بنویسید.",
+        limitations: null,
+      });
+    }
+
+    const tooWideDesc = indexable.filter((p) => {
+      if (!p.metaDescription || p.metaDescription.trim() === "") return false;
+      const px =
+        p.technicalSignals?.metaDescriptionPixelWidth ??
+        estimateSerpPixelWidth(p.metaDescription, 14);
+      return px > PERSIAN_SERP_DESCRIPTION_MAX_PX;
+    });
+    if (tooWideDesc.length > 0) {
+      findings.push({
+        fingerprint: buildFindingFingerprint(this.id, "description-too-wide-px"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "طولانی‌بودن عرض پیکسلی Meta Description در نتایج گوگل (> ۹۲۰px)",
+        description: `توضیحات متای ${tooWideDesc.length} صفحه از سقف عرض پیکسلی اسنیپت گوگل (~۹۲۰ پیکسل، معادل تقریباً ۱۲۰ تا ۱۵۵ کاراکتر فارسی) بیشتر است و در نتایج بریده می‌شود.`,
+        diagnosticLogic:
+          "تخمین عرض رندر Meta Description در اندازه قلم ۱۴px SERP برای متن فارسی/لاتین (> 920px).",
+        impactScope: deriveImpactScope(tooWideDesc.length),
+        affectedUrls: tooWideDesc.map((p) => p.url),
+        affectedFiles: [],
+        evidence: tooWideDesc.slice(0, 10).map((p) => {
+          const px =
+            p.technicalSignals?.metaDescriptionPixelWidth ??
+            estimateSerpPixelWidth(p.metaDescription ?? "", 14);
+          return {
+            kind: "html",
+            location: p.url,
+            actualValue: `${px}px (${p.metaDescription?.length ?? 0} chars)`,
+            expectedValue: `<= ${PERSIAN_SERP_DESCRIPTION_MAX_PX}px (~120-155 chars)`,
+            summary: `عرض تخمینی ${px}px (${p.metaDescription?.length ?? 0} کاراکتر)`,
+          };
+        }),
+        findingType: "probable",
+        confidence: "medium",
+        severity: "low",
+        seoImpact:
+          "بریده‌شدن انتهای توضیحات متا باعث ناقص‌ماندن فراخوان اقدام (CTA) یا اطلاعات قیمت/مزیت در صفحه نتایج می‌شود.",
+        remediation:
+          "توضیحات متا را بین ۱۲۰ تا ۱۵۵ کاراکتر (در حدود حداکثر ۹۲۰ پیکسل) خلاصه کنید و پیام اصلی را در ۱۱۰ کاراکتر نخست بیاورید.",
         limitations: null,
       });
     }

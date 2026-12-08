@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import {
   gscSearchMetrics,
@@ -121,6 +121,50 @@ export async function loadHealthyGscSearchMetrics(
   }
 
   return rows;
+}
+
+/**
+ * Loads page-level metrics from the most recent healthy GSC batch prior to
+ * `excludeBatchId` for Content Decay comparisons across sync cycles.
+ */
+export async function loadPreviousHealthyGscPageMetrics(
+  db: AppDatabase,
+  workspaceId: string,
+  siteId: string,
+  excludeBatchId: string | null,
+): Promise<GscSearchMetricRow[]> {
+  const conditions = [
+    eq(gscSyncBatches.workspaceId, workspaceId),
+    eq(gscSyncBatches.siteId, siteId),
+    eq(gscSyncBatches.status, "complete"),
+    gt(gscSyncBatches.metricsCount, 0),
+  ];
+  if (excludeBatchId) {
+    conditions.push(ne(gscSyncBatches.id, excludeBatchId));
+  }
+
+  const [previousBatch] = await db
+    .select()
+    .from(gscSyncBatches)
+    .where(and(...conditions))
+    .orderBy(desc(gscSyncBatches.fetchedAt))
+    .limit(1);
+
+  if (!previousBatch) return [];
+
+  return db
+    .select()
+    .from(gscSearchMetrics)
+    .where(
+      and(
+        eq(gscSearchMetrics.workspaceId, workspaceId),
+        eq(gscSearchMetrics.siteId, siteId),
+        eq(gscSearchMetrics.syncBatchId, previousBatch.id),
+        isNull(gscSearchMetrics.query),
+      ),
+    )
+    .orderBy(desc(gscSearchMetrics.impressions))
+    .limit(400);
 }
 
 /**

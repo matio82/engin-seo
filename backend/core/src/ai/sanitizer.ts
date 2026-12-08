@@ -1,4 +1,9 @@
 import crypto from "node:crypto";
+import {
+  PAGE_TYPE_LABELS_FA,
+  classifyPageTypeAndIntent,
+  type SeoPageType,
+} from "../crawler/page-classifier.js";
 import type {
   AiTaskType,
   AuditRow,
@@ -8,7 +13,12 @@ import type {
   GscUrlInspectionRow,
   SiteRow,
 } from "../db/schema.js";
-import { formatDisplayUrl } from "../persian/normalize.js";
+import { formatDisplayUrl, normalizeUrlForComparison } from "../persian/normalize.js";
+import { extractTopKeywords } from "../persian/seo-text.js";
+import {
+  computeRuleFalsePositiveFeedbackSummary,
+  estimateFindingEffort,
+} from "../rules/health-and-report.js";
 import { redactSensitiveData } from "../security/redaction.js";
 import { AI_GUARD_PROMPT_VERSION, AiGuardError } from "./schemas.js";
 import type {
@@ -22,7 +32,7 @@ import type {
 
 const MAX_FINDINGS_FOR_AI = 30;
 const MAX_PAGES_FOR_META_AI = 12;
-const MAX_SERIALIZED_INPUT_CHARS = 32_000;
+const MAX_SERIALIZED_INPUT_CHARS = 42_000;
 
 const PROMPT_INJECTION_PATTERNS: RegExp[] = [
   /ignore\s+(all\s+|any\s+|the\s+)?(previous|above|prior)\s+instructions?/i,
@@ -66,8 +76,6 @@ function scanAndNeutralizeUntrustedText(
   injectionSignals: string[],
   fieldLabel: string,
 ): string {
-  // Redact secrets and strip delimiter/injection payloads before truncation
-  // so partial tokens or tag breakouts cannot slip past character-length limits.
   const redacted = String(redactSensitiveData(value));
   for (const pattern of PROMPT_INJECTION_PATTERNS) {
     if (pattern.test(redacted)) {
@@ -87,6 +95,23 @@ function registerUrlVariants(set: Set<string>, rawUrl: string): void {
   if (decoded !== rawUrl) {
     set.add(decoded);
   }
+}
+
+function safeNormalize(rawUrl: string): string {
+  try {
+    return normalizeUrlForComparison(rawUrl);
+  } catch {
+    return rawUrl.trim();
+  }
+}
+
+function detectNoindexSource(page: CrawledPageRow): "meta" | "x_robots" | "both" | null {
+  if (page.indexability !== "noindex") return null;
+  const hasMeta = Boolean(page.metaRobots && /\b(?:noindex|none)\b/i.test(page.metaRobots));
+  const hasHeader = Boolean(page.xRobotsTag && /\b(?:noindex|none)\b/i.test(page.xRobotsTag));
+  if (hasMeta && hasHeader) return "both";
+  if (hasHeader) return "x_robots";
+  return "meta";
 }
 
 /**
@@ -152,6 +177,13 @@ export function buildSanitizedAiInput(params: {
     );
   }
 
+  const rootNorm = safeNormalize(params.site.baseUrl);
+  const pageLookup = new Map<string, CrawledPageRow>();
+  for (const p of params.pages) {
+    pageLookup.set(p.normalizedUrl, p);
+    pageLookup.set(safeNormalize(p.url), p);
+  }
+
   const validRuleIds = new Set<string>();
   const validUrls = new Set<string>();
   const validFilePaths = new Set<string>();
@@ -188,18 +220,39 @@ export function buildSanitizedAiInput(params: {
           : `${finding.ruleId}#${idx}`,
       );
 
-      const affectedUrls = (finding.affectedUrls ?? [])
-        .slice(0, 5)
-        .map((u) => {
-          registerUrlVariants(validUrls, u);
-          registerUrlVariants(ruleEntry.allowedUrls, u);
-          return scanAndNeutralizeUntrustedText(
-            formatDisplayUrl(u),
-            300,
-            guardWarnings,
-            "url",
-          );
+      const allAffectedUrls = finding.affectedUrls ?? [];
+      for (const u of allAffectedUrls.slice(0, 30)) {
+        registerUrlVariants(validUrls, u);
+        registerUrlVariants(ruleEntry.allowedUrls, u);
+      }
+
+      const typeCounts = new Map<SeoPageType, number>();
+      for (const u of allAffectedUrls) {
+        const norm = safeNormalize(u);
+        const pageRec = pageLookup.get(norm);
+        const cls = classifyPageTypeAndIntent({
+          url: u,
+          isRoot: norm === rootNorm,
+          structuredDataTypes: pageRec?.structuredDataTypes,
+          title: pageRec?.title,
         });
+        typeCounts.set(cls.pageType, (typeCounts.get(cls.pageType) ?? 0) + 1);
+      }
+      const pageGroupSummary =
+        allAffectedUrls.length >= 2
+          ? Array.from(typeCounts.entries())
+              .sort((a, b) => b[1] - a[1])
+              .map(([pt, count]) => `${PAGE_TYPE_LABELS_FA[pt]}: ${count}`)
+          : [];
+
+      const affectedUrls = allAffectedUrls.slice(0, 8).map((u) =>
+        scanAndNeutralizeUntrustedText(
+          formatDisplayUrl(u),
+          300,
+          guardWarnings,
+          "url",
+        ),
+      );
 
       const affectedFiles = (finding.affectedFiles ?? [])
         .slice(0, 5)
@@ -227,7 +280,7 @@ export function buildSanitizedAiInput(params: {
           return mapped;
         });
 
-      const evidenceSummaries = (finding.evidence ?? []).slice(0, 3).map((ev) => {
+      const evidenceSummaries = (finding.evidence ?? []).slice(0, 4).map((ev) => {
         if (ev.location) {
           registerUrlVariants(ruleEntry.evidenceLocations, ev.location);
           if (/^https?:\/\//i.test(ev.location)) {
@@ -248,7 +301,7 @@ export function buildSanitizedAiInput(params: {
           ),
           summary: scanAndNeutralizeUntrustedText(
             ev.summary,
-            180,
+            200,
             guardWarnings,
             "evidenceSummary",
           ),
@@ -266,13 +319,14 @@ export function buildSanitizedAiInput(params: {
         ),
         severity: finding.severity,
         confidence: finding.confidence,
+        effortLevel: estimateFindingEffort(finding.ruleId, finding.impactScope),
         findingType: finding.findingType,
         impactScope: finding.impactScope,
         status: finding.status,
         detectedState: finding.detectedState,
         description: scanAndNeutralizeUntrustedText(
           finding.description,
-          280,
+          320,
           guardWarnings,
           "findingDescription",
         ),
@@ -284,7 +338,7 @@ export function buildSanitizedAiInput(params: {
         ),
         remediation: scanAndNeutralizeUntrustedText(
           finding.remediation,
-          260,
+          280,
           guardWarnings,
           "remediation",
         ),
@@ -296,6 +350,7 @@ export function buildSanitizedAiInput(params: {
               "limitations",
             )
           : null,
+        pageGroupSummary,
         affectedUrls,
         affectedFiles,
         evidenceSummaries,
@@ -315,10 +370,36 @@ export function buildSanitizedAiInput(params: {
         ((b.headings?.h1?.length ?? 0) === 0 ? 1 : 0);
       return bWeak - aWeak;
     })
-    .slice(0, params.taskType === "suggest_meta" ? MAX_PAGES_FOR_META_AI : 6);
+    .slice(0, params.taskType === "suggest_meta" ? MAX_PAGES_FOR_META_AI : 8);
 
   const sanitizedPages: SanitizedPageDto[] = prioritizedPages.map((page) => {
     registerUrlVariants(validUrls, page.url);
+    const cls = classifyPageTypeAndIntent({
+      url: page.url,
+      isRoot: page.normalizedUrl === rootNorm,
+      structuredDataTypes: page.structuredDataTypes,
+      title: page.title,
+      isPaginated: Boolean(
+        page.technicalSignals?.paginationNext ||
+          page.technicalSignals?.paginationPrev ||
+          page.technicalSignals?.pageParamValue,
+      ),
+    });
+    const safeTitle = page.title
+      ? scanAndNeutralizeUntrustedText(page.title, 120, guardWarnings, "pageTitle")
+      : null;
+    const h1Texts = (page.headings?.h1 ?? [])
+      .slice(0, 2)
+      .map((h) => scanAndNeutralizeUntrustedText(h, 120, guardWarnings, "h1"));
+    const rawExcerpt = page.technicalSignals?.bodyExcerpt ?? null;
+    const bodyExcerpt = rawExcerpt
+      ? scanAndNeutralizeUntrustedText(rawExcerpt, 900, guardWarnings, "bodyExcerpt")
+      : null;
+    const topKeywords = extractTopKeywords(
+      `${safeTitle ?? ""} ${h1Texts.join(" ")} ${bodyExcerpt ?? ""}`,
+      6,
+    ).filter((kw) => !kw.includes("REDACTED") && !kw.includes("FILTERED"));
+
     return {
       url: scanAndNeutralizeUntrustedText(
         formatDisplayUrl(page.url),
@@ -327,9 +408,9 @@ export function buildSanitizedAiInput(params: {
         "pageUrl",
       ),
       statusCode: page.statusCode ?? null,
-      title: page.title
-        ? scanAndNeutralizeUntrustedText(page.title, 120, guardWarnings, "pageTitle")
-        : null,
+      pageType: cls.pageType,
+      searchIntent: cls.searchIntent,
+      title: safeTitle,
       metaDescription: page.metaDescription
         ? scanAndNeutralizeUntrustedText(
             page.metaDescription,
@@ -338,8 +419,14 @@ export function buildSanitizedAiInput(params: {
             "pageMeta",
           )
         : null,
+      h1Texts,
       h1Count: page.headings?.h1?.length ?? 0,
       wordCount: page.wordCount,
+      mainContentWordCount:
+        page.technicalSignals?.mainContentWordCount ?? page.wordCount,
+      bodyExcerpt,
+      topKeywords,
+      noindexSource: detectNoindexSource(page),
       indexable: page.indexability === "indexable",
     };
   });
@@ -483,6 +570,15 @@ export function buildSanitizedAiInput(params: {
     inspectionIssues,
   };
 
+  const ignoredFeedback = computeRuleFalsePositiveFeedbackSummary(params.findings).map(
+    (item) => ({
+      ...item,
+      sampleReasons: item.sampleReasons.map((r) =>
+        scanAndNeutralizeUntrustedText(r, 140, guardWarnings, "ignoredReason"),
+      ),
+    }),
+  );
+
   const counts = params.audit.summaryCounts;
   const criticalCount = counts?.critical ?? 0;
   const highCount = counts?.high ?? 0;
@@ -511,11 +607,11 @@ export function buildSanitizedAiInput(params: {
     findings: sanitizedFindings,
     pages: sanitizedPages,
     gscSignals,
+    ...(ignoredFeedback.length > 0 ? { ignoredFeedback } : {}),
   };
 
   payload = redactSensitiveData(payload) as SanitizedAiInputPayload;
 
-  // Enforce strict serialized character budget so large sites cannot exceed prompt caps
   let serialized = JSON.stringify(payload);
   while (
     serialized.length > MAX_SERIALIZED_INPUT_CHARS &&

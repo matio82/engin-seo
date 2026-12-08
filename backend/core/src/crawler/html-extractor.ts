@@ -11,6 +11,10 @@ import {
   normalizePersianText,
   normalizeUrlForComparison,
 } from "../persian/normalize.js";
+import {
+  detectJalaliDateInSchema,
+  estimateSerpPixelWidth,
+} from "../persian/seo-text.js";
 
 export interface ExtractedHtmlSignals {
   title: string | null;
@@ -195,7 +199,14 @@ function inspectJsonLdEntityProperties(
       missing.push("headline");
     }
     if (!hasNonEmptySchemaValue(record.author)) missing.push("author");
-    if (!hasNonEmptySchemaValue(record.datePublished)) missing.push("datePublished");
+    if (!hasNonEmptySchemaValue(record.datePublished)) {
+      missing.push("datePublished");
+    } else if (detectJalaliDateInSchema(record.datePublished)) {
+      missing.push("datePublished (ISO-8601 required instead of Jalali)");
+    }
+    if (detectJalaliDateInSchema(record.dateModified)) {
+      missing.push("dateModified (ISO-8601 required instead of Jalali)");
+    }
     if (!hasNonEmptySchemaValue(record.image)) missing.push("image");
     return missing.length > 0
       ? {
@@ -539,6 +550,26 @@ export function extractHtmlSignals(
       ? crypto.createHash("sha256").update(normalizedBodyText, "utf8").digest("hex")
       : null;
 
+  const BOILERPLATE_SELECTOR =
+    'script, style, noscript, template, svg, header, nav, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [aria-modal="true"]';
+  const BOILERPLATE_CLASS_OR_ID_TOKEN =
+    /(?:^|[\s_-])(?:header|site-header|main-header|navbar|nav-menu|mega-menu|megamenu|footer|site-footer|main-footer|sidebar|cookie-banner|drawer-menu)(?:$|[\s_-])/i;
+
+  const stripBoilerplateNodes = (root: ReturnType<cheerio.CheerioAPI>): void => {
+    root.find(BOILERPLATE_SELECTOR).remove();
+    root.find("div, section, ul").each((_, el) => {
+      const node = $(el);
+      const tagId = node.attr("id") ?? "";
+      const tagClass = node.attr("class") ?? "";
+      if (
+        (tagId && BOILERPLATE_CLASS_OR_ID_TOKEN.test(tagId)) ||
+        (tagClass && BOILERPLATE_CLASS_OR_ID_TOKEN.test(tagClass))
+      ) {
+        node.remove();
+      }
+    });
+  };
+
   const mainCandidate = $("main").first();
   const articleCandidate = $("article").first();
   const primaryContainer =
@@ -547,20 +578,12 @@ export function extractHtmlSignals(
       : articleCandidate.length > 0
         ? articleCandidate.clone()
         : bodyClone.clone();
-  primaryContainer
-    .find(
-      'script, style, noscript, template, svg, header, nav, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [aria-modal="true"]',
-    )
-    .remove();
+  stripBoilerplateNodes(primaryContainer);
   let mainText = normalizePersianText(primaryContainer.text());
   let mainWords = mainText ? mainText.split(/\s+/).filter(Boolean) : [];
   if (mainWords.length < 15 && primaryContainer !== bodyClone) {
     const strippedBody = bodyClone.clone();
-    strippedBody
-      .find(
-        'header, nav, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [aria-modal="true"]',
-      )
-      .remove();
+    stripBoilerplateNodes(strippedBody);
     const fallbackText = normalizePersianText(strippedBody.text());
     const fallbackWords = fallbackText
       ? fallbackText.split(/\s+/).filter(Boolean)
@@ -571,6 +594,28 @@ export function extractHtmlSignals(
     }
   }
   const mainContentWordCount = mainWords.length;
+  const bodyExcerpt =
+    mainWords.length > 0 ? mainWords.slice(0, 200).join(" ").slice(0, 1200) : undefined;
+
+  const mainTextChunks: string[] = [];
+  const seenChunkKeys = new Set<string>();
+  const chunkSource =
+    mainCandidate.length > 0
+      ? primaryContainer
+      : (() => {
+          const fallback = bodyClone.clone();
+          stripBoilerplateNodes(fallback);
+          return fallback;
+        })();
+  chunkSource.find("p, li, h1, h2, h3, h4, td, figcaption, span").each((_, el) => {
+    if (mainTextChunks.length >= 40) return false;
+    const txt = normalizePersianText($(el).text());
+    if (txt.length >= 16 && txt.length <= 220 && !seenChunkKeys.has(txt)) {
+      seenChunkKeys.add(txt);
+      mainTextChunks.push(txt);
+    }
+    return undefined;
+  });
 
   const scriptTagsCount = $("script").length;
   const simHash = computeTextSimHash(mainText);
@@ -591,6 +636,12 @@ export function extractHtmlSignals(
     pageParamValue,
     simHash,
     mainContentWordCount,
+    ...(bodyExcerpt ? { bodyExcerpt } : {}),
+    ...(mainTextChunks.length > 0 ? { mainTextChunks } : {}),
+    ...(title ? { titlePixelWidth: estimateSerpPixelWidth(title, 20) } : {}),
+    ...(metaDescription
+      ? { metaDescriptionPixelWidth: estimateSerpPixelWidth(metaDescription, 14) }
+      : {}),
     externalLinksSample: Array.from(externalSet),
     invalidExternalLinks: Array.from(invalidExternalSet),
     scriptTagsCount,

@@ -532,6 +532,84 @@ export const paginationIssuesRule: SeoRule = {
   },
 };
 
+export const trustEcommerceSignalsRule: SeoRule = {
+  id: "SCHEMA_TRUST_ECOMMERCE_SIGNALS",
+  version: "1.0.0",
+  category: "structured_data",
+  description:
+    "بررسی وجود صفحات کلیدی اعتماد و هویت کسب‌وکار (درباره ما، تماس با ما، قوانین/حریم خصوصی) در سایت‌های فروشگاهی و حساس مالی.",
+  preconditions: ["خزش کامل باشد", "حداقل ۶ صفحه در سایت خزش شده و نشانه‌های فروشگاهی/تجاری وجود داشته باشد"],
+  detectionLogic:
+    "جستجوی صفحات 200 HTML برای مسیرهای /about، /contact و /privacy|/terms در سایت‌های دارای صفحات محصول/دسته‌بندی/برند.",
+  falsePositiveConditions: ["سایت‌هایی که لینک صفحات اعتماد را در ساب‌دامین جداگانه یا با نام مسیر غیرمعمول قرار داده‌اند"],
+  evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
+    if (ctx.crawlMetadata.crawlTruncated || ctx.pages.length < 6) {
+      return [];
+    }
+    const snapshot = getOrBuildSiteSnapshot(ctx);
+    const commercialPages = snapshot.profiles.filter(
+      (p) =>
+        p.isHtml200 &&
+        (p.classification.pageType === "product" ||
+          p.classification.pageType === "category" ||
+          p.classification.pageType === "brand"),
+    );
+    if (commercialPages.length < 2) {
+      return [];
+    }
+
+    const html200Urls = snapshot.profiles
+      .filter((p) => p.isHtml200)
+      .map((p) => p.page.normalizedUrl.toLowerCase());
+
+    const hasAbout = html200Urls.some((u) => /\/(?:about|about-us|درباره)(?:\/|$)/.test(u));
+    const hasContact = html200Urls.some((u) => /\/(?:contact|contact-us|تماس)(?:\/|$)/.test(u));
+    const hasPolicy = html200Urls.some((u) =>
+      /\/(?:privacy|terms|rules|policy|قوانین|حریم)(?:\/|$)/.test(u),
+    );
+
+    const missingTrustPages: string[] = [];
+    if (!hasAbout) missingTrustPages.push("صفحه درباره ما (/about)");
+    if (!hasContact) missingTrustPages.push("صفحه تماس با ما (/contact)");
+    if (!hasPolicy) missingTrustPages.push("صفحه قوانین یا حریم خصوصی (/terms یا /privacy)");
+
+    if (missingTrustPages.length < 2) {
+      return [];
+    }
+
+    return [
+      {
+        fingerprint: buildFindingFingerprint(this.id, "missing-trust-pages"),
+        ruleId: this.id,
+        ruleVersion: this.version,
+        title: "نقص سیگنال‌های اعتماد و شفافیت کسب‌وکار (E-E-A-T / YMYL)",
+        description: `در این سایت فروشگاهی/تجاری، در صفحات خزش‌شده نشانه‌ای از ${missingTrustPages.join(" و ")} یافت نشد.`,
+        diagnosticLogic:
+          "بررسی صفحات خزش‌شده 200 HTML در سایت‌های تجاری برای وجود مسیرهای استاندارد معرفی کسب‌وکار، تماس و قوانین.",
+        impactScope: "multi_page",
+        affectedUrls: [ctx.siteBaseUrl],
+        affectedFiles: [],
+        evidence: [
+          {
+            kind: "html",
+            location: ctx.siteBaseUrl,
+            summary: `موارد یافت‌نشده در خزش: ${missingTrustPages.join("، ")}`,
+          },
+        ],
+        findingType: "needs_human_review",
+        confidence: "low",
+        severity: "low",
+        seoImpact:
+          "در حوزه‌های فروش آنلاین، قیمت و خرید (به‌ویژه طلا/مالی/پزشکی که نزدیک به YMYL هستند)، صفحات شفاف هویت، آدرس، تلفن و قوانین فروش اعتماد کاربر و ارزیابی کیفیت گوگل را تقویت می‌کنند.",
+        remediation:
+          "صفحات «درباره ما»، «تماس با ما» (همراه با آدرس و شماره تماس واقعی) و «قوانین/حریم خصوصی» را از فوتر به صورت لینک مستقیم و قابل خزش در دسترس قرار دهید.",
+        limitations:
+          "ممکن است صفحات اعتماد با نشانی فارسی/سفارشی خارج از الگوهای متداول یا در فوتر جاوااسکریپتی قرار داشته باشند.",
+      },
+    ];
+  },
+};
+
 export const ARCHITECTURE_AND_SCHEMA_RULES: SeoRule[] = [
   deepClickDepthRule,
   lowInternalInlinksBottleneckRule,
@@ -540,4 +618,5 @@ export const ARCHITECTURE_AND_SCHEMA_RULES: SeoRule[] = [
   paginationIssuesRule,
   incompleteSchemaRichResultRule,
   missingHomepageEntitySchemaRule,
+  trustEcommerceSignalsRule,
 ];

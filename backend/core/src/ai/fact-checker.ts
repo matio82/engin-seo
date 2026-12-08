@@ -1,5 +1,10 @@
 import type { AiTaskType } from "../db/schema.js";
 import { formatDisplayUrl } from "../persian/normalize.js";
+import {
+  PERSIAN_SERP_DESCRIPTION_MAX_PX,
+  PERSIAN_SERP_TITLE_MAX_PX,
+  estimateSerpPixelWidth,
+} from "../persian/seo-text.js";
 import { truncateSafe } from "./sanitizer.js";
 import {
   AI_TASK_OUTPUT_SCHEMAS,
@@ -19,6 +24,27 @@ const UNVERIFIED_SEARCH_CONSOLE_CLAIM_PATTERNS: RegExp[] = [
   /رتبه\s+فعلی\s+گوگل\s+\d+/i,
 ];
 
+const FORBIDDEN_PROMISE_OR_MYTH_PATTERNS: Array<{
+  pattern: RegExp;
+  warning: string;
+}> = [
+  {
+    pattern: /(?:افزایش|رشد|بیشتر\s+شدن)\s+[۰-۹0-9]+\s*(?:درصد|٪)\s*(?:ترافیک|کلیک|بازدید)/i,
+    warning:
+      "گارد دقت سئو: وعده عددی/درصدی رشد ترافیک بدون مبنای داده‌ای شناسایی شد؛ اعداد پیش‌بینی‌شده تضمینی نیستند.",
+  },
+  {
+    pattern: /تضمین\s+(?:نمایش|دریافت)\s*(?:کارت\s+غنی|ریچ\s+ریزالت|ری?ت?چ\s+اسنیپت|Rich\s*(?:Results?|Snippets?))/i,
+    warning:
+      "گارد دقت سئو: گوگل نمایش Rich Results را تضمین نمی‌کند و صرفاً واجدشرایط‌شدن را ارزیابی می‌کند.",
+  },
+  {
+    pattern: /(?:فیلد|فیلدهای)\s+(?:اجباری|الزامی)\s+(?:در\s+)?(?:Article|BlogPosting)/i,
+    warning:
+      "گارد دقت سئو: در مستندات گوگل اسکیمای Article/BlogPosting فیلد اجباری مطلق ندارد و فیلدها توصیه‌شده (Recommended) هستند.",
+  },
+];
+
 function stripOptionalJsonCodeFence(rawText: string): string {
   const trimmed = rawText.trim();
   if (trimmed.startsWith("```")) {
@@ -35,16 +61,44 @@ function scanOutputForFabricatedTelemetry(
   warnings: string[],
   hasConnectedGsc: boolean,
 ): void {
-  if (hasConnectedGsc) {
+  if (!hasConnectedGsc) {
+    for (const pattern of UNVERIFIED_SEARCH_CONSOLE_CLAIM_PATTERNS) {
+      if (pattern.test(text)) {
+        warnings.push(
+          "گارد خروجی: عبارت مشکوک به ادعای آمار سرچ کنسول/رتبه شناسایی شد؛ این سامانه به Google Search Console متصل نیست.",
+        );
+        break;
+      }
+    }
+  }
+
+  for (const item of FORBIDDEN_PROMISE_OR_MYTH_PATTERNS) {
+    if (item.pattern.test(text)) {
+      warnings.push(item.warning);
+    }
+  }
+}
+
+function validateEmbeddedJsonLdArtifact(
+  readyArtifactFa: string | undefined,
+  warnings: string[],
+): void {
+  if (!readyArtifactFa) return;
+  if (!readyArtifactFa.includes("@context") && !readyArtifactFa.includes("@type")) {
     return;
   }
-  for (const pattern of UNVERIFIED_SEARCH_CONSOLE_CLAIM_PATTERNS) {
-    if (pattern.test(text)) {
-      warnings.push(
-        "گارد خروجی: عبارت مشکوک به ادعای آمار سرچ کنسول/رتبه شناسایی شد؛ این سامانه به Google Search Console متصل نیست.",
-      );
-      break;
-    }
+  const firstBrace = readyArtifactFa.indexOf("{");
+  const lastBrace = readyArtifactFa.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace <= firstBrace) {
+    return;
+  }
+  const candidate = readyArtifactFa.slice(firstBrace, lastBrace + 1);
+  try {
+    JSON.parse(candidate);
+  } catch {
+    warnings.push(
+      "گارد کیفیت خروجی آماده: بلوک JSON-LD پیشنهادی دارای خطای نحوی است و پیش از اعمال باید اصلاح شود.",
+    );
   }
 }
 
@@ -237,10 +291,11 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
       })
       .map((action) => {
         scanOutputForFabricatedTelemetry(
-          action.rationaleFa,
+          `${action.rationaleFa} ${action.remediationStepFa} ${action.aiInferenceFa ?? ""}`,
           warnings,
           gscActiveForCheck,
         );
+        validateEmbeddedJsonLdArtifact(action.readyArtifactFa, warnings);
         let verifiedTarget = action.targetPathOrUrl;
         if (
           verifiedTarget &&
@@ -319,6 +374,21 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
         return true;
       })
       .map((item) => {
+        const titlePixelWidth = estimateSerpPixelWidth(item.suggestedTitleFa, 20);
+        const metaPixelWidth = estimateSerpPixelWidth(
+          item.suggestedMetaDescriptionFa,
+          14,
+        );
+        if (titlePixelWidth > PERSIAN_SERP_TITLE_MAX_PX) {
+          warnings.push(
+            `گارد کیفیت متا: عرض پیکسلی Title پیشنهادی برای ${truncateSafe(item.targetUrl, 50)} حدود ${titlePixelWidth}px است (بالاتر از سقف ~${PERSIAN_SERP_TITLE_MAX_PX}px).`,
+          );
+        }
+        if (metaPixelWidth > PERSIAN_SERP_DESCRIPTION_MAX_PX) {
+          warnings.push(
+            `گارد کیفیت متا: عرض پیکسلی Meta Description پیشنهادی برای ${truncateSafe(item.targetUrl, 50)} حدود ${metaPixelWidth}px است (بالاتر از سقف ~${PERSIAN_SERP_DESCRIPTION_MAX_PX}px).`,
+          );
+        }
         const verifiedRelatedRules = item.relatedRuleIds.filter((ruleId) => {
           if (!evidenceContext.validRuleIds.has(ruleId)) {
             warnings.push(
@@ -336,6 +406,8 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
         });
         return {
           ...item,
+          titlePixelWidth,
+          metaPixelWidth,
           relatedRuleIds: verifiedRelatedRules,
           confidence:
             item.confidence ?? (verifiedRelatedRules.length > 0 ? "high" : "medium"),
@@ -392,10 +464,11 @@ export function parseAndFactCheckAiOutput<T extends AiTaskType>(
       })
       .map((move) => {
         scanOutputForFabricatedTelemetry(
-          move.rootCauseFa,
+          `${move.rootCauseFa} ${move.exactExecutionPlanFa} ${move.expectedImpactFa} ${move.aiInferenceFa ?? ""}`,
           warnings,
           gscActiveForCheck,
         );
+        validateEmbeddedJsonLdArtifact(move.readyArtifactFa, warnings);
         let verifiedRuleId = move.relatedRuleId;
         if (verifiedRuleId && !evidenceContext.validRuleIds.has(verifiedRuleId)) {
           warnings.push(
