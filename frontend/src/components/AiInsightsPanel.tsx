@@ -12,6 +12,7 @@ import type {
 import { useState } from "react";
 import { faDictionary } from "@/i18n/fa";
 import { apiFetch } from "@/lib/api-client";
+import { BidiProse, UrlBdiChip } from "@/lib/url-display";
 
 interface AiInsightsPanelProps {
   auditId: string | null;
@@ -429,14 +430,14 @@ function InterpretAuditView({ output }: { output: InterpretAuditOutput }) {
           lineHeight: 1.75,
         }}
       >
-        {output.executiveSummaryFa}
+        <BidiProse text={output.executiveSummaryFa} />
       </div>
 
       {output.riskHighlightsFa.length > 0 && (
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           {output.riskHighlightsFa.map((risk, idx) => (
             <span key={idx} className="badge badge-amber">
-              {risk}
+              <BidiProse text={risk} />
             </span>
           ))}
         </div>
@@ -459,26 +460,24 @@ function InterpretAuditView({ output }: { output: InterpretAuditOutput }) {
               <span className="badge badge-teal">اولویت {item.priorityRank}</span>
               <span className="badge badge-slate mono">{item.ruleId}</span>
               {item.targetPathOrUrl && (
-                <span className="mono" style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  {item.targetPathOrUrl}
-                </span>
+                <UrlBdiChip value={item.targetPathOrUrl} />
               )}
             </div>
             <div style={{ fontSize: "0.9rem" }}>
-              <strong>دلیل:</strong> {item.rationaleFa}
+              <strong>دلیل:</strong> <BidiProse text={item.rationaleFa} />
             </div>
             <div style={{ fontSize: "0.9rem" }}>
-              <strong>اقدام پیشنهادی:</strong> {item.remediationStepFa}
+              <strong>اقدام پیشنهادی:</strong> <BidiProse text={item.remediationStepFa} />
             </div>
             <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
-              <strong>محدودیت / احتیاط:</strong> {item.caveatsFa}
+              <strong>محدودیت / احتیاط:</strong> <BidiProse text={item.caveatsFa} />
             </div>
           </div>
         ))}
       </div>
 
       <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-        {output.groundingNoticeFa}
+        <BidiProse text={output.groundingNoticeFa} />
       </div>
     </div>
   );
@@ -502,9 +501,7 @@ function SuggestMetaView({ output }: { output: SuggestMetaOutput }) {
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px" }}>
-            <span className="mono" style={{ fontSize: "0.84rem", wordBreak: "break-all" }}>
-              {s.targetUrl}
-            </span>
+            <UrlBdiChip value={s.targetUrl} />
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
               {s.relatedRuleIds.map((r) => (
                 <span key={r} className="badge badge-slate mono">
@@ -539,7 +536,7 @@ function SuggestMetaView({ output }: { output: SuggestMetaOutput }) {
           </div>
 
           <div style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
-            {s.rationaleFa}
+            <BidiProse text={s.rationaleFa} />
           </div>
         </div>
       ))}
@@ -575,11 +572,15 @@ function TriageReviewView({ output }: { output: TriageReviewOutput }) {
             </span>
           </div>
 
-          <div style={{ fontSize: "0.9rem" }}>{item.reasoningFa}</div>
+          <div style={{ fontSize: "0.9rem" }}>
+            <BidiProse text={item.reasoningFa} />
+          </div>
 
           <ul style={{ margin: "4px 0 0", paddingInlineStart: "18px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
             {item.verificationChecklistFa.map((step, stepIdx) => (
-              <li key={stepIdx}>{step}</li>
+              <li key={stepIdx}>
+                <BidiProse text={step} />
+              </li>
             ))}
           </ul>
         </div>
@@ -601,7 +602,7 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
           lineHeight: 1.8,
         }}
       >
-        {output.diagnosisSummaryFa}
+        <BidiProse text={output.diagnosisSummaryFa} />
       </div>
 
       {output.stopDoingOrWatchoutsFa.length > 0 && (
@@ -617,7 +618,9 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
           <strong>هشدارها و موارد پرخطر (Watchouts):</strong>
           <ul style={{ margin: "6px 0 0", paddingInlineStart: "18px" }}>
             {output.stopDoingOrWatchoutsFa.map((w, idx) => (
-              <li key={idx}>{w}</li>
+              <li key={idx}>
+                <BidiProse text={w} />
+              </li>
             ))}
           </ul>
         </div>
@@ -649,25 +652,27 @@ function SeoStrategistView({ output }: { output: SeoStrategistOutput }) {
               )}
             </div>
 
-            <div className="mono" style={{ fontSize: "0.8rem", color: "var(--text-muted)", wordBreak: "break-all" }}>
-              {move.targetUrlOrFile}
+            <div>
+              <UrlBdiChip value={move.targetUrlOrFile} />
             </div>
 
             <div style={{ fontSize: "0.9rem" }}>
-              <strong>ریشه مشکل:</strong> {move.rootCauseFa}
+              <strong>ریشه مشکل:</strong> <BidiProse text={move.rootCauseFa} />
             </div>
             <div style={{ fontSize: "0.9rem" }}>
-              <strong>برنامه دقیق اجرا:</strong> {move.exactExecutionPlanFa}
+              <strong>برنامه دقیق اجرا:</strong>{" "}
+              <BidiProse text={move.exactExecutionPlanFa} />
             </div>
             <div style={{ fontSize: "0.85rem", color: "var(--primary)" }}>
-              <strong>اثر مورد انتظار:</strong> {move.expectedImpactFa}
+              <strong>اثر مورد انتظار:</strong>{" "}
+              <BidiProse text={move.expectedImpactFa} />
             </div>
           </div>
         ))}
       </div>
 
       <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-        {output.evidenceBoundaryNoticeFa}
+        <BidiProse text={output.evidenceBoundaryNoticeFa} />
       </div>
     </div>
   );

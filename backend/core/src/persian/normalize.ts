@@ -88,3 +88,24 @@ export function normalizeUrlForComparison(rawUrl: string): string {
 
   return url.toString();
 }
+
+/**
+ * Safely decodes percent-encoded UTF-8 sequences (such as Persian URL slugs) for
+ * human-readable display while preserving URL structure and handling malformed escapes.
+ */
+export function formatDisplayUrl(rawUrl: string): string {
+  if (!rawUrl || !rawUrl.includes("%")) {
+    return rawUrl;
+  }
+  try {
+    return decodeURI(rawUrl);
+  } catch {
+    return rawUrl.replace(/(?:%[0-9A-Fa-f]{2})+/g, (seq) => {
+      try {
+        return decodeURIComponent(seq);
+      } catch {
+        return seq;
+      }
+    });
+  }
+}

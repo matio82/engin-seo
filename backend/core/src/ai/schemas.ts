@@ -12,7 +12,7 @@ export const AI_TASK_TYPES = [
   "seo_strategist",
 ] as const satisfies readonly AiTaskType[];
 
-export const AI_GUARD_PROMPT_VERSION = "v1.1.0-gsc-strategist";
+export const AI_GUARD_PROMPT_VERSION = "v1.2.0-senior-seo-strategist";
 
 /**
  * Current Gemini frontier models supported by the `@google/genai` Interactions API.

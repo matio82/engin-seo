@@ -16,6 +16,7 @@ import type {
 } from "@seo-engine/core";
 import { faDictionary } from "@/i18n/fa";
 import { apiFetch } from "@/lib/api-client";
+import { BidiProse, UrlBdiChip } from "@/lib/url-display";
 
 export interface FindingViewItem {
   id: string;
@@ -311,7 +312,7 @@ export function AuditFindingsList({
               </div>
 
               <p style={{ margin: "0 0 10px", fontSize: "0.92rem" }}>
-                {f.description}
+                <BidiProse text={f.description} />
               </p>
 
               <div
@@ -323,17 +324,17 @@ export function AuditFindingsList({
                 }}
               >
                 <div>
-                  <strong>منطق تشخیص:</strong> {f.diagnosticLogic} (
+                  <strong>منطق تشخیص:</strong> <BidiProse text={f.diagnosticLogic} /> (
                   <code className="mono">
                     {f.ruleId} v{f.ruleVersion}
                   </code>
                   )
                 </div>
                 <div>
-                  <strong>تأثیر احتمالی بر سئو:</strong> {f.seoImpact}
+                  <strong>تأثیر احتمالی بر سئو:</strong> <BidiProse text={f.seoImpact} />
                 </div>
                 <div style={{ color: "var(--text)" }}>
-                  <strong>پیشنهاد اصلاح:</strong> {f.remediation}
+                  <strong>پیشنهاد اصلاح:</strong> <BidiProse text={f.remediation} />
                 </div>
                 {f.statusReason && (
                   <div
@@ -364,11 +365,11 @@ export function AuditFindingsList({
               {f.evidence.length > 0 && (
                 <div style={{ marginTop: "10px", fontSize: "0.84rem" }}>
                   <strong>شواهد ({f.evidence.length}):</strong>
-                  <ul style={{ margin: "6px 0 0", paddingRight: "18px" }}>
+                  <ul style={{ margin: "6px 0 0", paddingRight: "18px", display: "grid", gap: "4px" }}>
                     {f.evidence.slice(0, 5).map((ev, idx) => (
                       <li key={`${f.id}-ev-${idx}`}>
-                        <span className="mono">{ev.location}</span> —{" "}
-                        {ev.summary}
+                        <UrlBdiChip value={ev.location} inline /> —{" "}
+                        <BidiProse text={ev.summary} />
                       </li>
                     ))}
                   </ul>
@@ -381,18 +382,18 @@ export function AuditFindingsList({
                   <ul style={{ margin: "6px 0 0", paddingRight: "18px" }}>
                     {f.affectedFiles.map((fileRef, idx) => (
                       <li key={`${f.id}-file-${idx}`}>
-                        <code className="mono">{fileRef.filePath}</code>
+                        <UrlBdiChip value={fileRef.filePath} inline />
                         {fileRef.symbolName ? (
-                          <span className="mono"> ({fileRef.symbolName})</span>
+                          <bdi dir="ltr" className="mono"> ({fileRef.symbolName})</bdi>
                         ) : null}
                         {fileRef.lineStart ? (
-                          <span className="mono">
+                          <bdi dir="ltr" className="mono">
                             {" "}
                             L{fileRef.lineStart}
                             {fileRef.lineEnd && fileRef.lineEnd !== fileRef.lineStart
                               ? `-${fileRef.lineEnd}`
                               : ""}
-                          </span>
+                          </bdi>
                         ) : null}{" "}
                         <span
                           className={`badge ${
@@ -413,15 +414,19 @@ export function AuditFindingsList({
                     marginTop: "8px",
                     fontSize: "0.82rem",
                     color: "var(--text-muted)",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "6px",
                   }}
                 >
-                  <strong>صفحات تحت تأثیر ({f.affectedUrls.length}):</strong>{" "}
-                  <span className="mono">
-                    {f.affectedUrls.slice(0, 4).join(" , ")}
-                    {f.affectedUrls.length > 4
-                      ? ` (+${f.affectedUrls.length - 4} مورد دیگر)`
-                      : ""}
-                  </span>
+                  <strong>صفحات تحت تأثیر ({f.affectedUrls.length}):</strong>
+                  {f.affectedUrls.slice(0, 4).map((url) => (
+                    <UrlBdiChip key={url} value={url} />
+                  ))}
+                  {f.affectedUrls.length > 4 && (
+                    <span>(+{f.affectedUrls.length - 4} مورد دیگر)</span>
+                  )}
                 </div>
               )}
 

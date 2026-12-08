@@ -451,6 +451,7 @@ export interface PageExtendedSignals {
   paginationPrev: string | null;
   pageParamValue: string | null;
   simHash: string | null;
+  mainContentWordCount?: number;
   externalLinksSample: string[];
   invalidExternalLinks: string[];
   scriptTagsCount: number;
@@ -467,6 +468,8 @@ export interface StructuredDataIssue {
   schemaType: string;
   missingFields: string[];
   severity: "high" | "medium";
+  requirementLevel?: "required" | "recommended" | "type_mismatch";
+  note?: string;
 }
 
 export type PageIndexability =

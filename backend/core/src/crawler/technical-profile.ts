@@ -42,6 +42,7 @@ export interface PageTechnicalProfile {
   };
   content: {
     wordCount: number;
+    mainContentWordCount: number;
     contentHash: string | null;
     simHash: string | null;
     isThin: boolean;
@@ -109,6 +110,17 @@ function safeNormalize(raw: string): string {
     return normalizeUrlForComparison(raw);
   } catch {
     return raw.trim();
+  }
+}
+
+function isUtilityOrLegalPath(rawUrl: string): boolean {
+  try {
+    const pathname = new URL(rawUrl).pathname.toLowerCase();
+    return /^\/(?:privacy(?:-policy)?|terms(?:-of-service|-and-conditions)?|contact(?:-us)?|account|my-account|login|register|signup|signin|auth|cart|checkout|wishlist)(?:\/|$)/.test(
+      pathname,
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -379,6 +391,9 @@ export function buildSiteTechnicalSnapshot(
       Boolean(canonical.declaredNormalized) &&
       canonical.declaredNormalized !== page.normalizedUrl;
 
+    const mainContentWordCount = sig?.mainContentWordCount ?? page.wordCount;
+    const isUtilityPage = isUtilityOrLegalPath(page.normalizedUrl);
+
     const profile: PageTechnicalProfile = {
       page,
       isRoot,
@@ -394,9 +409,10 @@ export function buildSiteTechnicalSnapshot(
       },
       content: {
         wordCount: page.wordCount,
+        mainContentWordCount,
         contentHash: page.contentHash,
         simHash: sig?.simHash ?? null,
-        isThin: isIndexable && !isRoot && page.wordCount < 150,
+        isThin: isIndexable && !isRoot && !isUtilityPage && mainContentWordCount < 150,
         hasClientShellOnly: sig?.hasClientShellOnly ?? false,
       },
       links: {
@@ -434,9 +450,13 @@ export function buildSiteTechnicalSnapshot(
     .filter(([, group]) => group.length >= 2)
     .map(([hash, group]) => ({ hash, pages: group }));
 
-  // Near-duplicate clusters via SimHash Hamming distance <= 4 (excluding exact hash matches)
+  // Near-duplicate clusters via SimHash Hamming distance <= 4 on boilerplate-stripped main content (>= 60 main words)
   const simCandidates = profiles.filter(
-    (p) => p.isIndexable && p.content.simHash && p.content.wordCount >= 60,
+    (p) =>
+      p.isIndexable &&
+      p.content.simHash &&
+      p.content.mainContentWordCount >= 60 &&
+      !isUtilityOrLegalPath(p.page.normalizedUrl),
   );
   const visitedSim = new Set<string>();
   const nearDuplicateClusters: Array<{

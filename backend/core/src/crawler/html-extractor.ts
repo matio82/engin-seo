@@ -119,10 +119,18 @@ function normalizeSchemaTypeNames(typeVal: unknown): string[] {
   return [];
 }
 
+function isListingOrArchiveUrl(pageUrl: URL): boolean {
+  const path = pageUrl.pathname.replace(/\/{2,}/g, "/");
+  return /^\/(?:blog|news|articles|mag|journal|posts|category|categories|tag|tags|archive)(?:\/page\/\d+)?\/?$/i.test(
+    path,
+  );
+}
+
 function inspectJsonLdEntityProperties(
   record: Record<string, unknown>,
   typeName: string,
   isTopLevelEntity: boolean,
+  pageUrl: URL,
 ): StructuredDataIssue | null {
   const shortType = typeName.includes("/")
     ? typeName.slice(typeName.lastIndexOf("/") + 1)
@@ -158,7 +166,12 @@ function inspectJsonLdEntityProperties(
     }
 
     return missing.length > 0
-      ? { schemaType: shortType, missingFields: missing, severity: "high" }
+      ? {
+          schemaType: shortType,
+          missingFields: missing,
+          severity: "high",
+          requirementLevel: "required",
+        }
       : null;
   }
 
@@ -167,6 +180,16 @@ function inspectJsonLdEntityProperties(
     shortType === "NewsArticle" ||
     shortType === "BlogPosting"
   ) {
+    if (isTopLevelEntity && isListingOrArchiveUrl(pageUrl)) {
+      return {
+        schemaType: shortType,
+        missingFields: [`use Blog/CollectionPage instead of ${shortType}`],
+        severity: "medium",
+        requirementLevel: "type_mismatch",
+        note: "صفحه فهرست/آرشیو وبلاگ نباید از اسکیمای مقاله تکی (BlogPosting/Article) استفاده کند؛ از Blog یا CollectionPage استفاده کنید.",
+      };
+    }
+
     const missing: string[] = [];
     if (!hasNonEmptySchemaValue(record.headline) && !hasNonEmptySchemaValue(record.name)) {
       missing.push("headline");
@@ -175,7 +198,13 @@ function inspectJsonLdEntityProperties(
     if (!hasNonEmptySchemaValue(record.datePublished)) missing.push("datePublished");
     if (!hasNonEmptySchemaValue(record.image)) missing.push("image");
     return missing.length > 0
-      ? { schemaType: shortType, missingFields: missing, severity: "medium" }
+      ? {
+          schemaType: shortType,
+          missingFields: missing,
+          severity: "medium",
+          requirementLevel: "recommended",
+          note: "در مستندات گوگل این فیلدها برای Article/BlogPosting توصیه‌شده (Recommended) هستند و وجودشان به درک بهتر محتوا و نمایش کارت غنی کمک می‌کند.",
+        }
       : null;
   }
 
@@ -186,6 +215,7 @@ function inspectJsonLdEntityProperties(
         schemaType: "BreadcrumbList",
         missingFields: ["itemListElement"],
         severity: "medium",
+        requirementLevel: "required",
       };
     }
     return null;
@@ -198,6 +228,7 @@ function inspectJsonLdEntityProperties(
         schemaType: "FAQPage",
         missingFields: ["mainEntity"],
         severity: "medium",
+        requirementLevel: "required",
       };
     }
     const invalidQuestion = items.some((entry) => {
@@ -213,6 +244,7 @@ function inspectJsonLdEntityProperties(
         schemaType: "FAQPage",
         missingFields: ["mainEntity.acceptedAnswer"],
         severity: "medium",
+        requirementLevel: "required",
       };
     }
     return null;
@@ -228,7 +260,12 @@ function inspectJsonLdEntityProperties(
       missing.push("url");
     }
     return missing.length > 0
-      ? { schemaType: shortType, missingFields: missing, severity: "medium" }
+      ? {
+          schemaType: shortType,
+          missingFields: missing,
+          severity: "medium",
+          requirementLevel: "recommended",
+        }
       : null;
   }
 
@@ -239,13 +276,21 @@ function collectJsonLdSignals(
   node: unknown,
   types: Set<string>,
   issues: StructuredDataIssue[],
+  pageUrl: URL,
   isTopLevelOrGraph = true,
   seenIssueKeys = new Set<string>(),
 ): void {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node)) {
     for (const item of node) {
-      collectJsonLdSignals(item, types, issues, isTopLevelOrGraph, seenIssueKeys);
+      collectJsonLdSignals(
+        item,
+        types,
+        issues,
+        pageUrl,
+        isTopLevelOrGraph,
+        seenIssueKeys,
+      );
     }
     return;
   }
@@ -254,7 +299,12 @@ function collectJsonLdSignals(
   const nodeTypes = normalizeSchemaTypeNames(record["@type"]);
   for (const t of nodeTypes) {
     types.add(t);
-    const issue = inspectJsonLdEntityProperties(record, t, isTopLevelOrGraph);
+    const issue = inspectJsonLdEntityProperties(
+      record,
+      t,
+      isTopLevelOrGraph,
+      pageUrl,
+    );
     if (issue) {
       const key = `${issue.schemaType}:${issue.missingFields.join(",")}`;
       if (!seenIssueKeys.has(key)) {
@@ -265,14 +315,21 @@ function collectJsonLdSignals(
   }
 
   if (record["@graph"]) {
-    collectJsonLdSignals(record["@graph"], types, issues, true, seenIssueKeys);
+    collectJsonLdSignals(
+      record["@graph"],
+      types,
+      issues,
+      pageUrl,
+      true,
+      seenIssueKeys,
+    );
   }
 
   // Recurse into direct schema sub-properties (e.g., WebPage.mainEntity -> Product) without treating nested publisher orgs as top-level entities
   for (const [k, v] of Object.entries(record)) {
     if (k === "@graph" || k === "@context" || k === "@type") continue;
     if (v && typeof v === "object") {
-      collectJsonLdSignals(v, types, issues, false, seenIssueKeys);
+      collectJsonLdSignals(v, types, issues, pageUrl, false, seenIssueKeys);
     }
   }
 }
@@ -454,6 +511,7 @@ export function extractHtmlSignals(
         parsed,
         structuredTypes,
         structuredDataIssues,
+        pageUrl,
         true,
         seenIssueKeys,
       );
@@ -467,7 +525,8 @@ export function extractHtmlSignals(
   const hasViewport = $('meta[name="viewport"]').length > 0;
   const detectedTechHints = detectTechHints(html, $);
 
-  // Extract visible body text for word count & normalized Persian duplicate-content hashing
+  // Extract visible body text for word count and strip boilerplate (header/nav/footer/aside)
+  // before computing SimHash so shared chrome does not create false near-duplicate clusters.
   const bodyClone = $("body").clone();
   bodyClone.find("script, style, noscript, template, svg").remove();
   const normalizedBodyText = normalizePersianText(bodyClone.text());
@@ -480,8 +539,41 @@ export function extractHtmlSignals(
       ? crypto.createHash("sha256").update(normalizedBodyText, "utf8").digest("hex")
       : null;
 
+  const mainCandidate = $("main").first();
+  const articleCandidate = $("article").first();
+  const primaryContainer =
+    mainCandidate.length > 0
+      ? mainCandidate.clone()
+      : articleCandidate.length > 0
+        ? articleCandidate.clone()
+        : bodyClone.clone();
+  primaryContainer
+    .find(
+      'script, style, noscript, template, svg, header, nav, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [aria-modal="true"]',
+    )
+    .remove();
+  let mainText = normalizePersianText(primaryContainer.text());
+  let mainWords = mainText ? mainText.split(/\s+/).filter(Boolean) : [];
+  if (mainWords.length < 15 && primaryContainer !== bodyClone) {
+    const strippedBody = bodyClone.clone();
+    strippedBody
+      .find(
+        'header, nav, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [aria-modal="true"]',
+      )
+      .remove();
+    const fallbackText = normalizePersianText(strippedBody.text());
+    const fallbackWords = fallbackText
+      ? fallbackText.split(/\s+/).filter(Boolean)
+      : [];
+    if (fallbackWords.length > mainWords.length) {
+      mainText = fallbackText;
+      mainWords = fallbackWords;
+    }
+  }
+  const mainContentWordCount = mainWords.length;
+
   const scriptTagsCount = $("script").length;
-  const simHash = computeTextSimHash(normalizedBodyText);
+  const simHash = computeTextSimHash(mainText);
   const hasClientShellOnly =
     wordCount < 35 &&
     scriptTagsCount >= 2 &&
@@ -498,6 +590,7 @@ export function extractHtmlSignals(
     paginationPrev,
     pageParamValue,
     simHash,
+    mainContentWordCount,
     externalLinksSample: Array.from(externalSet),
     invalidExternalLinks: Array.from(invalidExternalSet),
     scriptTagsCount,

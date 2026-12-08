@@ -24,6 +24,7 @@ import {
   buildSanitizedAiInput,
   computeAiInputHash,
   parseAndFactCheckAiOutput,
+  type GscConnectionState,
 } from "./guard.js";
 import {
   AI_GUARD_PROMPT_VERSION,
@@ -293,10 +294,19 @@ export class GuardedAiService {
               .limit(100)
           : [];
 
+    const connStatus = gscConnRows[0]?.status;
+    const hasTelemetry = gscMetrics.length > 0 || gscInspections.length > 0;
+    const gscConnectionState: GscConnectionState = hasTelemetry
+      ? "connected_with_data"
+      : connStatus === "pending_property_selection"
+        ? "pending_property_selection"
+        : connStatus === "connected"
+          ? "connected_no_data"
+          : "not_connected";
+
     const gscConnected =
-      gscConnRows[0]?.status === "connected" ||
-      gscMetrics.length > 0 ||
-      gscInspections.length > 0;
+      gscConnectionState === "connected_with_data" ||
+      gscConnectionState === "connected_no_data";
 
     return {
       audit,
@@ -304,6 +314,7 @@ export class GuardedAiService {
       mergedFindings,
       effectivePages,
       gscConnected,
+      gscConnectionState,
       gscMetrics,
       gscInspections,
     };
@@ -342,6 +353,7 @@ export class GuardedAiService {
           findings: liveEvidence.mergedFindings,
           pages: liveEvidence.effectivePages,
           gscConnected: liveEvidence.gscConnected,
+          gscConnectionState: liveEvidence.gscConnectionState,
           gscMetrics: liveEvidence.gscMetrics,
           gscInspections: liveEvidence.gscInspections,
         });
@@ -459,6 +471,7 @@ export class GuardedAiService {
       mergedFindings,
       effectivePages,
       gscConnected,
+      gscConnectionState,
       gscMetrics,
       gscInspections,
     } = liveEvidence;
@@ -478,6 +491,7 @@ export class GuardedAiService {
         findings: mergedFindings,
         pages: effectivePages,
         gscConnected,
+        gscConnectionState,
         gscMetrics,
         gscInspections,
       });

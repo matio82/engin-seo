@@ -335,12 +335,14 @@ export const nonCanonicalInternalLinksRule: SeoRule = {
 
 export const incompleteSchemaRichResultRule: SeoRule = {
   id: "SCHEMA_INCOMPLETE_RICH_RESULT_PROPERTIES",
-  version: "1.0.0",
+  version: "1.1.0",
   category: "structured_data",
-  description: "شناسایی موجودیت‌های Schema.org (Product, Article, FAQPage و...) با فیلدهای الزامی ناقص.",
-  preconditions: ["وجود خطا/کمبود فیلد در structuredDataIssues صفحه"],
-  detectionLogic: "بررسی فیلدهای کلیدی Rich Results روی موجودیت‌های JSON-LD استخراج‌شده.",
-  falsePositiveConditions: ["انواع Schema اختصاصی غیرمحصولی که فیلدها را از گراف خارجی می‌خوانند"],
+  description:
+    "شناسایی موجودیت‌های Schema.org با فیلدهای الزامی/توصیه‌شده ناقص یا ناهماهنگی نوع اسکیما با نوع صفحه (مانند BlogPosting روی صفحه آرشیو).",
+  preconditions: ["وجود خطا، کمبود فیلد یا ناهماهنگی نوع اسکیما در structuredDataIssues صفحه"],
+  detectionLogic:
+    "بررسی فیلدهای الزامی (Product, FAQPage, BreadcrumbList)، فیلدهای توصیه‌شده گوگل (Article/BlogPosting) و تشخیص استفاده از BlogPosting روی صفحات فهرست/آرشیو.",
+  falsePositiveConditions: ["انواع Schema اختصاصی که فیلدها را از گراف خارجی می‌خوانند"],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const affected = ctx.pages.filter(
       (p) => isIndexable200HtmlPage(p) && p.structuredDataIssues.length > 0,
@@ -350,16 +352,36 @@ export const incompleteSchemaRichResultRule: SeoRule = {
     const hasHighIssue = affected.some((p) =>
       p.structuredDataIssues.some((issue) => issue.severity === "high"),
     );
+    const hasTypeMismatch = affected.some((p) =>
+      p.structuredDataIssues.some(
+        (issue) => issue.requirementLevel === "type_mismatch",
+      ),
+    );
+    const hasOnlyRecommended = affected.every((p) =>
+      p.structuredDataIssues.every(
+        (issue) => issue.requirementLevel === "recommended",
+      ),
+    );
 
     return [
       {
         fingerprint: buildFindingFingerprint(this.id, "missing-schema-fields"),
         ruleId: this.id,
         ruleVersion: this.version,
-        title: "نقص فیلدهای ضروری Schema.org (Rich Results) در JSON-LD",
-        description: `در ${affected.length} صفحه قابل ایندکس، اسکیمای JSON-LD از نظر نحوی سالم است اما فیلدهای کلیدی گوگل (مانند price/offers/image در Product یا headline/author/datePublished در Article) ناقص است.`,
+        title: hasOnlyRecommended
+          ? "نقص فیلدهای توصیه‌شده Schema.org (Article / BlogPosting) در JSON-LD"
+          : "نقص فیلدهای کلیدی یا نوع نادرست Schema.org در JSON-LD",
+        description: `در ${affected.length} صفحه قابل ایندکس، اسکیمای JSON-LD از نظر نحوی سالم است اما ${
+          hasTypeMismatch
+            ? "نوع اسکیما با ماهیت صفحه فهرست هم‌خوانی ندارد یا "
+            : ""
+        }${
+          hasOnlyRecommended
+            ? "فیلدهای توصیه‌شده گوگل برای Article/BlogPosting (مانند author، image یا datePublished) تکمیل نشده‌اند."
+            : "فیلدهای الزامی (مانند offers/price/image در Product یا mainEntity در FAQPage) یا توصیه‌شده (author/image در Article/BlogPosting) ناقص است."
+        }`,
         diagnosticLogic:
-          "بررسی خواص الزامی Schema.org برای Product، Article/BlogPosting، FAQPage، BreadcrumbList و Organization/LocalBusiness در application/ld+json.",
+          "تفکیک فیلدهای الزامی (Product، FAQPage، BreadcrumbList)، فیلدهای توصیه‌شده گوگل (Article/BlogPosting) و تشخیص استفاده نادرست از BlogPosting در صفحات فهرست (/blog/).",
         impactScope: deriveImpactScope(affected.length),
         affectedUrls: affected.map((p) => p.url),
         affectedFiles: [],
@@ -367,16 +389,25 @@ export const incompleteSchemaRichResultRule: SeoRule = {
           kind: "html",
           location: p.url,
           summary: p.structuredDataIssues
-            .map((i) => `${i.schemaType} فاقد: ${i.missingFields.join("، ")}`)
+            .map((i) => {
+              if (i.requirementLevel === "type_mismatch") {
+                return `${i.schemaType} روی صفحه فهرست نامناسب است (پیشنهاد: Blog یا CollectionPage)`;
+              }
+              const levelLabel =
+                i.requirementLevel === "recommended" ? "توصیه‌شده" : "الزامی";
+              return `${i.schemaType} فاقد فیلدهای ${levelLabel}: ${i.missingFields.join("، ")}`;
+            })
             .join(" | "),
         })),
-        findingType: "definite",
+        findingType: hasOnlyRecommended && !hasTypeMismatch ? "probable" : "definite",
         confidence: "high",
         severity: hasHighIssue ? "high" : "medium",
-        seoImpact:
-          "نبود فیلدهای ضروری مثل offers.price یا image مانع نمایش قیمت، موجودی و کارت غنی (Rich Snippet) در نتایج جستجوی گوگل می‌شود.",
-        remediation:
-          "فیلدهای اعلام‌شده را به اسکریپت JSON-LD اضافه کنید و خروجی صفحه را با ابزار Google Rich Results Test تایید نمایید.",
+        seoImpact: hasOnlyRecommended
+          ? "در مستندات فعلی گوگل، Article/BlogPosting فیلد اجباری برای اعتبار نحوی ندارد، اما تکمیل فیلدهای توصیه‌شده (author، image، datePublished، headline) درک موضوعی و شانس نمایش غنی‌تر را بهبود می‌دهد."
+          : "نبود فیلدهای الزامی Product/FAQPage یا استفاده از اسکیمای اشتباه روی صفحه آرشیو، مانع نمایش صحیح Rich Snippet (مثل قیمت/موجودی یا ساختار مقاله) در نتایج گوگل می‌شود.",
+        remediation: hasTypeMismatch
+          ? "روی صفحات فهرست/آرشیو وبلاگ به‌جای BlogPosting از اسکیمای Blog یا CollectionPage استفاده کنید و در صفحات تک‌مقاله فیلدهای توصیه‌شده (author، image، datePublished، headline) را تکمیل و با Google Rich Results Test بررسی نمایید."
+          : "فیلدهای اعلام‌شده را به اسکریپت JSON-LD اضافه کنید (در مقالات، author و image توصیه‌شده و در محصولات، price/offers/image الزامی هستند) و خروجی صفحه را با ابزار Google Rich Results Test تایید نمایید.",
         limitations: null,
       },
     ];

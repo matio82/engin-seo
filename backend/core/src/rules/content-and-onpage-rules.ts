@@ -265,19 +265,19 @@ export const headingH1Rule: SeoRule = {
 
 export const duplicatePersianContentRule: SeoRule = {
   id: "CONTENT_DUPLICATE_PERSIAN",
-  version: "1.1.0",
+  version: "1.2.0",
   category: "content",
   description:
-    "تشخیص محتوای تکراری دقیق (SHA-256) و محتوای بسیار مشابه (SimHash Hamming <= 4) میان صفحات قابل ایندکس.",
+    "تشخیص محتوای تکراری دقیق (SHA-256) و محتوای اصلی بسیار مشابه پس از حذف هدر/منو/فوتر (SimHash Hamming <= 4) میان صفحات قابل ایندکس.",
   preconditions: [
     "صفحه وضعیت 200 HTML و قابل ایندکس دارد",
-    "حداقل ۳۰ کلمه برای تطابق دقیق و ۶۰ کلمه برای تطابق شبه‌تکراری دارد",
+    "حداقل ۳۰ کلمه برای تطابق دقیق و ۶۰ کلمه محتوای اصلی (پس از حذف قالب مشترک) برای تطابق شبه‌تکراری دارد",
   ],
   detectionLogic:
-    "گروه‌بندی بر اساس contentHash یکسان و خوشه‌بندی SimHash 64-bit با فاصله همینگ <= 4 در SiteTechnicalSnapshot.",
+    "گروه‌بندی بر اساس contentHash یکسان و خوشه‌بندی SimHash 64-bit روی متن اصلی پس از حذف هدر/منو/فوتر با فاصله همینگ <= 4 در SiteTechnicalSnapshot.",
   falsePositiveConditions: [
     "صفحات دارای canonical به صفحه دیگر قبلاً از مجموعه صفحات قابل ایندکس حذف شده‌اند",
-    "در صفحات CSR که پوسته HTML مشابه دارند، شباهت فقط در متن خام دیده می‌شود",
+    "صفحات با جداول مشخصات یا قالب‌های محصولی بسیار کوتاه که بدون متن یکتا مشابه دیده می‌شوند",
   ],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const snapshot = getOrBuildSiteSnapshot(ctx);
@@ -329,7 +329,7 @@ export const duplicatePersianContentRule: SeoRule = {
         title: "محتوای بسیار مشابه (Near-Duplicate) میان چند صفحه",
         description: `تعداد ${snapshot.nearDuplicateClusters.length} خوشه محتوای نزدیک به هم (SimHash) در ${affectedUrls.length} صفحه شناسایی شد.`,
         diagnosticLogic:
-          "محاسبه فاصله همینگ <= 4 روی SimHash 64 بیتی متن نرمال‌شده برای صفحات >= 60 کلمه.",
+          "محاسبه فاصله همینگ <= 4 روی SimHash 64 بیتی متن اصلی (پس از حذف هدر، ناوبری و فوتر مشترک) برای صفحات با >= 60 کلمه محتوای اصلی.",
         impactScope: "multi_page",
         affectedUrls,
         affectedFiles: [],
@@ -337,19 +337,19 @@ export const duplicatePersianContentRule: SeoRule = {
           kind: "html",
           location: c.pages.map((p) => p.page.url).slice(0, 3).join(" , "),
           actualValue: `hamming<=${c.maxDistance}`,
-          reason: `شباهت متنی بالا (فاصله SimHash <= ${c.maxDistance} از ۶۴ بیت)`,
-          summary: `${c.pages.length} صفحه با محتوای بسیار مشابه (فاصله همینگ ${c.maxDistance})`,
+          reason: `شباهت متنی بالا در بخش اصلی صفحه (فاصله SimHash <= ${c.maxDistance} از ۶۴ بیت)`,
+          summary: `${c.pages.length} صفحه با محتوای اصلی بسیار مشابه (فاصله همینگ ${c.maxDistance})`,
         })),
         findingType: "probable",
         confidence: "medium",
-        confidenceReason: "تشخیص شباهت ساختاری متن با SimHash که نیازمند مرور تفاوت‌های معنایی است.",
+        confidenceReason: "تشخیص شباهت ساختاری متن اصلی با SimHash که نیازمند بررسی یکسان‌بودن قصد جستجوی صفحات است.",
         severity: "medium",
         seoImpact:
-          "صفحات بسیار مشابه با تغییرات جزئی می‌توانند بودجه خزش را هدر دهند و سیگنال رتبه‌بندی را تقسیم کنند.",
+          "صفحات با هدف جستجوی یکسان و محتوای بسیار مشابه بودجه خزش را هدر می‌دهند و سیگنال رتبه‌بندی را تقسیم می‌کنند؛ اما اگر هدف صفحات متفاوت باشد نشانه‌ی کمبود محتوای یکتا در برابر قالب مشترک است.",
         remediation:
-          "صفحات هم‌پوشان را ادغام کنید یا بخش‌های اختصاصی متمایز و ساختار canonical شفاف اضافه نمایید.",
+          "ابتدا بررسی کنید صفحات خوشه قصد جستجوی یکسانی دارند یا خیر: صفحات هم‌پوشان با قصد یکسان را ادغام یا canonical کنید؛ برای صفحات با قصد متفاوت (مثل دسته‌های جداگانه)، محتوای یکتای اصلی را غنی‌تر کنید.",
         limitations:
-          "صفحات قالب‌بندی‌شده با متن مشترک زیاد (مثل جداول مشخصات یا قالب‌های کوتاه) ممکن است شباهت بالا نشان دهند.",
+          "در سایت‌هایی که محتوای اصلی صفحات کم است و ساختار کارت/جدول تکراری دارند، لازم است پیش از ادغام یا canonical، تفاوت هدف کاربر بررسی شود.",
       });
     }
 
@@ -359,14 +359,14 @@ export const duplicatePersianContentRule: SeoRule = {
 
 export const thinHtmlContentRule: SeoRule = {
   id: "CONTENT_THIN_HTML",
-  version: "1.1.0",
+  version: "1.2.0",
   category: "content",
-  description: "شناسایی صفحات قابل ایندکس با محتوای متنی کم در HTML اولیه و تفکیک صفحات CSR/SPA.",
-  preconditions: ["صفحه 200 HTML قابل ایندکس غیر از صفحه اصلی", "تعداد کلمات < 150"],
+  description: "شناسایی صفحات قابل ایندکس غیرکاربردی با محتوای اصلی کم در HTML اولیه و تفکیک صفحات CSR/SPA.",
+  preconditions: ["صفحه 200 HTML قابل ایندکس غیر از صفحه اصلی و صفحات کاربردی/قانونی", "تعداد کلمات محتوای اصلی < 150"],
   detectionLogic:
-    "بررسی prof.content.isThin و تفکیک صفحات دارای پوسته JS (hasClientShellOnly) از صفحات استاتیک کم‌محتوا.",
+    "بررسی prof.content.isThin روی متن اصلی (پس از حذف هدر/منو/فوتر) و تفکیک صفحات دارای پوسته JS (hasClientShellOnly).",
   falsePositiveConditions: [
-    "صفحات ابزار/تماس عمداً کوتاه یا صفحات CSR که متن اصلی را با جاوااسکریپت لود می‌کنند",
+    "صفحات گالری، ابزار یا صفحات CSR که متن اصلی را با جاوااسکریپت لود می‌کنند",
   ],
   evaluate(ctx: RuleEvaluationContext): FindingDraft[] {
     const snapshot = getOrBuildSiteSnapshot(ctx);
@@ -380,34 +380,34 @@ export const thinHtmlContentRule: SeoRule = {
         fingerprint: buildFindingFingerprint(this.id, "thin-html-under-150"),
         ruleId: this.id,
         ruleVersion: this.version,
-        title: "صفحات با متن HTML کم (نیازمند بررسی انسانی)",
-        description: `تعداد ${thinProfiles.length} صفحه قابل ایندکس در HTML اولیه کمتر از ۱۵۰ کلمه متن دارند.`,
+        title: "صفحات با محتوای اصلی کم در HTML اولیه (نیازمند بررسی انسانی)",
+        description: `تعداد ${thinProfiles.length} صفحه قابل ایندکس در بخش محتوای اصلی HTML اولیه متن محدودی (کمتر از ۱۵۰ کلمه) دارند.`,
         diagnosticLogic:
-          "شمارش کلمات متن قابل مشاهده HTML پس از نرمال‌سازی فارسی (< 150 کلمه).",
+          "شمارش کلمات متن اصلی HTML پس از حذف قالب مشترک (هدر/منو/فوتر) و نرمال‌سازی فارسی (< 150 کلمه به عنوان شاخص غربالگری).",
         impactScope: deriveImpactScope(thinProfiles.length),
         affectedUrls: thinProfiles.map((p) => p.page.url),
         affectedFiles: [],
         evidence: thinProfiles.slice(0, 12).map((p) => ({
           kind: "html",
           location: p.page.url,
-          actualValue: `${p.content.wordCount} words`,
+          actualValue: `${p.content.mainContentWordCount} main words`,
           reason: p.content.hasClientShellOnly
             ? "احتمال رندر سمت کلاینت (پوسته SPA با اسکریپت‌های متعدد)"
-            : "حجم متن اولیه HTML کمتر از ۱۵۰ کلمه است",
-          summary: `تعداد کلمات HTML: ${p.content.wordCount}${p.content.hasClientShellOnly ? " (پوسته CSR/SPA)" : ""}`,
+            : "حجم متن اصلی HTML کمتر از ۱۵۰ کلمه است",
+          summary: `تعداد کلمات محتوای اصلی: ${p.content.mainContentWordCount}${p.content.hasClientShellOnly ? " (پوسته CSR/SPA)" : ""}`,
         })),
         findingType: "needs_human_review",
         confidence: "low",
         confidenceReason: hasSpaShell
           ? "نشانه‌های پوسته جاوااسکریپتی (SPA/CSR) مشاهده شده؛ محتوای نهایی ممکن است پس از رندر مرورگر کامل باشد."
-          : "کوتاه‌بودن متن ممکن است ناشی از ماهیت صفحه (تماس/ابزار) یا رندر سمت کلاینت باشد.",
+          : "کوتاه‌بودن متن ممکن است متناسب با ماهیت صفحه (مثل صفحه برند/گالری) یا ناشی از رندر سمت کلاینت باشد.",
         severity: "low",
         seoImpact:
-          "اگر این صفحات قرار است روی کلمات کلیدی رقابت کنند، محتوای کم می‌تواند مانع رتبه‌گیری شود.",
+          "تعداد کلمات به‌تنهایی عامل رتبه‌بندی نیست، اما اگر یک صفحه فرود تجاری یا آموزشی محتوای کافی برای پاسخ به نیاز جستجوگر نداشته باشد، شانس رتبه‌گیری ضعیف می‌شود.",
         remediation:
-          "بررسی کنید که آیا محتوای صفحه عمداً کوتاه است (مثل صفحه تماس/ابزار) یا با جاوااسکریپت لود می‌شود؛ برای صفحات محتوایی یا دسته‌بندی، توضیحات مفید اضافه کنید.",
+          "ابتدا هدف صفحه را بررسی کنید: برای صفحات دسته‌بندی یا برند، به‌جای افزودن متن پرکننده، اطلاعات واقعی و کاربردی (راهنمای انتخاب، مشخصات کلیدی، سوالات متداول یا لینک‌های ساختاری مرتبط) ارائه دهید؛ اگر محتوا با JS لود می‌شود SSR/SSG را بررسی کنید.",
         limitations:
-          "خزنده HTML اولیه را بررسی می‌کند و صفحات CSR ممکن است در مرورگر متن بیشتری داشته باشند.",
+          "آستانه ۱۵۰ کلمه صرفاً یک شاخص غربالگری اولیه است و نباید معیار افزودن متن اضافی در نظر گرفته شود؛ همچنین صفحات CSR ممکن است در مرورگر متن بیشتری داشته باشند.",
       },
     ];
   },

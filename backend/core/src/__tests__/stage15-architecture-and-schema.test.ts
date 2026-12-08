@@ -64,6 +64,8 @@ describe("Stage 15: Deep Link Architecture, Click Depth & Schema.org Validation"
     expect(byType.get("Product")?.missingFields).toEqual(
       expect.arrayContaining(["image", "offers.price"]),
     );
+    expect(byType.get("Product")?.requirementLevel).toBe("required");
+    expect(byType.get("Article")?.requirementLevel).toBe("recommended");
     expect(byType.get("Article")?.missingFields).toEqual(
       expect.arrayContaining(["author", "datePublished", "image"]),
     );
@@ -71,6 +73,22 @@ describe("Stage 15: Deep Link Architecture, Click Depth & Schema.org Validation"
     expect(byType.get("FAQPage")?.missingFields).toEqual([
       "mainEntity.acceptedAnswer",
     ]);
+
+    // BlogPosting placed on a /blog/ listing page must flag type_mismatch rather than missing article properties
+    const blogListingHtml = `
+      <!doctype html><html lang="fa" dir="rtl"><head>
+        <title>بلاگ</title>
+        <script type="application/ld+json">
+          { "@context": "https://schema.org", "@type": "BlogPosting", "headline": "وبلاگ" }
+        </script>
+      </head><body><h1>وبلاگ</h1></body></html>
+    `;
+    const listingSignals = extractHtmlSignals(
+      blogListingHtml,
+      "https://shop-schema.ir/blog/",
+    );
+    expect(listingSignals.structuredDataIssues[0]?.requirementLevel).toBe("type_mismatch");
+    expect(listingSignals.structuredDataIssues[0]?.missingFields[0]).toContain("Blog/CollectionPage");
 
     // Valid graph including nested Organization publisher must yield zero issues
     const validHtml = `

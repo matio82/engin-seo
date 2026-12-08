@@ -542,4 +542,81 @@ describe("Stage 8: 7-Layer AI Guard, Gemini 4 Interactions Provider & Tenant Quo
     expect(fake.calls[1]!.generation_config.thinking_level).toBe("minimal");
     expect(fake.calls[1]!.generation_config.max_output_tokens).toBeGreaterThanOrEqual(6144);
   });
+
+  it("propagates pending_property_selection GSC state and verifies decoded Persian URLs", async () => {
+    const { site, audit } = await seedAuditFixture();
+    const encodedPersianUrl =
+      "https://shop.example.ir/brand/%DA%A9%D8%A7%D8%B1%D8%AA%DB%8C%D8%B1/";
+    const decodedPersianUrl = "https://shop.example.ir/brand/کارتیر/";
+
+    const { payload, evidenceContext } = buildSanitizedAiInput({
+      taskType: "seo_strategist",
+      site,
+      audit,
+      findings: [
+        {
+          id: "f-brand",
+          workspaceId: site.workspaceId,
+          siteId: site.id,
+          auditId: audit.id,
+          fingerprint: "fp-brand",
+          ruleId: "ORPHAN_SITEMAP_PAGES",
+          ruleVersion: "1.1.0",
+          title: "صفحه یتیم",
+          description: "بدون لینک ورودی",
+          diagnosticLogic: "inlinks === 0",
+          impactScope: "single_page",
+          affectedUrls: [encodedPersianUrl],
+          affectedFiles: [],
+          evidence: [{ kind: "sitemap", location: encodedPersianUrl, summary: "orphan" }],
+          findingType: "probable",
+          confidence: "medium",
+          severity: "medium",
+          seoImpact: "کاهش خزش",
+          remediation: "لینک داخلی بدهید",
+          limitations: null,
+          status: "open",
+          statusReason: null,
+          statusUpdatedAt: null,
+          detectedState: "new",
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+        },
+      ],
+      pages: [],
+      gscConnected: false,
+      gscConnectionState: "pending_property_selection",
+    });
+
+    expect(payload.gscSignals.connectionState).toBe("pending_property_selection");
+    expect(payload.findings[0]?.affectedUrls[0]).toBe(decodedPersianUrl);
+
+    const { systemInstruction } = buildGuardedInteractionPrompt("seo_strategist", payload);
+    expect(systemInstruction).toContain("property selection is still PENDING");
+    expect(systemInstruction).toContain("NEVER leak internal JSON keys");
+
+    const checked = parseAndFactCheckAiOutput(
+      "seo_strategist",
+      JSON.stringify({
+        diagnosisSummaryFa: "بررسی صفحه برند بدون داده سرچ کنسول.",
+        strategicMoves: [
+          {
+            moveTitleFa: "لینک‌سازی داخلی صفحه برند",
+            leverageCategory: "technical_architecture",
+            relatedRuleId: "ORPHAN_SITEMAP_PAGES",
+            targetUrlOrFile: decodedPersianUrl,
+            targetQuery: null,
+            rootCauseFa: "نبود لینک داخلی به صفحه برند",
+            exactExecutionPlanFa: "اضافه‌کردن لینک از منوی اصلی به صفحه برند",
+            expectedImpactFa: "بهبود خزش و توزیع اعتبار داخلی",
+          },
+        ],
+        stopDoingOrWatchoutsFa: ["انتخاب ملک سرچ کنسول را تکمیل کنید."],
+        evidenceBoundaryNoticeFa: "بر اساس داده‌های خزش موجود.",
+      }),
+      evidenceContext,
+    );
+    expect(checked.data.strategicMoves).toHaveLength(1);
+    expect(checked.data.strategicMoves[0]?.targetUrlOrFile).toBe(decodedPersianUrl);
+  });
 });

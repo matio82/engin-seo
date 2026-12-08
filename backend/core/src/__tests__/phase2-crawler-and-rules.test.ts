@@ -302,6 +302,58 @@ describe("Phase 2: Unified PageTechnicalProfile, Rule Contract, Evidence & Cross
     expect(thinFinding?.confidenceReason).toContain("SPA/CSR");
   });
 
+  it("strips header/nav/footer boilerplate before SimHash so distinct pages with shared chrome do not falsely cluster", () => {
+    const sharedChromeHeader = `<header><nav>${Array.from({ length: 120 }, (_, i) => `<a href="/cat-${i}">دسته‌بندی طلای شماره ${i}</a>`).join(" ")}</nav></header>`;
+    const sharedChromeFooter = `<footer>${Array.from({ length: 60 }, (_, i) => `<span>لینک فوتر ${i} پشتیبانی فروشگاه</span>`).join(" ")}</footer>`;
+
+    const contactSig = extractHtmlSignals(
+      `<html><head><title>تماس</title><link rel="canonical" href="https://shop.ir/contact"/></head><body>${sharedChromeHeader}<main><h1>تماس با ما</h1><p>شماره تماس و آدرس گالری در تهران برای مراجعه حضوری مشتریان.</p></main>${sharedChromeFooter}</body></html>`,
+      "https://shop.ir/contact",
+    );
+    const categorySig = extractHtmlSignals(
+      `<html><head><title>گوشواره</title><link rel="canonical" href="https://shop.ir/gold/earring"/></head><body>${sharedChromeHeader}<main><h1>گوشواره طلای کودک</h1><p>${Array.from({ length: 80 }, (_, i) => `گوشواره طلای ظریف هجده عیار مدل ${i} با قفل ایمن ضدحساسیت`).join(" ")}</p></main>${sharedChromeFooter}</body></html>`,
+      "https://shop.ir/gold/earring",
+    );
+
+    const engine = new RuleEngine();
+    const drafts = engine.evaluate({
+      siteBaseUrl: "https://shop.ir",
+      siteDomain: "shop.ir",
+      pages: [
+        makePage({ url: "https://shop.ir/", normalizedUrl: "https://shop.ir/" }),
+        makePage({
+          url: "https://shop.ir/contact",
+          normalizedUrl: "https://shop.ir/contact",
+          canonicalUrl: "https://shop.ir/contact",
+          canonicalNormalized: "https://shop.ir/contact",
+          wordCount: contactSig.wordCount,
+          contentHash: contactSig.contentHash,
+          technicalSignals: contactSig.technicalSignals,
+        }),
+        makePage({
+          url: "https://shop.ir/gold/earring",
+          normalizedUrl: "https://shop.ir/gold/earring",
+          canonicalUrl: "https://shop.ir/gold/earring",
+          canonicalNormalized: "https://shop.ir/gold/earring",
+          wordCount: categorySig.wordCount,
+          contentHash: categorySig.contentHash,
+          technicalSignals: categorySig.technicalSignals,
+        }),
+      ],
+      crawlMetadata: {
+        robotsFound: true,
+        robotsFetchError: null,
+        sitemapUrlsFound: 3,
+        sitemapErrors: [],
+        detectedTechHints: [],
+      },
+      detectedTechHints: [],
+    });
+
+    expect(drafts.some((d) => d.ruleId === "CONTENT_DUPLICATE_PERSIAN")).toBe(false);
+    expect(drafts.some((d) => d.ruleId === "CONTENT_THIN_HTML")).toBe(false);
+  });
+
   it("tracks rule version upgrades across audits via buildDiffedFindingRows and compareAuditRuleVersions", () => {
     const fp = buildFindingFingerprint("CANONICAL_CONFLICT_OR_MISSING", "canonical-missing");
     const prevFinding = {

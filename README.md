@@ -6,15 +6,15 @@
 
 ---
 
-## قابلیت‌های نسخه MVP
+## قابلیت‌های نسخه فعلی (Production-Ready MVP+)
 1. **هسته و چندمشتری (Multi-Tenant):** ثبت‌نام، ورود، نشست سمت سرور (`scrypt` + کوکی `HttpOnly` + توکن `HMAC-SHA256`)، جداسازی کامل فضاهای کاری، کنترل نقش (`owner`/`admin`/`member`/`viewer`)، سهمیه منابع، سیاست نگهداری داده و حذف کامل فضای کاری.
 2. **تأیید مالکیت دامنه:** پشتیبانی از `DNS TXT` (`_seo-engine-verify.<domain>`) و فایل HTTP (`/.well-known/seo-engine-verify.txt`) به‌عنوان پیش‌شرط اجباری خزش.
-3. **خزنده HTTP مقاوم در برابر SSRF:** اعتبارسنجی آدرس و تثبیت IP در تمام redirectها، مسدودسازی IPهای خصوصی/لوکال/Cloud Metadata، پشتیبانی از `robots.txt` (RFC 9309)، `sitemap.xml` / `sitemapindex` و URLهای یونیکد فارسی.
-4. **موتور قوانین نسخه‌دار و تاریخچه:** ۱۷ قانون فنی، ایندکس‌پذیری، متادیتا، محتوای فارسی، تصاویر و ساختار؛ تشخیص خودکار یافته `جدید` / `تکراری` / `رفع‌شده` و امکان تحلیل مجدد بدون خزش مجدد.
-5. **داشبورد فارسی RTL و گردش‌کار پیگیری:** مدیریت وضعیت یافته‌ها (`انجام‌شده` / `نادیده‌گرفته‌شده` با ثبت اجباری دلیل)، مرکز اعلان داخلی و مرورگر (`Notification API`) و زمان‌بند ساده (`دستی` / `روزانه` / `هفتگی`).
-6. **تحلیل ایستا کد منبع ZIP (Next.js):** استخراج امن ZIP (مقابله با Zip Bomb، Path Traversal و Symlink)، پارس AST با TypeScript Compiler API بدون اجرای حتی یک خط از کد مشتری و تفکیک `قالب مشترک` از `تک‌صفحه`.
-7. **دستیار هوشمند گاردشده (`@google/genai` Interactions API + Gemini 4):** تفسیر یافته‌ها، پیشنهاد `Title / Meta / H1`، تریاژ فنی و استراتژیست ارشد سئو (`seo_strategist`) با مدل پیش‌فرض `gemini-4-hydrogen` تحت گارد امنیتی ۷ لایه (فهرست سفید مدل/عملیات، قرنطینه داده نامطمئن، خروجی JSON اجباری، راستی‌آزمایی `ruleId`/`URL`/`filePath`، کش PostgreSQL و سهمیه ماهانه).
-8. **اتصال یک‌کلیکی Google Search Console (OAuth 2.0 + لینک دعوت مشتری):** دریافت دسترسی فقط‌خواندنی (`webmasters.readonly`) با جریان PKCE، ساخت لینک اشتراک‌گذاری `/connect/[token]` برای صاحب دامنه، همگام‌سازی آمار کلیک/ایمپرشن/CTR و URL Inspection به همراه ۵ قانون همبستگی `GSC_*`.
+3. **خزنده HTTP مقاوم در برابر SSRF:** اعتبارسنجی آدرس و تثبیت IP در تمام redirectها، مسدودسازی IPهای خصوصی/لوکال/Cloud Metadata، پشتیبانی از `robots.txt` (RFC 9309)، `sitemap.xml` / `sitemapindex`، URLهای یونیکد فارسی و تشخیص شبه‌تکراری (SimHash) پس از حذف قالب مشترک (Header/Nav/Footer).
+4. **موتور قوانین نسخه‌دار و تاریخچه:** ۶۳ قانون در ۸ لایه (۲۶ قانون خزش، ۵ قانون GSC، ۵ قانون PageSpeed/CWV، ۱۵ قانون AST نکست‌جی‌اس و ۱۲ قانون وردپرس/ووکامرس) با تشخیص خودکار یافته `جدید` / `تکراری` / `رفع‌شده` و امکان تحلیل مجدد بدون خزش مجدد.
+5. **داشبورد فارسی RTL و گردش‌کار پیگیری:** مدیریت وضعیت یافته‌ها (`انجام‌شده` / `نادیده‌گرفته‌شده` با ثبت اجباری دلیل)، جداسازی BiDi (`<bdi dir="ltr">`) و رمزگشایی امن مسیرهای فارسی، مرکز اعلان داخلی و مرورگر (`Notification API`) و زمان‌بند ساده (`دستی` / `روزانه` / `هفتگی`).
+6. **تحلیل ایستا کد منبع ZIP / GitHub و اصلاح کنترل‌شده (Controlled Code Edits):** استخراج امن ZIP (مقابله با Zip Bomb، Path Traversal و Symlink)، پارس AST با TypeScript Compiler API بدون اجرای کد مشتری برای **Next.js** و **WordPress/WooCommerce**، تولید پیشنهاد اصلاح با تأیید اجباری انسان، ساخت Draft PR روی برنچ اختصاصی (`seo-engine/seo-fixes-*`) در GitHub (`MVP_CAPABILITY_FLAGS.controlledCodeEdits === true`) و پیشنهاد تغییر کنترل‌شده در CMS زنده وردپرس.
+7. **دستیار هوشمند گاردشده (`@google/genai` Interactions API + Gemini 4):** تفسیر یافته‌ها، پیشنهاد `Title / Meta / H1`، تریاژ فنی و استراتژیست ارشد سئو (`seo_strategist`) با مدل پیش‌فرض `gemini-4-hydrogen` تحت گارد امنیتی ۷ لایه (فهرست سفید مدل/عملیات، قرنطینه داده نامطمئن، خروجی JSON اجباری، راستی‌آزمایی `ruleId`/`URL`/`filePath`، آگاهی از وضعیت `pending_property_selection` سرچ کنسول، کش PostgreSQL و سهمیه ماهانه).
+8. **اتصال Google Search Console، PageSpeed / CWV و رصد رقبا:** دسترسی فقط‌خواندنی (`webmasters.readonly`) با جریان PKCE و لینک دعوت `/connect/[token]`، همگام‌سازی آمار کلیک/ایمپرشن/CTR و URL Inspection، پایش Core Web Vitals و واگرایی رندر JS از طریق PageSpeed Insights (`MVP_CAPABILITY_FLAGS.headlessRendering === true`) و تحلیل شکاف رقبا.
 
 ---
 
@@ -58,12 +58,12 @@ npm run eval:field -- --url https://example.com --max-pages 50 --screaming-frog 
 
 ---
 
-## محدودیت‌های شناخته‌شده MVP
-* **فقط تحلیل و پیشنهاد:** در MVP هیچ مسیر فعالی برای تغییر کد مشتری، ارسال PR به GitHub یا انتشار سایت وجود ندارد (`MVP_CAPABILITY_FLAGS.controlledCodeEdits === false`).
-* **بدون رندر Headless JS:** خزنده فعلی فقط HTML اولیه سرور (SSR/SSG/HTML) را تحلیل می‌کند؛ صفحات کاملاً کلاینت‌ساید ممکن است در مرورگر خروجی متفاوتی داشته باشند.
-* **فریمورک تحلیل کد:** در MVP فقط آداپتور **Next.js** (App Router و Pages Router) فعال است؛ فریمورک‌های دیگر از طریق `CodeAnalyzerAdapter` در فازهای بعدی اضافه می‌شوند.
-* **دسترسی فقط‌خواندنی به Search Console:** در حال حاضر اتصال Search Console از اسکوپ فقط‌خواندنی `webmasters.readonly` استفاده می‌کند؛ در حالت Testing گوگل باید ایمیل تسترها در Google Cloud Console اضافه شده باشند.
-* **مقایسه میدانی ۳ تا ۵ سایت واقعی:** ابزار مقایسه در پروژه آماده شده (`npm run eval:field`)، اما ارزیابی نهایی روی ۳ تا ۵ سایت واقعی شما همراه با خروجی ابزار مرجع نیازمند اجرا روی دامنه‌های منتخب شماست.
+## محدودیت‌های شناخته‌شده و نقاط بررسی پیش از عرضه عمومی
+* **اصلاح کد و CMS صرفاً با تأیید انسانی (`controlledCodeEdits === true`):** ایجاد Draft PR در GitHub و اعمال تغییر روی WordPress REST API بدون تأیید صریح کاربر (`status === "approved"`) مسدود است و هرگز مستقیماً روی برنچ `main` پوش انجام نمی‌شود.
+* **رندر JS از طریق PageSpeed / CWV (`headlessRendering === true`):** خزنده اصلی HTML اولیه سرور (SSR/SSG/HTML) را با سرعت بالا تحلیل می‌کند و واگرایی محتوای رندر‌شده با جاوااسکریپت از طریق تلهمتری PageSpeed / Lighthouse (`CWV_RENDERED_SEO_DIVERGENCE`) و تشخیص پوسته SPA پایش می‌شود (خزنده داخلی Chromium/Playwright اجرا نمی‌کند).
+* **فریمورک‌های تحلیل کد:** آداپتورهای **Next.js** (App Router و Pages Router) و **WordPress / WooCommerce** فعال هستند؛ فریمورک‌های دیگر از طریق `CodeAnalyzerAdapter` قابل توسعه‌اند.
+* **دسترسی فقط‌خواندنی به Search Console:** در حال حاضر اتصال Search Console از اسکوپ فقط‌خواندنی `webmasters.readonly` استفاده می‌کند؛ در حالت Testing گوگل باید ایمیل تسترها در Google Cloud Console اضافه شده باشند و پس از OAuth مرحله انتخاب Property تکمیل شود.
+* **ارزیابی میدانی و آزمون نفوذ پیش از لانچ عمومی:** ابزار مقایسه میدانی (`npm run eval:field`) در پروژه آماده است، اما بنچمارک مستند روی ۳ تا ۵ سایت واقعی در برابر Screaming Frog و بررسی امنیتی مستقل (Penetration Test) روی خزنده و مخزن توکن‌های OAuth/CMS پیش از عرضه گسترده توصیه می‌شود.
 
 ---
 
