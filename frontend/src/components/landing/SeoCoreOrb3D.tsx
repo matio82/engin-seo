@@ -100,20 +100,38 @@ export function SeoCoreOrb3D({ size = 340 }: { size?: number }) {
       ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle tilted orbital rings
+      // Subtle layered brushed-gold metallic pedestal discs below globe
+      ctx.save();
+      ctx.translate(cx, cy + size * 0.34);
+      ctx.strokeStyle = "rgba(223, 190, 123, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.fillStyle = "rgba(198, 161, 91, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(0, 6, size * 0.28, size * 0.065, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(198, 161, 91, 0.75)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.21, size * 0.048, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Subtle tilted orbital rings around globe
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(-0.35 + pointerTiltRef.current.x * 0.08);
-      ctx.strokeStyle = "rgba(198, 161, 91, 0.48)";
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = "rgba(198, 161, 91, 0.58)";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(0, 0, size * 0.42, size * 0.14, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, size * 0.43, size * 0.145, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.rotate(1.05);
-      ctx.strokeStyle = "rgba(223, 190, 123, 0.32)";
+      ctx.strokeStyle = "rgba(223, 190, 123, 0.42)";
       ctx.beginPath();
-      ctx.ellipse(0, 0, size * 0.39, size * 0.12, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, size * 0.39, size * 0.125, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 

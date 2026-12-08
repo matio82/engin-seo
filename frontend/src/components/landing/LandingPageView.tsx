@@ -1,76 +1,72 @@
-import Image from "next/image";
 import Link from "next/link";
+import { AiProcessor3D } from "./AiProcessor3D";
 import { DashboardMockup3D } from "./DashboardMockup3D";
 import { LandingHeroAuditBar } from "./LandingHeroAuditBar";
 import { PublicFooter } from "./PublicFooter";
 import { PublicNavbar } from "./PublicNavbar";
 import { RevealOnScroll } from "./RevealOnScroll";
+import { Scene3DIcon, type Mini3DVariant } from "./Scene3DIcon";
+import { SeoCoreOrb3D } from "./SeoCoreOrb3D";
 
-const CORE_VALUES = [
+const CORE_VALUES: Array<{
+  eyebrow: string;
+  title: string;
+  body: string;
+  variant: Mini3DVariant;
+}> = [
   {
     eyebrow: "TECHNICAL AUDIT",
     title: "کشف خطاهای پنهان ایندکس و ساختار",
     body: "صفحه‌های مسدودشده، لینک‌های شکسته، خطاهای عنوان و متای تکراری و نقص‌های ساختاری را قبل از افت ترافیک شناسایی کنید.",
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.3-4.3" />
-      </svg>
-    ),
+    variant: "globe",
   },
   {
     eyebrow: "SOURCE MAPPING",
     title: "اتصال مستقیم یافته به فایل واقعی سایت",
     body: "در صورت اتصال مخزن کد، سیستم مشخص می‌کند دقیقاً کدام قالب یا صفحه باعث ایجاد خطای سئو شده است و اصلاح پیشنهادی آماده می‌کند.",
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="16 18 22 12 16 6" />
-        <polyline points="8 6 2 12 8 18" />
-      </svg>
-    ),
+    variant: "prism",
   },
   {
     eyebrow: "SEARCH & GROWTH",
     title: "کشف فرصت‌های واقعی رشد رتبه",
     body: "با اتصال سرچ کنسول، صفحاتی که ایمپرشن بالا اما کلیک کم دارند و کلماتی که در آستانه ورود به صفحه اول گوگل هستند مشخص می‌شوند.",
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 3v18h18" />
-        <path d="m19 9-5 5-4-4-3 3" />
-      </svg>
-    ),
+    variant: "bars",
   },
   {
     eyebrow: "CLEAR REPORTING",
     title: "اولویت‌بندی شفاف و گزارش قابل ارائه",
     body: "به‌جای فهرست طولانی از خطاهای کم‌اثر، کارها بر اساس بیشترین اثر تجاری مرتب می‌شوند و با یک کلیک خروجی PDF و اکسل می‌گیرید.",
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <polyline points="14 2 14 8 20 8" />
-      </svg>
-    ),
+    variant: "layers",
   },
 ];
 
-const WORKFLOW_STEPS = [
+const WORKFLOW_STEPS: Array<{
+  step: string;
+  tag: string;
+  title: string;
+  body: string;
+  variant: Mini3DVariant;
+}> = [
   {
     step: "۰۱",
     tag: "ENTER DOMAIN",
     title: "وارد کردن آدرس وب‌سایت",
     body: "تنها نشانی سایت را وارد کنید تا بدون نیاز به عضویت یا تنظیمات پیچیده، بررسی اولیه ساختار صفحه و سئو آغاز شود.",
+    variant: "globe",
   },
   {
     step: "۰۲",
     tag: "DEEP ANALYSIS",
     title: "تحلیل هم‌زمان فنی، محتوا و سرعت",
     body: "موتور SEO ENGIN صفحات کلیدی را بررسی می‌کند و امتیاز سلامت، وضعیت ایندکس و سیگنال‌های کلمات کلیدی را محاسبه می‌کند.",
+    variant: "prism",
   },
   {
     step: "۰۳",
     tag: "ACTIONABLE PLAN",
     title: "دریافت اولویت‌ها و مسیر اصلاح",
     body: "نتیجه به‌صورت گزارش شفاف و رتبه‌بندی‌شده تحویل می‌شود تا دقیقاً بدانید کدام تغییر بیشترین رشد را ایجاد می‌کند.",
+    variant: "bars",
   },
 ];
 
@@ -84,7 +80,7 @@ export function LandingPageView({
       <PublicNavbar isAuthenticated={isAuthenticated} />
 
       <main style={{ flex: 1 }}>
-        {/* 1. HERO SECTION — Clean Outcome Message + Bespoke 3D Data Globe */}
+        {/* 1. HERO SECTION — Animated 3D Neural Orb + Interactive 3D Dashboard Stage */}
         <section className="se-hero-section">
           <div className="se-hero-glow" />
           <div
@@ -169,89 +165,28 @@ export function LandingPageView({
               </div>
             </div>
 
-            {/* Bespoke 3D Hero Visual */}
-            <div className="se-perspective-stage" style={{ position: "relative" }}>
+            {/* Restored & Enriched Live 3D Hero Visual Stack */}
+            <div style={{ position: "relative" }}>
               <div
-                className="se-tilt-surface se-showcase-frame"
                 style={{
-                  padding: "14px",
-                  position: "relative",
-                  overflow: "hidden",
+                  position: "absolute",
+                  top: "-42px",
+                  left: "-28px",
+                  opacity: 0.96,
+                  pointerEvents: "none",
+                  zIndex: 0,
                 }}
               >
-                <div
-                  style={{
-                    position: "relative",
-                    width: "100%",
-                    aspectRatio: "16 / 10",
-                    borderRadius: "18px",
-                    overflow: "hidden",
-                    background: "#0D1912",
-                  }}
-                >
-                  <Image
-                    src="/images/hero-3d-globe.jpg"
-                    alt="مدل سه‌بعدی شبکه هوشمند تحلیل سئو SEO ENGIN"
-                    fill
-                    priority
-                    sizes="(max-width: 900px) 100vw, 580px"
-                    style={{ objectFit: "cover" }}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      background:
-                        "linear-gradient(180deg, rgba(13,25,18,0.06) 0%, rgba(13,25,18,0.58) 100%)",
-                      pointerEvents: "none",
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      bottom: "14px",
-                      insetInline: "14px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "8px",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "0.76rem",
-                        padding: "5px 12px",
-                        borderRadius: "999px",
-                        background: "rgba(13, 25, 18, 0.82)",
-                        border: "1px solid rgba(198, 161, 91, 0.45)",
-                        color: "#DFBE7B",
-                        fontWeight: 600,
-                      }}
-                    >
-                      تحلیل زنده ساختار و سلامت وب‌سایت
-                    </span>
-                    <span
-                      className="se-latin"
-                      style={{
-                        fontSize: "0.7rem",
-                        padding: "4px 10px",
-                        borderRadius: "999px",
-                        background: "rgba(36, 100, 72, 0.65)",
-                        color: "#F3F6F2",
-                        fontWeight: 700,
-                      }}
-                    >
-                      SEO ENGIN CORE
-                    </span>
-                  </div>
-                </div>
+                <SeoCoreOrb3D size={270} />
+              </div>
+              <div style={{ position: "relative", zIndex: 2 }}>
+                <DashboardMockup3D />
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2. VERIFIABLE CAPABILITY SIGNALS STRIP (Zero Fake Numbers) */}
+        {/* 2. VERIFIABLE CAPABILITY SIGNALS STRIP */}
         <section style={{ paddingBottom: "28px" }}>
           <div className="se-container">
             <div
@@ -290,7 +225,7 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 3. FOUR CORE VALUE PILLARS */}
+        {/* 3. FOUR CORE VALUE PILLARS WITH LIVE 3D GEOMETRY */}
         <section id="features" style={{ padding: "52px 0" }}>
           <div className="se-container">
             <RevealOnScroll>
@@ -327,7 +262,7 @@ export function LandingPageView({
                 <RevealOnScroll key={item.title} delayMs={idx * 55}>
                   <article
                     className="se-card se-card-gold se-card-interactive"
-                    style={{ height: "100%", display: "flex", flexDirection: "column", gap: "12px" }}
+                    style={{ height: "100%", display: "flex", flexDirection: "column", gap: "10px" }}
                   >
                     <div
                       style={{
@@ -336,35 +271,21 @@ export function LandingPageView({
                         alignItems: "center",
                       }}
                     >
-                      <span
-                        style={{
-                          width: "44px",
-                          height: "44px",
-                          borderRadius: "12px",
-                          background: "var(--gold-soft)",
-                          color: "var(--se-gold-text)",
-                          border: "1px solid var(--border-gold)",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {item.icon}
-                      </span>
+                      <Scene3DIcon variant={item.variant} size={64} />
                       <span
                         className="se-latin"
                         style={{
                           fontSize: "0.68rem",
                           fontWeight: 700,
                           letterSpacing: "0.1em",
-                          color: "var(--text-subtle)",
+                          color: "var(--se-gold-text)",
                         }}
                       >
                         {item.eyebrow}
                       </span>
                     </div>
 
-                    <h3 style={{ margin: "2px 0 0", fontSize: "1.04rem", fontWeight: 700 }}>
+                    <h3 style={{ margin: "2px 0 0", fontSize: "1.05rem", fontWeight: 700 }}>
                       {item.title}
                     </h3>
                     <p
@@ -384,26 +305,28 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 4. INTERACTIVE DASHBOARD PREVIEW (Explicitly Labeled Demo) */}
+        {/* 4. INTERACTIVE 3D NETWORK GLOBE + ARCHITECTURE SHOWCASE */}
         <section id="preview" style={{ padding: "36px 0 56px" }}>
           <div className="se-container">
             <RevealOnScroll>
               <div
+                className="se-showcase-frame"
                 style={{
+                  padding: "38px 30px",
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 400px), 1fr))",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))",
                   gap: "34px",
                   alignItems: "center",
                 }}
               >
                 <div>
                   <span className="badge badge-gold" style={{ marginBottom: "12px" }}>
-                    پیش‌نمایش محیط محصول (نمونه نمایشی)
+                    هسته تحلیل زنده SEO ENGIN
                   </span>
-                  <h2 style={{ margin: "0 0 12px", fontSize: "1.75rem", fontWeight: 800 }}>
+                  <h2 style={{ margin: "0 0 12px", fontSize: "1.75rem", fontWeight: 800, color: "#FFFFFF" }}>
                     داشبوردی هوشمند، برای تصمیم‌گیری بهتر
                   </h2>
-                  <p style={{ margin: "0 0 18px", color: "var(--text-muted)", fontSize: "0.95rem", lineHeight: 1.85 }}>
+                  <p style={{ margin: "0 0 18px", color: "#A6BDB0", fontSize: "0.95rem", lineHeight: 1.85 }}>
                     در محیط نرم‌افزار، هر بخش جایگاه مشخصی دارد: نمای کلی سلامت سایت، تحلیل فنی و
                     خزش، کلمات کلیدی سرچ کنسول، تحلیل رقبا، پیشنهادهای کد و گزارش‌های مدیریتی.
                   </p>
@@ -411,7 +334,7 @@ export function LandingPageView({
                     style={{
                       margin: "0 0 22px",
                       paddingInlineStart: "18px",
-                      color: "var(--text-muted)",
+                      color: "#D1E2D8",
                       fontSize: "0.92rem",
                       display: "flex",
                       flexDirection: "column",
@@ -427,15 +350,28 @@ export function LandingPageView({
                   </Link>
                 </div>
 
-                <div>
-                  <DashboardMockup3D />
+                {/* Large Interactive 3D Globe with Golden Pedestal */}
+                <div style={{ textAlign: "center" }}>
+                  <SeoCoreOrb3D size={350} />
+                  <div
+                    className="se-latin"
+                    style={{
+                      marginTop: "6px",
+                      fontSize: "0.74rem",
+                      letterSpacing: "0.14em",
+                      color: "#DFBE7B",
+                      fontWeight: 700,
+                    }}
+                  >
+                    LIVE 3D INTELLIGENCE CORE
+                  </div>
                 </div>
               </div>
             </RevealOnScroll>
           </div>
         </section>
 
-        {/* 5. HOW THE SYSTEM WORKS (3 Steps) */}
+        {/* 5. HOW THE SYSTEM WORKS (3 Steps with 3D Interactive Objects) */}
         <section id="how-it-works" style={{ padding: "36px 0 56px" }}>
           <div className="se-container">
             <RevealOnScroll>
@@ -466,20 +402,23 @@ export function LandingPageView({
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
-                        marginBottom: "12px",
+                        marginBottom: "10px",
                       }}
                     >
-                      <span
-                        className="se-num"
-                        style={{
-                          fontSize: "1.95rem",
-                          fontWeight: 800,
-                          color: "var(--se-gold-text)",
-                          lineHeight: 1,
-                        }}
-                      >
-                        {item.step}
-                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <Scene3DIcon variant={item.variant} size={50} />
+                        <span
+                          className="se-num"
+                          style={{
+                            fontSize: "1.9rem",
+                            fontWeight: 800,
+                            color: "var(--se-gold-text)",
+                            lineHeight: 1,
+                          }}
+                        >
+                          {item.step}
+                        </span>
+                      </div>
                       <span className="badge badge-gold se-latin">{item.tag}</span>
                     </div>
                     <h3 style={{ margin: "0 0 8px", fontSize: "1.05rem", fontWeight: 700 }}>
@@ -495,7 +434,7 @@ export function LandingPageView({
           </div>
         </section>
 
-        {/* 6. AI INSIGHTS & REAL EXAMPLE (Input -> Finding -> Recommendation) + 3D AI Chip */}
+        {/* 6. INTERACTIVE 3D AI PROCESSOR + INPUT -> FINDING -> ACTION */}
         <section id="advantages" style={{ padding: "24px 0 48px" }}>
           <div className="se-container">
             <RevealOnScroll>
@@ -592,29 +531,45 @@ export function LandingPageView({
                   </div>
                 </div>
 
-                {/* Bespoke 3D AI Processor Image (Lazy-loaded) */}
-                <div className="se-perspective-stage">
+                {/* Live Animated Isometric 3D AI Cube + Golden Circuit Board */}
+                <div style={{ position: "relative", textAlign: "center" }}>
                   <div
-                    className="se-tilt-surface"
+                    className="se-float-badge"
                     style={{
-                      position: "relative",
-                      width: "100%",
-                      aspectRatio: "16 / 10",
-                      borderRadius: "18px",
-                      overflow: "hidden",
-                      border: "1px solid rgba(198, 161, 91, 0.45)",
-                      boxShadow: "0 24px 48px -14px rgba(0, 0, 0, 0.65)",
+                      position: "absolute",
+                      top: "8px",
+                      right: "10px",
+                      zIndex: 3,
+                      background: "rgba(18, 59, 43, 0.88)",
+                      border: "1px solid rgba(198, 161, 91, 0.5)",
+                      color: "#DFBE7B",
+                      borderRadius: "999px",
+                      padding: "5px 12px",
+                      fontSize: "0.74rem",
+                      fontWeight: 600,
                     }}
                   >
-                    <Image
-                      src="/images/ai-3d-chip.jpg"
-                      alt="نمایشگر سه‌بعدی پردازشگر هوشمند تحلیل سئو SEO ENGIN"
-                      fill
-                      loading="lazy"
-                      sizes="(max-width: 900px) 100vw, 540px"
-                      style={{ objectFit: "cover" }}
-                    />
+                    Keyword Insights
                   </div>
+                  <div
+                    className="se-float-badge-delayed"
+                    style={{
+                      position: "absolute",
+                      bottom: "14px",
+                      left: "10px",
+                      zIndex: 3,
+                      background: "rgba(18, 59, 43, 0.88)",
+                      border: "1px solid rgba(110, 231, 183, 0.4)",
+                      color: "#6EE7B7",
+                      borderRadius: "999px",
+                      padding: "5px 12px",
+                      fontSize: "0.74rem",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Evidence Guard Active
+                  </div>
+                  <AiProcessor3D size={340} />
                 </div>
               </div>
             </RevealOnScroll>
