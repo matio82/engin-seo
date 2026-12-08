@@ -53,7 +53,7 @@ export function LandingHeroAuditBar({ compact = false }: { compact?: boolean }) 
         }}
       />
       <button type="submit" className="btn btn-gold" style={{ flexShrink: 0 }}>
-        <span>تحلیل فوری با موتور ما</span>
+        <span>تحلیل رایگان سایت</span>
         <span aria-hidden="true">←</span>
       </button>
     </form>

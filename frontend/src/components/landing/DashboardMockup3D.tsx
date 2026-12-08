@@ -93,7 +93,7 @@ export function DashboardMockup3D() {
             boxShadow: "0 0 8px #4ADE80",
           }}
         />
-        ۶۷ قانون فنی فعال · بدون داده جعلی
+        ۶۷ قانون فنی فعال · پیش‌نمایش نمایشی (Demo)
       </div>
 
       <div
@@ -112,7 +112,7 @@ export function DashboardMockup3D() {
           boxShadow: "0 14px 30px -8px rgba(198, 161, 91, 0.45)",
         }}
       >
-        SERP فارسی + AST کد منبع
+        تحلیل فنی + سرچ کنسول + کد سایت
       </div>
 
       {/* Main 3D tilted Deep Forest showcase frame mirroring reference design */}
@@ -178,12 +178,12 @@ export function DashboardMockup3D() {
               letterSpacing: "0.08em",
               padding: "4px 10px",
               borderRadius: "999px",
-              background: "rgba(36, 100, 72, 0.35)",
-              border: "1px solid rgba(110, 231, 183, 0.25)",
-              color: "#6EE7B7",
+              background: "rgba(198, 161, 91, 0.2)",
+              border: "1px solid rgba(198, 161, 91, 0.45)",
+              color: "#DFBE7B",
             }}
           >
-            LIVE ANALYTICS
+            DEMO PREVIEW · نمونه نمایشی
           </span>
         </div>
 

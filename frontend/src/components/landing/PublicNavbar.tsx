@@ -22,7 +22,7 @@ export function PublicNavbar({
             <a href="#how-it-works">نحوه عملکرد</a>
             <a href="#advantages">مزیت رقابتی</a>
             <Link href="/demo" style={{ color: "var(--se-gold-text)", fontWeight: 700 }}>
-              تحلیل فوری سایت
+              تحلیل رایگان سایت
             </Link>
           </nav>
         ) : (
