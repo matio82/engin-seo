@@ -139,7 +139,7 @@ export const InterpretAuditActionSchema = z.object({
   effortLevel: AiEffortSchema.optional(),
   riskLevel: AiRiskSchema.optional(),
   successMetricFa: z.string().trim().max(300).optional(),
-  readyArtifactFa: z.string().trim().max(1200).optional(),
+  readyArtifactFa: z.string().trim().max(1200).nullable().optional(),
   confidence: AiConfidenceSchema.optional(),
   confidenceReasonFa: z.string().trim().max(300).optional(),
   requiresHumanApproval: z.boolean().optional(),
@@ -221,7 +221,7 @@ export const StrategicMoveSchema = z.object({
   effortLevel: AiEffortSchema.optional(),
   riskLevel: AiRiskSchema.optional(),
   successMetricFa: z.string().trim().max(300).optional(),
-  readyArtifactFa: z.string().trim().max(1200).optional(),
+  readyArtifactFa: z.string().trim().max(1200).nullable().optional(),
   confidence: AiConfidenceSchema.optional(),
   confidenceReasonFa: z.string().trim().max(300).optional(),
   requiresHumanApproval: z.boolean().optional(),
@@ -264,6 +264,10 @@ const IGNORED_GEMINI_JSON_SCHEMA_KEYS = new Set([
   "$schema",
   "minLength",
   "maxLength",
+  "minItems",
+  "maxItems",
+  "minimum",
+  "maximum",
   "minProperties",
   "maxProperties",
   "uniqueItems",
@@ -271,6 +275,36 @@ const IGNORED_GEMINI_JSON_SCHEMA_KEYS = new Set([
   "minContains",
   "maxContains",
 ]);
+
+const SERVER_ENRICHED_OMITTED_SCHEMA_FIELDS = new Set([
+  "confidenceReasonFa",
+  "requiresHumanApproval",
+  "titlePixelWidth",
+  "metaPixelWidth",
+]);
+
+function simplifyObjectForGeminiFsm(obj: Record<string, unknown>): Record<string, unknown> {
+  if (obj.type !== "object" || !obj.properties || typeof obj.properties !== "object") {
+    return obj;
+  }
+
+  const rawProps = obj.properties as Record<string, unknown>;
+  const filteredProps: Record<string, unknown> = {};
+  for (const [propKey, propSchema] of Object.entries(rawProps)) {
+    if (SERVER_ENRICHED_OMITTED_SCHEMA_FIELDS.has(propKey)) {
+      continue;
+    }
+    filteredProps[propKey] = propSchema;
+  }
+
+  return {
+    ...obj,
+    properties: filteredProps,
+    // Making all remaining declared properties required eliminates 2^k optional subset states
+    // in Gemini's guided-decoding FSM while Zod still accepts partial mock objects in tests.
+    required: Object.keys(filteredProps),
+  };
+}
 
 function stripUnsupportedJsonSchemaKeywords(node: unknown): unknown {
   if (Array.isArray(node)) {
@@ -287,7 +321,7 @@ function stripUnsupportedJsonSchemaKeywords(node: unknown): unknown {
     }
     out[key] = stripUnsupportedJsonSchemaKeywords(value);
   }
-  return out;
+  return simplifyObjectForGeminiFsm(out);
 }
 
 /**

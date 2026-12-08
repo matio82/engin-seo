@@ -80,7 +80,7 @@ function scanOutputForFabricatedTelemetry(
 }
 
 function validateEmbeddedJsonLdArtifact(
-  readyArtifactFa: string | undefined,
+  readyArtifactFa: string | null | undefined,
   warnings: string[],
 ): void {
   if (!readyArtifactFa) return;

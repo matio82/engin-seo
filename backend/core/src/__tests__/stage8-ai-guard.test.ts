@@ -240,6 +240,14 @@ describe("Stage 8: 7-Layer AI Guard, Gemini 4 Interactions Provider & Tenant Quo
     expect(schema).not.toHaveProperty("$schema");
     expect(schema).toHaveProperty("type", "object");
 
+    const strategistSchemaStr = JSON.stringify(buildGeminiJsonSchema("seo_strategist"));
+    expect(strategistSchemaStr).not.toContain('"minItems"');
+    expect(strategistSchemaStr).not.toContain('"maxItems"');
+    expect(strategistSchemaStr).not.toContain('"minimum"');
+    expect(strategistSchemaStr).not.toContain('"maximum"');
+    expect(strategistSchemaStr).not.toContain('"confidenceReasonFa"');
+    expect(strategistSchemaStr).not.toContain('"requiresHumanApproval"');
+
     const leaked = redactSensitiveData({
       msg: "Failed calling Gemini with key AQ.Ab8TestSecretValue123456789012345",
       apiKey: "should-be-masked",
@@ -509,7 +517,7 @@ describe("Stage 8: 7-Layer AI Guard, Gemini 4 Interactions Provider & Tenant Quo
     ).rejects.toMatchObject({ code: "AI_UNCONFIGURED", statusCode: 503 });
   });
 
-  it("recovers from empty/incomplete thinking-exhausted responses by retrying with minimal thinking and larger token budget", async () => {
+  it("recovers from empty/incomplete thinking-exhausted responses by retrying with safe thinking level and larger token budget", async () => {
     const fake = createFakeTransport((callCount) => {
       if (callCount === 1) {
         return { output_text: "" };
@@ -539,7 +547,8 @@ describe("Stage 8: 7-Layer AI Guard, Gemini 4 Interactions Provider & Tenant Quo
     expect(res.modelName).toBe("gemini-4-hydrogen");
     expect(fake.calls).toHaveLength(2);
     expect(fake.calls[0]!.generation_config.thinking_level).toBe("low");
-    expect(fake.calls[1]!.generation_config.thinking_level).toBe("minimal");
+    // gemini-4-hydrogen rejects THINKING_LEVEL_MINIMAL (400), so retry keeps "low" with larger output budget
+    expect(fake.calls[1]!.generation_config.thinking_level).toBe("low");
     expect(fake.calls[1]!.generation_config.max_output_tokens).toBeGreaterThanOrEqual(6144);
   });
 

@@ -300,15 +300,25 @@ export class GeminiAIProvider implements AIProvider {
         );
       } catch (error) {
         if (error instanceof AiGuardError) {
-          if (error.code === "PROVIDER_ERROR" && generationConfig.thinking_level !== "minimal") {
+          const supportsMinimalThinking = candidate !== "gemini-4-hydrogen";
+          const retryThinkingLevel: "minimal" | "low" = supportsMinimalThinking
+            ? "minimal"
+            : "low";
+          const retryTokens = Math.max(generationConfig.max_output_tokens, 6144);
+          const canRetryForThinkingBudget =
+            error.code === "PROVIDER_ERROR" &&
+            (generationConfig.thinking_level !== retryThinkingLevel ||
+              generationConfig.max_output_tokens < retryTokens);
+
+          if (canRetryForThinkingBudget) {
             try {
               return await this.invokeSingleModel(
                 candidate,
                 params,
                 jsonSchema,
                 {
-                  max_output_tokens: Math.max(generationConfig.max_output_tokens, 6144),
-                  thinking_level: "minimal",
+                  max_output_tokens: retryTokens,
+                  thinking_level: retryThinkingLevel,
                 },
               );
             } catch (retryErr) {
