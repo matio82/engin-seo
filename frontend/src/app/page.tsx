@@ -31,6 +31,9 @@ export default async function HomePage() {
           <strong style={{ fontSize: "1.15rem" }}>{faDictionary.appName}</strong>
         </div>
         <nav style={{ display: "flex", gap: "12px" }}>
+          <Link href="/demo" className="btn btn-secondary">
+            دموی آنلاین (بدون اکانت)
+          </Link>
           <Link href="/login" className="btn btn-secondary">
             {faDictionary.nav.login}
           </Link>
@@ -60,7 +63,10 @@ export default async function HomePage() {
           {faDictionary.home.description}
         </p>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          <Link href="/register" className="btn btn-primary">
+          <Link href="/demo" className="btn btn-primary">
+            تست و پرزنت زنده (بدون اکانت + DataForSEO)
+          </Link>
+          <Link href="/register" className="btn btn-secondary">
             {faDictionary.home.startCta}
           </Link>
           <Link href="/login" className="btn btn-secondary">

@@ -3,6 +3,7 @@ import {
   AiGuardError,
   AuthError,
   CompetitorError,
+  DemoAnalysisError,
   GitHubError,
   GscError,
   PageSpeedError,
@@ -187,7 +188,8 @@ export function errorResponse(err: unknown): NextResponse {
     err instanceof GitHubError ||
     err instanceof PageSpeedError ||
     err instanceof WordPressCmsError ||
-    err instanceof CompetitorError
+    err instanceof CompetitorError ||
+    err instanceof DemoAnalysisError
   ) {
     return NextResponse.json(
       { error: err.message, code: err.code },

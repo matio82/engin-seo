@@ -5,6 +5,7 @@ import {
   CodeFixService,
   CompetitorBenchmarkService,
   createDatabaseConnection,
+  DataForSeoDemoService,
   DomainVerificationService,
   GitHubAppService,
   GscOAuthService,
@@ -78,5 +79,6 @@ export async function getServices() {
     codeFixService: new CodeFixService(conn.db),
     wpCmsService: new WordPressCmsService(conn.db),
     competitorService: new CompetitorBenchmarkService(conn.db),
+    demoService: new DataForSeoDemoService(conn.db),
   };
 }

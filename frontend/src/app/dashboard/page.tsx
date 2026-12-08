@@ -1,4 +1,5 @@
 import type { TenantRepository } from "@seo-engine/core";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashboardClient } from "@/components/DashboardClient";
 import { NotificationCenter } from "@/components/NotificationCenter";
@@ -66,6 +67,11 @@ export default async function DashboardPage({
             <span className="badge badge-teal">{session.scope.role}</span> ·{" "}
             <span className="mono">{session.user.email}</span>
           </div>
+        </div>
+        <div>
+          <Link href="/demo" className="btn btn-secondary">
+            دموی فوری برای مشتری (DataForSEO)
+          </Link>
         </div>
       </header>
 

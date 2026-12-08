@@ -15,6 +15,7 @@
 6. **تحلیل ایستا کد منبع ZIP / GitHub و اصلاح کنترل‌شده (Controlled Code Edits):** استخراج امن ZIP (مقابله با Zip Bomb، Path Traversal و Symlink)، پارس AST با TypeScript Compiler API بدون اجرای کد مشتری برای **Next.js** و **WordPress/WooCommerce**، تولید پیشنهاد اصلاح با تأیید اجباری انسان، ساخت Draft PR روی برنچ اختصاصی (`seo-engine/seo-fixes-*`) در GitHub (`MVP_CAPABILITY_FLAGS.controlledCodeEdits === true`) و پیشنهاد تغییر کنترل‌شده در CMS زنده وردپرس.
 7. **دستیار هوشمند گاردشده (`@google/genai` Interactions API + Gemini 4):** تفسیر یافته‌ها، پیشنهاد `Title / Meta / H1`، تریاژ فنی و استراتژیست ارشد سئو (`seo_strategist`) با مدل پیش‌فرض `gemini-4-hydrogen` تحت گارد امنیتی ۷ لایه (فهرست سفید مدل/عملیات، قرنطینه داده نامطمئن، خروجی JSON اجباری، راستی‌آزمایی `ruleId`/`URL`/`filePath`، آگاهی از وضعیت `pending_property_selection` سرچ کنسول، کش PostgreSQL و سهمیه ماهانه).
 8. **اتصال Google Search Console، PageSpeed / CWV و رصد رقبا:** دسترسی فقط‌خواندنی (`webmasters.readonly`) با جریان PKCE و لینک دعوت `/connect/[token]`، همگام‌سازی آمار کلیک/ایمپرشن/CTR و URL Inspection، پایش Core Web Vitals و واگرایی رندر JS از طریق PageSpeed Insights (`MVP_CAPABILITY_FLAGS.headlessRendering === true`) و تحلیل شکاف رقبا.
+9. **دموی آنلاین بدون اکانت با DataForSEO (`/demo`):** تحلیل فوری و لحظه‌ای برای ارائه به مشتری بدون نیاز به ثبت‌نام یا اتصال Search Console، با ترکیب نمونه‌برداری فنی SSRF-safe موتور سئو و API زنده DataForSEO v3 (`on_page/instant_pages`، `domain_rank_overview/live` و `ranked_keywords/live`).
 
 ---
 

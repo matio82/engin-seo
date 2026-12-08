@@ -12,6 +12,7 @@ import * as authLogoutRoute from "./routes/auth/logout/route.js";
 import * as authRegisterRoute from "./routes/auth/register/route.js";
 import * as connectTokenRoute from "./routes/connect/[token]/route.js";
 import * as dashboardRoute from "./routes/dashboard/route.js";
+import * as demoAnalyzeRoute from "./routes/demo/analyze/route.js";
 import * as findingStatusRoute from "./routes/findings/[findingId]/status/route.js";
 import * as healthRoute from "./routes/health/route.js";
 import * as githubCallbackRoute from "./routes/integrations/github/callback/route.js";
@@ -87,6 +88,7 @@ function compileRoute(pattern: string, rawMod: unknown): CompiledRoute {
 
 const ROUTES: CompiledRoute[] = [
   compileRoute("/api/health", healthRoute),
+  compileRoute("/api/demo/analyze", demoAnalyzeRoute),
   compileRoute("/api/me", meRoute),
   compileRoute("/api/dashboard", dashboardRoute),
   compileRoute("/api/auth/login", authLoginRoute),

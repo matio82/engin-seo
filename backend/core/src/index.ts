@@ -46,6 +46,7 @@ export * from "./pagespeed/pagespeed-service.js";
 export * from "./github/github-service.js";
 export * from "./cms/wordpress-cms-service.js";
 export * from "./competitors/competitor-service.js";
+export * from "./demo/dataforseo-service.js";
 export * from "./code-analysis/registry.js";
 export * from "./code-analysis/nextjs-adapter.js";
 export * from "./code-analysis/wordpress-adapter.js";
